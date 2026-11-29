@@ -1,16 +1,16 @@
-/* PAS 未来 24 小时 96 点安全预警与绿电维生分析（EW）前端核心应用 */
+/* PAS 未来 24 小时 96 点态势预警与绿电维生分析（EW）前端核心应用 */
 (() => {
   'use strict';
 
   const PAGE_I18N = {
     'zh-CN': {
-      'title.ew_main': '安全预警 EW',
+      'title.ew_main': '态势预警 EW',
       'title.ew_scenario': '态势推演',
       'title.ew_risks': '风险预警',
       'title.ew_green': '绿电维生',
       'title.ew_config': '预测与参数配置',
       'title.ew_logs': 'EW 运行日志与历史',
-      'nav.ew': '安全预警 EW',
+      'nav.ew': '态势预警 EW',
       'nav.ew_main': '主画面',
       'nav.ew_scenario': '态势推演',
       'nav.ew_risks': '风险预警',
