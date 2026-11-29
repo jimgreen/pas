@@ -5696,7 +5696,7 @@ body.pas-wall-mode .pas-crest-title {
   text-overflow: ellipsis;
 }
 
-/* 态势推演：上区 SVG 潮流系统图 + 右侧断面监视器，下区 96 点预测演化曲线 */
+/* 态势推演：左栏断面全景 + 中栏 SVG 潮流系统图 + 右栏风险与设备演化态，下区 96 点预测演化曲线 */
 .ew-sim-shell {
   display: flex;
   flex-direction: column;
@@ -5708,8 +5708,81 @@ body.pas-wall-mode .pas-crest-title {
   flex: 1 1 64%;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 296px;
+  grid-template-columns: 252px minmax(0, 1fr) 272px;
   gap: 8px;
+}
+.ew-sim-left,
+.ew-sim-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+.ew-sim-left > .se-side-card {
+  flex: 0 0 auto;
+}
+.ew-sim-left > .ew-sim-sec-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ew-sim-metric-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  overflow: auto;
+}
+.ew-sim-mrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 2px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border-color) 55%, transparent);
+}
+.ew-sim-mrow:last-child {
+  border-bottom: 0;
+}
+.ew-sim-mrow .k {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.ew-sim-mrow .v {
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: right;
+  white-space: nowrap;
+}
+.ew-sim-soc-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 0 4px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--border-color) 55%, transparent);
+}
+.ew-sim-soc-row .top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.ew-sim-soc-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+.ew-sim-soc-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.18s ease;
 }
 .ew-sim-stage {
   display: flex;
@@ -5723,8 +5796,8 @@ body.pas-wall-mode .pas-crest-title {
   flex-wrap: wrap;
 }
 .ew-sim-slider-wrap {
-  flex: 1 1 160px;
-  min-width: 120px;
+  flex: 1 1 140px;
+  min-width: 100px;
   display: flex;
   align-items: center;
 }
@@ -5739,61 +5812,15 @@ body.pas-wall-mode .pas-crest-title {
   flex: 1 1 auto;
   min-height: 0;
 }
-.ew-sim-hud {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  z-index: 6;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  max-width: calc(100% - 20px);
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--border-color);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
-  font-size: 11.5px;
-  pointer-events: none;
-}
-.ew-sim-hud .hud-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  white-space: nowrap;
-}
-.ew-sim-hud .hud-item small {
-  color: var(--text-muted);
-  font-size: 10.5px;
-}
-.ew-sim-hud .hud-item strong {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-.ew-sim-side {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  overflow: hidden;
-}
-.ew-sim-kv {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
-  padding: 6px 8px;
-}
 .ew-sim-alerts-card {
-  flex: 1 1 0;
-  min-height: 96px;
+  flex: 1 1 56%;
+  min-height: 110px;
   display: flex;
   flex-direction: column;
 }
 .ew-sim-dev-card {
-  flex: 0 0 auto;
-  max-height: 170px;
+  flex: 0 1 44%;
+  min-height: 120px;
   display: flex;
   flex-direction: column;
 }

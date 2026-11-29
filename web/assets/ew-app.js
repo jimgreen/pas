@@ -21,6 +21,9 @@
       'action.reset': '恢复默认',
       'action.more': '全部 →',
       'ew.btn_params': '预测与覆写',
+      'ew.sim_meteo': '时刻与气象',
+      'ew.sim_balance': '风光荷与绿电',
+      'ew.sim_security': '安全越限态',
       'ew.sim_snapshot': '当刻演化断面',
       'ew.sim_risks': '当刻潜在风险',
       'ew.sim_device': '设备演化态',
@@ -66,6 +69,9 @@
       'action.reset': 'Reset',
       'action.more': 'All →',
       'ew.btn_params': 'Forecast & Overrides',
+      'ew.sim_meteo': 'Time & Weather',
+      'ew.sim_balance': 'Power & Autonomy',
+      'ew.sim_security': 'Security State',
       'ew.sim_snapshot': 'Slot Snapshot',
       'ew.sim_risks': 'Slot Risks',
       'ew.sim_device': 'Device Evolution',
@@ -111,6 +117,9 @@
       'action.reset': 'Сброс',
       'action.more': 'Все →',
       'ew.btn_params': 'Прогноз и правки',
+      'ew.sim_meteo': 'Время и погода',
+      'ew.sim_balance': 'Баланс и СНЭ',
+      'ew.sim_security': 'Безопасность N-1',
       'ew.sim_snapshot': 'Срез момента',
       'ew.sim_risks': 'Риски момента',
       'ew.sim_device': 'Динамика объекта',
@@ -1229,32 +1238,77 @@
     const slider = document.getElementById('ew-sim-slider');
     if (slider) slider.value = String(slotIdx);
 
-    const hud = document.getElementById('ew-sim-hud');
-    if (hud) {
-      const aliveCol = pt.green_alive ? 'var(--sem-ok)' : 'var(--sem-danger)';
-      hud.innerHTML = `
-        <span class="hud-item"><small>时刻</small><strong class="tabular">${esc(pt.time_label)}</strong></span>
-        <span class="hud-item"><small>气象</small><strong class="tabular">${fmt(pt.irradiance_wm2, 0)}W/m² · ${fmt(pt.wind_speed_ms, 1)}m/s · ${fmt(pt.ambient_temp_c, 1)}℃</strong></span>
-        <span class="hud-item"><small>风+光</small><strong class="tabular" style="color:var(--sem-ok)">${fmt(pt.renewable_kw, 1)} kW</strong></span>
-        <span class="hud-item"><small>负荷</small><strong class="tabular" style="color:var(--sem-warn)">${fmt(pt.load_kw, 1)} kW</strong></span>
-        <span class="hud-item"><small>储能SOC</small><strong class="tabular" style="color:${aliveCol}">${fmt(pt.storage_soc_pct, 1)}% (${Number(pt.storage_power_kw) >= 0 ? '放' : '充'}${fmt(Math.abs(pt.storage_power_kw || 0), 1)}kW)</strong></span>
-        <span class="hud-item"><small>N-1负载/最低V</small><strong class="tabular">${fmt(pt.n1_max_loading_pct, 1)}% / ${fmt(pt.n1_min_v_pu, 3)}pu</strong></span>`;
-    }
+    const mrow = (k, v, col = '') => `<div class="ew-sim-mrow"><span class="k">${esc(k)}</span><span class="v tabular" ${col ? `style="color:${col}"` : ''}>${v}</span></div>`;
 
+    // 左栏 1：时刻与气象
     const sp = document.getElementById('ew-sim-slot-pill');
     if (sp) {
-      sp.className = `se-pill ${pt.risk_level === 'critical' ? 'bad' : (pt.risk_level === 'high' || pt.risk_level === 'medium' ? 'warn' : 'ok')} tabular`;
-      sp.textContent = `${pt.time_label} · ${fmt(pt.security_score, 0)}分`;
+      sp.className = 'se-pill accent tabular';
+      sp.textContent = `${pt.time_label} (#${pt.slot_idx})`;
     }
-    const kv = document.getElementById('ew-sim-kv');
-    if (kv) {
-      kv.innerHTML = `
-        <div class="pas-stat-chip"><span>风电 / 光伏</span><strong class="tabular">${fmt(pt.wind_kw, 1)} / ${fmt(pt.pv_kw, 1)} kW</strong></div>
-        <div class="pas-stat-chip"><span>负荷 / 净负荷</span><strong class="tabular">${fmt(pt.load_kw, 1)} / ${fmt(pt.net_load_kw, 1)} kW</strong></div>
-        <div class="pas-stat-chip"><span>储能 SOC / 充放</span><strong class="tabular">${fmt(pt.storage_soc_pct, 1)}% · ${fmt(pt.storage_power_kw, 1)}kW</strong></div>
-        <div class="pas-stat-chip"><span>绿电维生状态</span><strong class="tabular" style="color:${pt.green_alive ? 'var(--sem-ok)' : 'var(--sem-danger)'}">${pt.green_alive ? '绿电自治中' : `缺口 ${fmt(pt.green_deficit_kw, 1)}kW`}</strong></div>`;
+    const leftMeteo = document.getElementById('ew-sim-left-meteo');
+    if (leftMeteo) {
+      const icingNames = ['无覆冰', '轻度吹雪', '中度覆冰', '极端暴风雪'];
+      const icingTxt = icingNames[Number(pt.snow_icing_level || 0)] || String(pt.snow_icing_level ?? '—');
+      leftMeteo.innerHTML = [
+        mrow('预测时刻', esc(pt.timestamp || pt.time_label || '—')),
+        mrow('太阳辐照', pt.irradiance_wm2 != null ? `${fmt(pt.irradiance_wm2, 0)} W/m²` : '—'),
+        mrow('预测风速', pt.wind_speed_ms != null ? `${fmt(pt.wind_speed_ms, 1)} m/s` : '—', Number(pt.wind_speed_ms) >= 28 ? 'var(--sem-danger)' : ''),
+        mrow('环境气温', pt.ambient_temp_c != null ? `${fmt(pt.ambient_temp_c, 1)} ℃` : '—'),
+        mrow('冰雪等级', esc(icingTxt), Number(pt.snow_icing_level) >= 2 ? 'var(--sem-warn)' : ''),
+      ].join('');
     }
 
+    // 左栏 2：风光荷与绿电储能平衡
+    const gp = document.getElementById('ew-sim-green-pill');
+    const hasAlive = pt.green_alive != null;
+    if (gp) {
+      gp.className = `se-pill ${!hasAlive ? 'neutral' : (pt.green_alive ? 'ok' : 'bad')} tabular`;
+      gp.textContent = !hasAlive ? '无储能态' : (pt.green_alive ? '绿电自治' : `缺口 ${fmt(pt.green_deficit_kw, 1)}kW`);
+    }
+    const leftPower = document.getElementById('ew-sim-left-power');
+    if (leftPower) {
+      const hasSoc = pt.storage_soc_pct != null && Number.isFinite(Number(pt.storage_soc_pct));
+      const soc = hasSoc ? Number(pt.storage_soc_pct) : null;
+      const socCol = !hasSoc ? 'var(--text-muted)' : (!pt.green_alive || soc <= 16 ? 'var(--sem-danger)' : (soc <= 28 ? 'var(--sem-warn)' : 'var(--sem-ok)'));
+      const stPowerTxt = pt.storage_power_kw != null
+        ? `${Number(pt.storage_power_kw) >= 0 ? '放 ' : '充 '}${fmt(Math.abs(Number(pt.storage_power_kw)), 1)} kW`
+        : '—';
+      const socBlock = `<div class="ew-sim-soc-row">
+        <div class="top"><span class="k" style="color:var(--text-secondary)">储能 SOC</span><strong class="tabular" style="color:${socCol}">${hasSoc ? `${fmt(soc, 1)}%` : '—'}</strong></div>
+        <div class="ew-sim-soc-track"><i style="width:${hasSoc ? Math.max(0, Math.min(100, soc)).toFixed(1) : '0'}%;background:${socCol}"></i></div>
+      </div>`;
+      leftPower.innerHTML = [
+        mrow('风电 / 光伏', `${fmt(pt.wind_kw, 1)} / ${fmt(pt.pv_kw, 1)} kW`, 'var(--sem-ok)'),
+        mrow('风+光合计', `${fmt(pt.renewable_kw, 1)} kW`, 'var(--sem-ok)'),
+        mrow('预测负荷', `${fmt(pt.load_kw, 1)} kW`, 'var(--sem-warn)'),
+        mrow('净负荷', `${fmt(pt.net_load_kw, 1)} kW`),
+        socBlock,
+        mrow('储能充放', stPowerTxt),
+      ].join('');
+    }
+
+    // 左栏 3：安全越限态
+    const scPill = document.getElementById('ew-sim-score-pill');
+    if (scPill) {
+      const hasSc = pt.security_score != null;
+      scPill.className = `se-pill ${!hasSc ? 'neutral' : (pt.risk_level === 'critical' ? 'bad' : (pt.risk_level === 'high' || pt.risk_level === 'medium' ? 'warn' : 'ok'))} tabular`;
+      scPill.textContent = hasSc ? `${fmt(pt.security_score, 0)}分` : '—';
+    }
+    const leftSec = document.getElementById('ew-sim-left-sec');
+    if (leftSec) {
+      const n0Ld = pt.n0_max_loading_pct != null ? `${fmt(pt.n0_max_loading_pct, 1)}%` : '—';
+      const n1Ld = pt.n1_max_loading_pct != null ? `${fmt(pt.n1_max_loading_pct, 1)}%` : '—';
+      const minV = pt.n1_min_v_pu != null ? `${fmt(pt.n1_min_v_pu, 3)} pu` : '—';
+      leftSec.innerHTML = [
+        mrow('N-0 负载率', n0Ld),
+        mrow('N-1 极限负载', n1Ld, Number(pt.n1_max_loading_pct) >= 100 ? 'var(--sem-danger)' : (Number(pt.n1_max_loading_pct) >= 80 ? 'var(--sem-warn)' : '')),
+        mrow('N-1 最低电压', minV, pt.n1_min_v_pu != null && Number(pt.n1_min_v_pu) < 0.93 ? 'var(--sem-danger)' : ''),
+        mrow('最严重事件', esc(pt.worst_event || '—')),
+      ].join('');
+    }
+
+    // 右栏：当刻潜在风险与选中设备
     const slotRisks = sim.risks.filter((r) => Number(r.slot_idx) === Number(pt.slot_idx));
     const rc = document.getElementById('ew-sim-risk-cnt');
     if (rc) {
@@ -1263,7 +1317,7 @@
     }
     const rl = document.getElementById('ew-sim-risk-list');
     if (rl) {
-      rl.innerHTML = slotRisks.length ? slotRisks.slice(0, 12).map((r) => `
+      rl.innerHTML = slotRisks.length ? slotRisks.slice(0, 16).map((r) => `
         <button type="button" class="se-bad-item" data-ew-risk-dev="${esc(r.device_name || '')}">
           <div class="top"><span>${esc(r.contingency_name || r.category)}</span><span class="tabular">${fmt(r.actual_value, 2)}${esc(r.unit)}</span></div>
           <div class="vals">${esc(r.detail)}</div>
@@ -1454,17 +1508,21 @@
     }
     const pts = home.points || [];
     if (!pts.length) {
-      const hud = document.getElementById('ew-sim-hud');
-      if (hud) hud.innerHTML = '<span class="hud-item"><strong>无预测库数据</strong><small>请点击右上「预测与覆写」选择预测库或录入时段数据</small></span>';
+      const lm = document.getElementById('ew-sim-left-meteo');
+      if (lm) lm.innerHTML = '<div class="se-empty">无预测库数据 · 请点击右上「预测与覆写」</div>';
+      const lp2 = document.getElementById('ew-sim-left-power');
+      if (lp2) lp2.innerHTML = '<div class="se-empty">—</div>';
+      const ls = document.getElementById('ew-sim-left-sec');
+      if (ls) ls.innerHTML = '<div class="se-empty">—</div>';
       const curveHost = document.getElementById('ew-sim-curve');
       if (curveHost) curveHost.innerHTML = '<div class="se-empty">暂无预测趋势数据（缺少 renewgen.db / load.db / weather.db 或手工覆写）</div>';
-      const kv = document.getElementById('ew-sim-kv');
-      if (kv) kv.innerHTML = '<div class="se-empty" style="grid-column:span 2">—</div>';
       const rl = document.getElementById('ew-sim-risk-list');
       if (rl) rl.innerHTML = '<div class="se-empty">—</div>';
+      requestAnimationFrame(fitSimSvg);
       return;
     }
     setSimSlot(Math.min(sim.slot, pts.length - 1));
+    requestAnimationFrame(fitSimSvg);
   }
 
   /* ==================== 6. 绿电维生专属页 ==================== */

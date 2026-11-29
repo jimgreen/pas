@@ -65,8 +65,36 @@
 
       <div class="se-workspace">
         <div class="ew-sim-shell">
-          <!-- 上区（核心）：实时演化潮流系统图 + 右侧当前时刻断面与设备监视 -->
+          <!-- 上区（核心）：左栏实时气象/能量/安全态 + 中栏潮流系统图 + 右栏风险与设备演化态 -->
           <div class="ew-sim-top">
+            <!-- 左栏：整理后的推演断面全景（时刻/气象 + 风光荷/储能平衡 + 安全指标） -->
+            <aside class="ew-sim-left">
+              <section class="se-side-card">
+                <div class="se-side-head">
+                  <h2 data-i18n="ew.sim_meteo">时刻与气象</h2>
+                  <span id="ew-sim-slot-pill" class="se-pill ok tabular">—</span>
+                </div>
+                <div class="ew-sim-metric-list" id="ew-sim-left-meteo"></div>
+              </section>
+
+              <section class="se-side-card">
+                <div class="se-side-head">
+                  <h2 data-i18n="ew.sim_balance">风光荷与绿电</h2>
+                  <span id="ew-sim-green-pill" class="se-pill ok tabular">—</span>
+                </div>
+                <div class="ew-sim-metric-list" id="ew-sim-left-power"></div>
+              </section>
+
+              <section class="se-side-card ew-sim-sec-card">
+                <div class="se-side-head">
+                  <h2 data-i18n="ew.sim_security">安全越限态</h2>
+                  <span id="ew-sim-score-pill" class="se-pill neutral tabular">—</span>
+                </div>
+                <div class="ew-sim-metric-list" id="ew-sim-left-sec"></div>
+              </section>
+            </aside>
+
+            <!-- 中栏：核心 SVG 潮流系统图（纯净无遮挡） -->
             <section class="se-topo-stage-card ew-sim-stage">
               <div class="se-toolbar ew-sim-bar">
                 <div class="se-tool-group" style="gap:4px">
@@ -99,19 +127,11 @@
 
               <div class="se-svg-viewport ew-svg-viewport" id="ew-svg-viewport">
                 <div class="se-svg-canvas" id="ew-svg-canvas"></div>
-                <div class="ew-sim-hud" id="ew-sim-hud"></div>
               </div>
             </section>
 
+            <!-- 右栏：当刻潜在风险与点击设备演化详情 -->
             <aside class="ew-sim-side">
-              <section class="se-side-card">
-                <div class="se-side-head">
-                  <h2 data-i18n="ew.sim_snapshot">当刻演化断面</h2>
-                  <span id="ew-sim-slot-pill" class="se-pill ok tabular">—</span>
-                </div>
-                <div class="ew-sim-kv" id="ew-sim-kv"></div>
-              </section>
-
               <section class="se-side-card ew-sim-alerts-card">
                 <div class="se-side-head">
                   <h2 data-i18n="ew.sim_risks">当刻潜在风险</h2>
