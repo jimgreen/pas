@@ -4120,16 +4120,16 @@ body.pas-wall-mode .app-shell {
     left: 0;
     bottom: 0;
     height: calc(100vh - var(--pas-topbar-h, 38px)) !important;
-    width: 224px !important;
+    width: var(--pas-sb-w, 224px) !important;
     flex: none !important;
-    padding: 12px 10px 10px !important;
+    padding: 10px 10px 10px !important;
     z-index: 1070;
     overflow: hidden !important;
     transform: translateX(-104%);
     opacity: 0;
     pointer-events: none;
     box-shadow: none;
-    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), opacity 0.18s ease, box-shadow 0.2s ease;
+    transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease, box-shadow 200ms ease;
   }
   html.pas-sb-float .sidebar > *,
   body.pas-wall-mode .sidebar > * {
@@ -4149,18 +4149,77 @@ body.pas-wall-mode .app-shell {
     flex: 1 1 100%;
   }
 
-  /* 2. 内嵌模式（位于顶栏下方 .pas-shell-body 内，隐藏/展开不影响顶栏） */
+  /* 2. 内嵌模式（位于顶栏下方 .pas-shell-body 内，支持自定义宽度与 56px 紧凑图标轨） */
   html.pas-sb-docked:not(.pas-sb-wall) .sidebar {
     position: relative !important;
-    width: 214px !important;
-    flex: 0 0 214px !important;
+    width: var(--pas-sb-w, 218px) !important;
+    flex: 0 0 var(--pas-sb-w, 218px) !important;
     height: 100%;
-    padding: 12px 10px 10px !important;
+    padding: 10px 10px 10px !important;
     transform: none;
     opacity: 1;
     pointer-events: auto;
     box-shadow: none;
-    transition: width 0.2s cubic-bezier(0.2, 0, 0, 1), flex-basis 0.2s cubic-bezier(0.2, 0, 0, 1), padding 0.2s ease, opacity 0.16s ease;
+    overflow: hidden;
+    transition: width 200ms cubic-bezier(0.2, 0, 0, 1), flex-basis 200ms cubic-bezier(0.2, 0, 0, 1), padding 200ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease;
+  }
+  /* ② 折叠式侧边栏：56px 紧凑图标轨（Collapsible Rail） */
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-hidden):not(.pas-sb-wall) .sidebar {
+    width: 56px !important;
+    flex: 0 0 56px !important;
+    padding: 10px 6px !important;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-sb-head {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-sb-head-lbl,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) #pas-sb-mode-btn,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) #pas-sb-hide-btn,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-lbl,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-chevron,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-children,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-drag-handle,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-sb-resizer {
+    opacity: 0;
+    width: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-children {
+    display: none !important;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-sb-tools {
+    margin-left: 0;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-row,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .sidebar nav.pas-tree .pas-tree-leaf.depth-1 {
+    justify-content: center;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .sidebar nav.pas-tree .pas-tree-link,
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .sidebar nav.pas-tree .pas-tree-leaf.depth-1 {
+    justify-content: center;
+    padding: 8px 0 !important;
+    gap: 0 !important;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-ico {
+    width: 22px;
+    height: 22px;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-ico svg {
+    width: 16px;
+    height: 16px;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .sidebar-foot {
+    justify-content: center;
+    padding: 8px 0;
+  }
+  html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .sidebar-foot > :not(.status-dot) {
+    display: none;
   }
   html.pas-sb-docked.pas-sb-hidden:not(.pas-sb-wall) .sidebar {
     width: 0 !important;
@@ -4174,6 +4233,45 @@ body.pas-wall-mode .app-shell {
   html.pas-sb-docked.pas-sb-hidden:not(.pas-sb-wall) .sidebar > * {
     opacity: 0 !important;
     pointer-events: none !important;
+  }
+
+  /* ⑤ 拖拽调整宽度（Resizable Sidebar）：隐形 6px 热区 + 主题色 2px 指示线 + 防选字零延迟 */
+  .pas-sb-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    z-index: 25;
+    touch-action: none;
+  }
+  .pas-sb-resizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 2px;
+    background: transparent;
+    transition: background 150ms ease, box-shadow 150ms ease;
+  }
+  .pas-sb-resizer:hover::after,
+  .pas-sb-resizer.is-dragging::after {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-soft, rgba(56, 189, 248, 0.35));
+  }
+  html.pas-sb-float .pas-sb-resizer,
+  body.pas-wall-mode .pas-sb-resizer {
+    display: none;
+  }
+  body.is-resizing-col {
+    cursor: col-resize !important;
+    user-select: none !important;
+  }
+  body.is-resizing-col .sidebar,
+  body.is-resizing-col .sidebar * {
+    transition: none !important;
   }
 }
 
@@ -4761,8 +4859,9 @@ body.pas-wall-mode .pas-w-extra {
 .pas-w-coupling-bar strong {
   color: var(--accent);
 }
-/* ==================== 现代多级可折叠侧栏树形导航（.pas-tree，全量 14 主题自洽） ==================== */
+/* ==================== 现代多级可折叠侧栏树形导航（.pas-tree，集成 6 项高质感交互，全量主题自洽） ==================== */
 [data-theme] .sidebar nav.pas-tree {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -4772,24 +4871,49 @@ body.pas-wall-mode .pas-w-extra {
   overflow-x: hidden;
   padding: 2px 2px 6px 0;
 }
+/* ① 滑动指示器（Sliding Indicator）：纯 GPU transform + height 平滑追随激活项 */
+.pas-nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sidebar-active-ink, var(--accent));
+  box-shadow: 0 0 8px var(--accent-soft, rgba(56, 189, 248, 0.35));
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1),
+              height 200ms cubic-bezier(0.2, 0, 0, 1),
+              opacity 150ms ease;
+}
+.pas-nav-indicator.is-ready {
+  opacity: 1;
+}
 .pas-tree-sep {
   height: 1px;
   background: var(--sidebar-border, rgba(148, 163, 184, 0.2));
   margin: 6px 6px;
   flex-shrink: 0;
 }
+.pas-tree-item {
+  position: relative;
+  flex-shrink: 0;
+}
 .pas-tree-branch {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
   flex-shrink: 0;
 }
 .pas-tree-row {
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: 6px;
-  transition: background 0.14s ease;
+  border-radius: 7px;
+  transition: background 150ms ease;
 }
 .pas-tree-row:hover {
   background: var(--sidebar-active-bg, rgba(148, 163, 184, 0.12));
@@ -4803,7 +4927,7 @@ body.pas-wall-mode .pas-w-extra {
   box-sizing: border-box;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: var(--sidebar-ink, #cbd5e1);
   font-size: 13px;
@@ -4813,7 +4937,7 @@ body.pas-wall-mode .pas-w-extra {
   cursor: pointer;
   white-space: nowrap;
   position: relative;
-  transition: background 0.14s ease, color 0.14s ease;
+  transition: background 150ms ease, color 150ms ease, padding 200ms cubic-bezier(0.2, 0, 0, 1);
 }
 [data-theme] .sidebar nav.pas-tree .pas-tree-link {
   flex: 1;
@@ -4834,35 +4958,35 @@ body.pas-wall-mode .pas-w-extra {
   color: var(--sidebar-active-ink, var(--accent));
   font-weight: 600;
 }
+html.pas-sb-docked.pas-sb-rail:not(.pas-sb-wall) .pas-tree-branch.has-active > .pas-tree-row {
+  background: var(--sidebar-active-bg, rgba(56, 189, 248, 0.16));
+}
 [data-theme] .sidebar nav.pas-tree .pas-tree-leaf.active {
   background: var(--sidebar-active-bg, rgba(56, 189, 248, 0.16));
   color: var(--sidebar-active-ink, var(--accent));
   font-weight: 600;
 }
-[data-theme] .sidebar nav.pas-tree .pas-tree-leaf.active::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 5px;
-  bottom: 5px;
-  width: 2.5px;
-  border-radius: 999px;
-  background: var(--sidebar-active-ink, var(--accent));
-}
 .pas-tree-ico {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  opacity: 0.85;
+  opacity: 0.88;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+.pas-tree-leaf.active .pas-tree-ico,
+.pas-tree-branch.has-active > .pas-tree-row .pas-tree-ico {
+  opacity: 1;
 }
 .pas-tree-lbl {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity 150ms ease;
 }
 .pas-tree-chevron {
   width: 24px;
@@ -4877,7 +5001,7 @@ body.pas-wall-mode .pas-w-extra {
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  transition: transform 0.16s ease, color 0.14s ease, background 0.14s ease;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1), color 140ms ease, background 140ms ease, opacity 150ms ease;
 }
 .pas-tree-chevron:hover {
   color: var(--sidebar-active-ink, var(--accent));
@@ -4886,16 +5010,31 @@ body.pas-wall-mode .pas-w-extra {
   transform: rotate(90deg);
   color: var(--sidebar-ink, #cbd5e1);
 }
+/* ③ 手风琴菜单（Accordion Menu）：grid-template-rows 0fr -> 1fr 平滑展开 */
 .pas-tree-children {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.pas-tree-branch.is-open > .pas-tree-children {
+  grid-template-rows: 1fr;
+}
+.pas-tree-children-inner {
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  margin: 1px 0 3px 15px;
+  margin: 0 0 0 15px;
   padding-left: 8px;
   border-left: 1px solid var(--sidebar-border, rgba(148, 163, 184, 0.22));
+  opacity: 0;
+  transition: opacity 160ms ease, margin 200ms cubic-bezier(0.2, 0, 0, 1);
 }
-.pas-tree-children[hidden] {
-  display: none;
+.pas-tree-branch.is-open > .pas-tree-children > .pas-tree-children-inner {
+  margin-top: 2px;
+  margin-bottom: 4px;
+  opacity: 1;
 }
 /* 2 级与 3 级节点紧凑字号与缩进 */
 [data-theme] .sidebar nav.pas-tree .depth-2.pas-tree-leaf,
@@ -4907,9 +5046,159 @@ body.pas-wall-mode .pas-w-extra {
   padding: 4px 8px;
   font-size: 12px;
 }
-.pas-tree-branch.depth-2 > .pas-tree-children {
+.pas-tree-branch.depth-2 > .pas-tree-children > .pas-tree-children-inner {
   margin-left: 10px;
   padding-left: 8px;
+}
+
+/* ⑥ 拖拽排序（Drag-to-Reorder）：6 点句柄 + 幽灵态 + 带端点圆点的 2px 插入指示线 */
+.pas-tree-drag-handle {
+  width: 14px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sidebar-muted, #64748b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 140ms ease, color 140ms ease;
+}
+.pas-tree-item.depth-1:hover > .pas-tree-row > .pas-tree-drag-handle,
+.pas-tree-item.depth-1:hover > .pas-tree-drag-handle,
+.pas-tree-drag-handle:focus-visible {
+  opacity: 0.65;
+}
+.pas-tree-drag-handle:hover {
+  opacity: 1 !important;
+  color: var(--accent);
+}
+.pas-tree-drag-handle:active {
+  cursor: grabbing;
+}
+.pas-tree-item.pas-sortable-leaf {
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+  transition: background 150ms ease;
+}
+.pas-tree-item.pas-sortable-leaf > .pas-tree-leaf {
+  flex: 1;
+  width: auto;
+}
+.pas-tree-item.is-dragging {
+  opacity: 0.42;
+  outline: 1px dashed var(--accent);
+  border-radius: 7px;
+}
+.pas-tree-item.drop-before::before,
+.pas-tree-item.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 8;
+  box-shadow: -3px 0 0 2px var(--accent);
+}
+.pas-tree-item.drop-before::before {
+  top: -2px;
+}
+.pas-tree-item.drop-after::after {
+  bottom: -2px;
+}
+
+/* ④ 浮出式菜单（Flyout Popover）：挂载于 body，position: fixed 防裁切、全主题自洽 */
+.pas-sb-flyout {
+  position: fixed;
+  z-index: 1260;
+  min-width: 176px;
+  max-width: 240px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.32), 0 0 0 1px var(--accent-soft, transparent);
+  backdrop-filter: blur(12px);
+  animation: pasFlyoutIn 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.pas-sb-flyout.is-tip-only {
+  min-width: 0;
+  padding: 5px 10px;
+}
+@keyframes pasFlyoutIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.pas-flyout-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.pas-flyout-head:hover {
+  color: var(--accent);
+}
+.pas-flyout-group-lbl {
+  padding: 5px 8px 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.pas-flyout-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+.pas-flyout-item:hover {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.14));
+  color: var(--accent);
+}
+.pas-flyout-item.active {
+  background: var(--accent-soft, rgba(56, 189, 248, 0.18));
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 2.5px 0 0 var(--accent);
+}
+.pas-flyout-item.is-sub {
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pas-nav-indicator,
+  .pas-tree-children,
+  .pas-tree-children-inner,
+  .pas-tree-chevron,
+  .pas-sb-flyout {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }
 
 /* ==================== 顶栏「外观与语言」紧凑整合弹出面板 ==================== */
