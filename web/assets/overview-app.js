@@ -225,7 +225,7 @@
           { label: '直流网损', value: Number(lf?.dc_loss_p || 0), color: '#ef4444' },
         ],
         unit: pu,
-        height: 136,
+        height: 192,
       });
 
       const riskTotal = (ca?.critical_count || 0) + (ca?.high_count || 0) + (ca?.medium_count || 0) + (ca?.low_count || 0);
@@ -241,7 +241,7 @@
         ],
         centerTitle: 'CA 风险',
         centerValue: String(riskTotal),
-        size: 108,
+        size: 148,
       });
 
       const tm = d.diagnostics?.timing || {};

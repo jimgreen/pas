@@ -2452,8 +2452,8 @@ body.se-splitting-h {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   gap: 10px;
-  flex: 1;
-  min-height: 0;
+  flex: 1.05 1 220px;
+  min-height: 176px;
 }
 .pas-overview-bottom > .se-home-card {
   display: flex;
@@ -3232,23 +3232,33 @@ body.se-splitting-h {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: 10px;
-  flex-shrink: 0;
+  flex: 0.95 1 228px;
+  min-height: 216px;
 }
 .pas-viz-card {
   background: var(--bg-surface);
   border: var(--border);
   border-radius: var(--radius-card);
-  padding: 8px 10px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  min-height: 0;
+}
+.pas-viz-card > #ov-sankey {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .pas-viz-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
 .pas-viz-head h3 {
   margin: 0;
@@ -3257,9 +3267,11 @@ body.se-splitting-h {
   color: var(--text-primary);
 }
 .pas-viz-split {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
   align-items: center;
 }
 .pas-sk-link {
