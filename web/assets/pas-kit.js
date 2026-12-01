@@ -111,29 +111,75 @@
     });
   }
 
-  /* ==================== 2. SSE 订阅 + 后台标签自动暂停轮询器 ==================== */
-  let _sse = null;
+  /* ==================== 2. 轻量事件版本探测 + 后台标签自动暂停轮询器（零 HTTP/1.1 长连接占池） ==================== */
+  let _verTimer = null;
+  let _verAbort = null;
+  let _verInFlight = false;
+  let _lastEventVer = '';
   const _sseListeners = new Set();
 
-  function ensureSSE() {
-    if (_sse || typeof EventSource === 'undefined') return;
+  function stopVersionWatcher() {
+    if (_verTimer) {
+      clearInterval(_verTimer);
+      _verTimer = null;
+    }
+    if (_verAbort) {
+      try { _verAbort.abort(); } catch { /* ignore */ }
+      _verAbort = null;
+    }
+    _verInFlight = false;
+  }
+
+  async function pollEventVersionOnce() {
+    if (document.hidden || _verInFlight || _sseListeners.size === 0) return;
+    _verInFlight = true;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    _verAbort = ctrl;
+    const timeoutId = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch { /* ignore */ } }, 4000) : null;
     try {
-      _sse = new EventSource('/api/events');
-      _sse.addEventListener('update', (ev) => {
-        if (document.hidden) return;
-        let payload = null;
-        try { payload = JSON.parse(ev.data); } catch { /* ignore */ }
-        _sseListeners.forEach((fn) => {
-          try { fn(payload); } catch { /* ignore */ }
-        });
+      const resp = await fetch('/api/events?poll=1', {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined,
       });
-      _sse.onerror = () => {
-        // 浏览器自动重连，静默忽略
-      };
+      if (!resp.ok) return;
+      const json = await resp.json();
+      const info = json?.data || json;
+      const ver = String(info?.version || '');
+      if (ver && _lastEventVer && ver !== _lastEventVer) {
+        _sseListeners.forEach((fn) => {
+          try { fn(info); } catch { /* ignore */ }
+        });
+      }
+      if (ver) _lastEventVer = ver;
     } catch {
-      /* fallback to polling */
+      /* 忽略页面切换中止或瞬时网络抖动 */
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (_verAbort === ctrl) _verAbort = null;
+      _verInFlight = false;
     }
   }
+
+  function ensureSSE() {
+    // HTTP/1.1 下避免常驻 EventSource 占满浏览器 6 条同源连接池，改用零驻留短请求版本探测
+    if (_verTimer) return;
+    _verTimer = setInterval(pollEventVersionOnce, 3500);
+    setTimeout(pollEventVersionOnce, 1200);
+  }
+
+  window.addEventListener('pagehide', stopVersionWatcher);
+  window.addEventListener('beforeunload', stopVersionWatcher);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (_verAbort) {
+        try { _verAbort.abort(); } catch { /* ignore */ }
+        _verAbort = null;
+      }
+      _verInFlight = false;
+    } else if (_sseListeners.size > 0 && !_verTimer) {
+      ensureSSE();
+    }
+  });
 
   function createPoller(callback, intervalMs = 10000, { useSSE = true } = {}) {
     let timer = null;

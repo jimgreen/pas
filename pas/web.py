@@ -2484,8 +2484,18 @@ class PasWebApp:
 
     def handler_class(self):
         app = self
+        sse_sem = threading.BoundedSemaphore(4)
 
         class Handler(BaseHTTPRequestHandler):
+            timeout = 10.0
+
+            def handle(self):
+                # 页面快速切换时浏览器主动中止连接属正常行为，静默吸收避免刷屏阻塞
+                try:
+                    super().handle()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, OSError):
+                    pass
+
             def _export(self):
                 parsed = urlparse(self.path)
                 parts = parsed.path.strip("/").split("/")
@@ -2525,10 +2535,13 @@ class PasWebApp:
                 cache_control: str = "no-store",
                 extra_headers: dict[str, str] | None = None,
             ):
+                # 本机短连接显式关闭，杜绝 HTTP/1.1 keep-alive 复用在快速切页时堆积半开连接
+                self.close_connection = True
                 if etag and self.headers.get("If-None-Match") == etag:
                     self.send_response(HTTPStatus.NOT_MODIFIED)
                     self.send_header("ETag", etag)
                     self.send_header("Cache-Control", cache_control)
+                    self.send_header("Connection", "close")
                     self.end_headers()
                     return
                 accept_enc = self.headers.get("Accept-Encoding") or ""
@@ -2541,6 +2554,7 @@ class PasWebApp:
                     self.send_header("Vary", "Accept-Encoding")
                 self.send_header("Content-Length", str(len(payload)))
                 self.send_header("Cache-Control", cache_control)
+                self.send_header("Connection", "close")
                 if etag:
                     self.send_header("ETag", etag)
                 if extra_headers:
@@ -2554,16 +2568,20 @@ class PasWebApp:
                 self._send_bytes(body, "application/json; charset=utf-8", status=status, cache_control="no-store")
 
             def _serve_sse(self):
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Connection", "keep-alive")
-                self.send_header("X-Accel-Buffering", "no")
-                self.end_headers()
-                last_ver = ""
-                last_ping = time.monotonic()
-                deadline = time.monotonic() + 300.0
+                self.close_connection = True
+                if not sse_sem.acquire(blocking=False):
+                    self._send_json({"ok": True, "data": platform_insights.compute_event_version(app)}, 200)
+                    return
                 try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.end_headers()
+                    last_ver = ""
+                    last_ping = time.monotonic()
+                    deadline = time.monotonic() + 30.0
                     while time.monotonic() < deadline:
                         info = platform_insights.compute_event_version(app)
                         if info["version"] != last_ver:
@@ -2572,17 +2590,23 @@ class PasWebApp:
                             self.wfile.write(chunk)
                             self.wfile.flush()
                             last_ping = time.monotonic()
-                        elif time.monotonic() - last_ping >= 15.0:
+                        elif time.monotonic() - last_ping >= 3.0:
                             self.wfile.write(b": keepalive\n\n")
                             self.wfile.flush()
                             last_ping = time.monotonic()
-                        time.sleep(1.5)
-                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+                        time.sleep(1.0)
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, OSError):
                     pass
+                finally:
+                    sse_sem.release()
 
             def do_GET(self):  # noqa: N802
                 parsed_get = urlparse(self.path)
                 if parsed_get.path == "/api/events":
+                    q_ev = parse_qs(parsed_get.query)
+                    if q_ev.get("poll", ["0"])[0] in {"1", "true"}:
+                        self._send_json({"ok": True, "data": platform_insights.compute_event_version(app)}, 200)
+                        return
                     self._serve_sse()
                     return
                 if parsed_get.path == "/api/report/snapshot":
@@ -2812,9 +2836,14 @@ class PasWebApp:
         return Handler
 
 
+class _PasThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def serve(config: Any, repository: Repository, scheduler: Any, static_root: str | Path, host: str = "127.0.0.1", port: int = 8080, *, start_daemon: bool = False) -> ThreadingHTTPServer:
     app = PasWebApp(config, repository, scheduler, static_root)
-    server = ThreadingHTTPServer((host, int(port)), app.handler_class())
+    server = _PasThreadingHTTPServer((host, int(port)), app.handler_class())
     server.app = app
     if start_daemon:
         app.start_daemon()
