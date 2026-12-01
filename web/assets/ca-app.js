@@ -201,7 +201,7 @@
     lang: localStorage.getItem('pas_se_lang') || 'zh-CN',
     theme: localStorage.getItem('pas_se_theme') || 'minimalist-light',
     selectedRunId: new URLSearchParams(location.search).get('run_id') || '',
-    trendMetric: 'security_score',
+    trendMetric: 'score_risk',
     homeData: null,
     riskTab: new URLSearchParams(location.search).get('tab') || 'risks',
     riskFilter: { cat: 'all', sev: 'all', rtype: 'all', q: '', page: 0, size: 40 },
@@ -354,7 +354,40 @@
   // -------------------- 主画面 /ca-main --------------------
   function renderTrendSvg(series, metric) {
     const box = $('#ca-home-trend');
+    const legend = $('#ca-home-legend');
     if (!box) return;
+    if ((metric === 'score_risk' || metric === 'score_load') && window.PAS_KIT?.renderDualAxisCurve) {
+      const isLoad = metric === 'score_load';
+      window.PAS_KIT.renderDualAxisCurve(box, legend, {
+        rows: series || [],
+        left: {
+          key: 'security_score',
+          label: '左轴 · 安全健康评分 (分)',
+          shortLabel: '安全评分',
+          unit: '',
+          digits: 1,
+          min: 0,
+          max: 100,
+          color: 'var(--accent)',
+        },
+        right: isLoad
+          ? { key: 'max_loading_pct', label: '右轴 · 最大负载率 (%)', shortLabel: '最大负载', unit: '%', digits: 1, floorZero: true, defaultMax: 50, color: 'var(--sem-warn)' }
+          : {
+            get: (r) => Number(r.n0_risk_count || 0) + Number(r.n1_risk_count || 0) + Number(r.nk_risk_count || 0) + Number(r.weather_risk_count || 0),
+            label: '右轴 · 风险总数 (项)',
+            shortLabel: '风险总数',
+            unit: '',
+            digits: 0,
+            floorZero: true,
+            defaultMax: 10,
+            color: 'var(--sem-danger)',
+          },
+        xLabel: (r) => fmtTime(r.calc_time).slice(11, 16) || `#${r.run_id}`,
+        tipTitle: (r) => `${fmtTime(r.calc_time)} · CA #${r.run_id}`,
+        onPointClick: (r) => { if (r?.run_id) window.location.href = `/ca-risks.html?run_id=${r.run_id}`; },
+      });
+      return;
+    }
     if (metric === 'health_history') {
       const hlist = [...(st.homeData?.health_history || [])].reverse().slice(0, 14);
       if (!hlist.length) {
@@ -601,116 +634,134 @@
       $('#ca-home-elapsed').textContent = lat ? `${num(lat.elapsed_seconds, 2)} s` : '—';
     }
 
-    // 顶部 5 格大屏态势英雄带
-    renderCaHeroStrip(data);
+    const kit = window.PAS_KIT;
+    const params = data.params || {};
+    const sched = data.schedule || {};
+    const cdefs = data.contingency_defs || {};
+    const wx = data.weather || {};
+    const rcat = data.risk_by_category || {};
+    const totRisks = lat ? (Number(lat.critical_count || 0) + Number(lat.high_count || 0) + Number(lat.medium_count || 0) + Number(lat.low_count || 0)) : 0;
 
-    // 左栏 1：立体刻度半圆电网健康仪表盘
-    if (window.PAS_KIT?.renderGauge) {
-      window.PAS_KIT.renderGauge($('#ca-home-gauge'), {
-        value: hScore != null ? hScore : 0,
-        max: 100,
-        unit: '分',
-        statusText: hScore != null ? `健康评级 ${hGrade || '—'} · ${hLabel}` : '暂无评估',
-        width: 162,
-        height: 92,
-      });
+    // ================= 上层 4 卡：计算前(2) + 计算中(2) =================
+    kit?.renderStageKv('ca-card-pre-base', [
+      ['link', '基态溯源 LF', lat?.source_lf_run_id ? `LF #${lat.source_lf_run_id}` : '现场基态', 'accent', lat?.source_lf_run_id ? `/lf-results.html?run_id=${lat.source_lf_run_id}` : ''],
+      ['layers', '启用故障集', `${cdefs.enabled ?? 0} / ${cdefs.total ?? 0}`, 'ok'],
+      ['shield', 'N-1 / N-k 定义', `${cdefs.n1 ?? 0} / ${cdefs.nk ?? 0}`, ''],
+      ['wind', '气象扰动定义', String(cdefs.weather ?? 0), 'warn'],
+    ]);
+
+    kit?.renderStageKv('ca-card-pre-wx', [
+      ['globe', '南极工况', wx.snow_icing_label || wx.polar_regime_label || '—', wx.alert_level === 'extreme' ? 'bad' : 'ok'],
+      ['sun', '太阳辐照', wx.irradiance_wm2 != null ? `${num(wx.irradiance_wm2, 0)} W/m²` : '—', 'warn'],
+      ['wind', '实时风速', wx.wind_speed_ms != null ? `${num(wx.wind_speed_ms, 1)} m/s` : '—', 'accent'],
+      ['temp', '环境气温', wx.ambient_temp_c != null ? `${num(wx.ambient_temp_c, 1)} ℃` : '—', ''],
+    ]);
+    const wxBtn = $('#btn-ca-wx-edit');
+    if (wxBtn && !wxBtn.dataset.bound) {
+      wxBtn.dataset.bound = '1';
+      wxBtn.addEventListener('click', () => window.PAS_KIT?.openWeatherModal?.());
     }
 
-    // 左栏 2：五维电网健康雷达图（基态 / 电压 / 负载 / N-1 / 供电）
-    if (window.PAS_KIT?.renderRadarChart && $('#ca-health-radar')) {
-      const dm = h?.dimensions || lat?.health_dims || {};
-      const radarCol = hCls === 'ok' ? 'var(--sem-ok)' : (hCls === 'warn' ? 'var(--sem-warn)' : 'var(--sem-danger)');
-      window.PAS_KIT.renderRadarChart($('#ca-health-radar'), {
-        size: 146,
-        color: radarCol,
-        axes: [
-          { label: '基态', value: Number(dm.base ?? hScore ?? 0), max: 100, unit: '分' },
-          { label: '电压', value: Number(dm.voltage ?? hScore ?? 0), max: 100, unit: '分' },
-          { label: '负载', value: Number(dm.loading ?? hScore ?? 0), max: 100, unit: '分' },
-          { label: 'N-1', value: Number(dm.n1 ?? hScore ?? 0), max: 100, unit: '分' },
-          { label: '供电', value: Number(dm.supply ?? hScore ?? 0), max: 100, unit: '分' },
-        ],
-      });
-    }
+    kit?.renderStageKv('ca-card-mid-params', [
+      ['sliders', 'N-1 / 气象扫描', `${params.scan_n1 ? '开' : '关'} / ${params.scan_weather ? '开' : '关'}`, 'ok'],
+      ['target', '最大扫描数', String(params.max_scan_count ?? 40), 'accent'],
+      ['wave', '电压安全域', `${params.v_min_pu ?? 0.93}~${params.v_max_pu ?? 1.07}`, ''],
+      ['alert', '重载 / 越限', `${params.overload_warn_pct ?? 80}% / ${params.overload_limit_pct ?? 100}%`, 'warn'],
+    ]);
 
-    // 左栏 2：N-0 / N-1 / 气象扰动 / N-k 四道安全防线通过率条
-    const defHost = $('#ca-defense-bars');
-    if (defHost) {
-      const n0r = Number(lat?.n0_risk_count || 0);
-      const n1Tot = Number(lat?.n1_total_count || 0);
-      const n1Conv = Number(lat?.n1_converged_count || 0);
-      const n1r = Number(lat?.n1_risk_count || 0);
-      const wTot = Number(lat?.weather_total_count || 0);
-      const wr = Number(lat?.weather_risk_count || 0);
-      const nkTot = Number(lat?.nk_total_count || 0);
-      const nkr = Number(lat?.nk_risk_count || 0);
+    kit?.renderStageKv('ca-card-mid-sched', [
+      ['clock', '周期调度', `${sched.enabled ? '是' : '否'} · ${sched.period_seconds ?? params.do_cycle ?? 300}s`, sched.enabled ? 'ok' : ''],
+      ['link', '采用 LF 基态', params.use_lf_base ? '是' : '否', params.use_lf_base ? 'ok' : ''],
+      ['timer', '扫描用时', lat ? `${num(lat.elapsed_seconds, 2)} s` : '—', 'accent'],
+      ['bolt', '失电告警门槛', `${params.load_loss_threshold_kw ?? 0} kW`, ''],
+    ]);
 
-      const n0Pct = lat ? (n0r === 0 ? 100 : Math.max(15, 100 - n0r * 20)) : 0;
-      const n1Safe = (data.contingency_matrix || []).filter((c) => c.category === 'N-1' && c.converged && c.risk_count === 0).length;
-      const n1Pct = n1Tot > 0 ? ((n1Safe || Math.max(0, n1Tot - n1r)) / n1Tot) * 100 : 100;
-      const wSafe = (data.contingency_matrix || []).filter((c) => c.category === 'Weather' && c.converged && c.risk_count === 0).length;
-      const wDiv = (data.contingency_matrix || []).filter((c) => c.category === 'Weather' && !c.converged).length;
-      const wPct = wTot > 0 ? (wDiv > 0 ? Math.max(10, ((wTot - wDiv) / wTot) * 60) : ((wSafe || Math.max(0, wTot - Math.min(wTot, wr))) / wTot) * 100) : 0;
-      const nkPct = nkTot > 0 ? Math.max(0, ((nkTot - Math.min(nkTot, nkr)) / nkTot) * 100) : 100;
-
-      const lines = [
-        { name: 'N-0 基态防线', val: n0r === 0 ? '全通过' : `${n0r} 项风险`, pct: n0Pct, col: n0r > 0 ? 'var(--sem-danger)' : 'var(--sem-ok)' },
-        { name: `N-1 设备 (${n1Conv}/${n1Tot})`, val: n1r === 0 ? '全通过' : `${n1r} 项风险`, pct: n1Pct, col: n1r > 0 ? 'var(--sem-warn)' : 'var(--sem-ok)' },
-        { name: `❄ 气象/负荷扰动 (${wTot})`, val: wTot === 0 ? '未启用' : (wDiv > 0 ? `发散 ${wDiv}` : (wr === 0 ? '全通过' : `${wr} 项风险`)), pct: wTot === 0 ? 0 : wPct, col: wDiv > 0 ? 'var(--sem-danger)' : (wr > 0 ? 'var(--sem-warn)' : 'var(--sem-ok)') },
-        { name: `N-k 多重故障 (${nkTot})`, val: nkTot === 0 ? '未配置' : (nkr === 0 ? '全通过' : `${nkr} 项风险`), pct: nkTot === 0 ? 0 : nkPct, col: nkr > 0 ? 'var(--sem-danger)' : 'var(--accent)' },
-      ];
-      defHost.innerHTML = `<div class="pas-defense-list">${lines.map((ln) => `
-        <div class="pas-defense-row">
-          <div class="pas-defense-head">
-            <span style="color:var(--text-secondary);font-weight:600">${esc(ln.name)}</span>
-            <strong class="tabular" style="color:${ln.col}">${esc(ln.val)}</strong>
-          </div>
-          <div class="pas-defense-track"><span class="pas-defense-fill" style="width:${Math.max(ln.pct > 0 ? 4 : 0, Math.min(100, ln.pct)).toFixed(1)}%;background:${ln.col}"></span></div>
-        </div>`).join('')}</div>`;
-    }
-
-    // 左栏 3：风险严重度环形图
-    const totRisks = lat ? (lat.critical_count + lat.high_count + lat.medium_count + lat.low_count) : 0;
-    if ($('#ca-home-total-risks')) $('#ca-home-total-risks').textContent = String(totRisks);
-    if ($('#ca-kv-severity') && window.PAS_KIT?.renderDonut) {
-      window.PAS_KIT.renderDonut($('#ca-kv-severity'), {
-        slices: [
-          { label: t('sev.critical'), value: lat ? lat.critical_count : 0, color: '#ef4444' },
-          { label: t('sev.high'), value: lat ? lat.high_count : 0, color: '#f97316' },
-          { label: t('sev.medium'), value: lat ? lat.medium_count : 0, color: '#f59e0b' },
-          { label: t('sev.low'), value: lat ? lat.low_count : 0, color: '#22c55e' },
-        ],
-        centerTitle: '风险总计',
-        centerValue: String(totRisks),
-        size: 98,
-      });
-    }
-
-    // 中栏 1：预想故障与气象扰动全景热力矩阵墙（将气象扰动优先置前高亮展示）
-    const rawMatrix = data.contingency_matrix || [];
-    const matrix = [
-      ...rawMatrix.filter((c) => c.category === 'Weather'),
-      ...rawMatrix.filter((c) => c.category !== 'Weather'),
-    ];
+    // ================= 中层左饼图：电网安全评分 =================
+    const matrix = data.contingency_matrix || [];
     const safeCnt = matrix.filter((c) => c.converged && c.risk_count === 0).length;
-    const wMatrixCnt = matrix.filter((c) => c.category === 'Weather').length;
-    if ($('#ca-matrix-meta')) $('#ca-matrix-meta').textContent = matrix.length ? `${safeCnt}/${matrix.length}${wMatrixCnt ? ` · 气${wMatrixCnt}` : ''}` : '—';
-    if (window.PAS_KIT?.renderHeatMatrix) {
-      window.PAS_KIT.renderHeatMatrix($('#ca-heat-matrix'), {
-        cells: matrix,
-        onClickCell: (item) => {
-          window.location.href = `/ca-risks.html?tab=contingencies&q=${encodeURIComponent(item.contingency_name || '')}`;
-        },
-        emptyText: t('msg.empty'),
-      });
-    }
+    const riskSceneCnt = Math.max(0, matrix.length - safeCnt);
+    const scoreTone = hCls === 'ok' ? 'ok' : (hCls === 'warn' ? 'warn' : 'bad');
+    kit?.renderCoreRingPie(
+      $('#ca-pie-score-host'),
+      $('#ca-pie-score-legend'),
+      {
+        slices: matrix.length
+          ? [
+            { label: '安全通过', value: safeCnt, color: '#22c55e' },
+            { label: '存在风险', value: riskSceneCnt, color: '#ef4444' },
+          ]
+          : [
+            { label: '健康分', value: Math.max(0, Number(hScore || 0)), color: '#22c55e' },
+            { label: '扣分', value: Math.max(0, 100 - Number(hScore || 0)), color: '#ef4444' },
+          ],
+        centerVal: hScore != null ? `${num(hScore, 1)}` : '—',
+        centerSub: `${hGrade ? `${hGrade}级 · ` : ''}${hLabel}`,
+        tone: scoreTone,
+      },
+    );
+    kit?.renderPieStats('ca-pie-score-stats', [
+      ['shield', '安全等级', lat?.risk_level || '—', scoreTone],
+      ['check', 'N-1 收敛', lat ? `${lat.n1_converged_count ?? 0}/${lat.n1_total_count ?? 0}` : '—', 'accent'],
+      ['alert', 'N-0 风险', String(lat?.n0_risk_count ?? 0), (lat?.n0_risk_count || 0) > 0 ? 'bad' : 'ok'],
+    ]);
 
-    // 中栏 2：脆弱设备风险频次 Top（点击设备直达 360° 全景抽屉）
+    // ================= 中层中间：双轴历史趋势曲线板 =================
+    if ($('#ca-home-rate-items')) {
+      $('#ca-home-rate-items').innerHTML = `
+        <span class="se-home-rate-item"><span class="se-pill neutral tabular">${(data.trend_series || []).length} 点</span></span>
+        <span class="se-home-rate-item"><span>安全评分</span><strong class="tabular ${scoreTone}">${hScore != null ? num(hScore, 1) : '—'}</strong></span>
+        <span class="se-home-rate-item"><span>风险总数</span><strong class="tabular ${totRisks > 0 ? 'bad' : 'ok'}">${totRisks}</strong></span>`;
+    }
+    if (st.trendMetric !== 'score_risk' && st.trendMetric !== 'score_load') st.trendMetric = 'score_risk';
+    renderTrendSvg(data.trend_series || [], st.trendMetric);
+
+    // ================= 中层右饼图：风险分级构成 =================
+    if ($('#ca-home-total-risks')) {
+      $('#ca-home-total-risks').textContent = `${totRisks} 项`;
+      $('#ca-home-total-risks').className = `se-pill tabular ${totRisks > 0 ? 'bad' : 'ok'}`;
+    }
+    kit?.renderCoreRingPie(
+      $('#ca-pie-risk-host'),
+      $('#ca-pie-risk-legend'),
+      {
+        slices: [
+          { label: t('sev.critical'), value: lat ? Number(lat.critical_count || 0) : 0, color: '#ef4444' },
+          { label: t('sev.high'), value: lat ? Number(lat.high_count || 0) : 0, color: '#f97316' },
+          { label: t('sev.medium'), value: lat ? Number(lat.medium_count || 0) : 0, color: '#f59e0b' },
+          { label: t('sev.low'), value: lat ? Number(lat.low_count || 0) : 0, color: '#22c55e' },
+        ],
+        centerVal: String(totRisks),
+        centerSub: '风险总计',
+        tone: (lat?.critical_count || 0) > 0 ? 'bad' : ((lat?.high_count || 0) > 0 ? 'warn' : 'ok'),
+      },
+    );
+    kit?.renderPieStats('ca-pie-risk-stats', [
+      ['alert', '严重', String(lat?.critical_count ?? 0), (lat?.critical_count || 0) > 0 ? 'bad' : 'ok'],
+      ['peak', '高危', String(lat?.high_count ?? 0), (lat?.high_count || 0) > 0 ? 'warn' : 'ok'],
+      ['eye', '中 / 低', `${lat?.medium_count ?? 0} / ${lat?.low_count ?? 0}`, 'accent'],
+    ]);
+
+    // ================= 下层 4 卡：计算后结果统计 =================
+    kit?.renderStageKv('ca-card-post-def', [
+      ['shield', 'N-0 基态风险', String(lat?.n0_risk_count ?? 0), (lat?.n0_risk_count || 0) > 0 ? 'bad' : 'ok'],
+      ['layers', 'N-1 风险 / 扫', `${lat?.n1_risk_count ?? 0} / ${lat?.n1_total_count ?? 0}`, (lat?.n1_risk_count || 0) > 0 ? 'warn' : 'ok'],
+      ['wind', '气象风险 / 扫', `${lat?.weather_risk_count ?? 0} / ${lat?.weather_total_count ?? 0}`, (lat?.weather_risk_count || 0) > 0 ? 'warn' : 'ok'],
+      ['alert', '最严预想故障', lat?.worst_contingency || '—', 'bad'],
+    ]);
+
+    kit?.renderStageKv('ca-card-post-cat', [
+      ['wave', '低电压越限', String(rcat.voltage_low ?? 0), (rcat.voltage_low || 0) > 0 ? 'bad' : 'ok'],
+      ['peak', '高电压越限', String(rcat.voltage_high ?? 0), (rcat.voltage_high || 0) > 0 ? 'warn' : 'ok'],
+      ['bolt', '过载 / 重载', `${rcat.overload ?? 0} / ${rcat.heavy_load ?? 0}`, (rcat.overload || 0) > 0 ? 'bad' : 'ok'],
+      ['miss', '失电 / 发散', `${rcat.load_loss ?? 0} / ${rcat.divergence ?? 0}`, (rcat.divergence || 0) > 0 ? 'bad' : 'ok'],
+    ]);
+
+    // 下层卡 3：脆弱设备风险频次 Top
     const devHeat = data.device_risk_heat || [];
-    if (window.PAS_KIT?.renderBarChart) {
+    if (kit?.renderBarChart) {
       const sevCol = { critical: '#ef4444', high: '#f97316', medium: '#f59e0b', low: '#38bdf8' };
-      window.PAS_KIT.renderBarChart($('#ca-device-heat'), {
-        items: devHeat.map((d) => ({
+      kit.renderBarChart($('#ca-device-heat'), {
+        items: devHeat.slice(0, 5).map((d) => ({
           label: d.device_name,
           device: d.device_name,
           value: Number(d.risk_count || 0),
@@ -724,13 +775,10 @@
       });
     }
 
-    // 右栏 1：趋势图 / 全量风险类型柱图
-    renderTrendSvg(data.trend_series || [], st.trendMetric);
-
-    // 右栏 2：高危风险排行（带紧凑越限进度条）
+    // 下层卡 4：高危风险排行
     if ($('#ca-home-top-risks')) {
       const tr = data.top_risks || [];
-      $('#ca-home-top-risks').innerHTML = tr.length ? tr.map((r) => {
+      $('#ca-home-top-risks').innerHTML = tr.length ? tr.slice(0, 6).map((r) => {
         const vp = Number(r.violation_pct || 0);
         const w = Math.max(6, Math.min(100, vp * 2));
         const col = r.severity === 'critical' || r.severity === 'high' ? 'var(--sem-danger)' : 'var(--sem-warn)';
@@ -741,17 +789,6 @@
           <td class="tabular"><span class="pas-mini-prog"><span class="pas-mini-prog-track"><i style="width:${w.toFixed(0)}%;background:${col}"></i></span>${num(vp, 1)}%</span></td>
         </tr>`;
       }).join('') : `<tr><td colspan="4" class="se-empty">${t('msg.empty')}</td></tr>`;
-    }
-
-    // 右栏 3：严重预想故障 Top
-    if ($('#ca-home-top-conts')) {
-      const tc = data.top_contingencies || [];
-      $('#ca-home-top-conts').innerHTML = tc.length ? tc.map((c) => `<tr>
-        <td title="${esc(c.target_desc)}"><a class="se-link" href="/ca-risks.html?tab=contingencies&q=${encodeURIComponent(c.contingency_name || '')}">${esc(c.contingency_name)}</a></td>
-        <td><span class="se-pill ${c.converged ? 'ok' : 'bad'}">${c.converged ? 'OK' : 'FAIL'}</span></td>
-        <td class="tabular">${num(c.load_loss_kw, 1)}</td>
-        <td class="tabular"><span class="se-pill ${sevClass(c.severity)}">${c.risk_count}</span></td>
-      </tr>`).join('') : `<tr><td colspan="4" class="se-empty">${t('msg.empty')}</td></tr>`;
     }
 
     // 底部通栏：最新 CA 运行日志

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>运行总览 · PAS 在线分析平台</title>
+  <title>功能概要 · PAS 在线分析平台</title>
   <link rel="stylesheet" href="/assets/app.css">
   <link rel="stylesheet" href="/assets/se-dashboard.css">
   <link rel="icon" href="data:,">
@@ -18,12 +18,14 @@
         <div><strong>PAS</strong><small data-i18n="brand.subtitle">在线分析平台</small></div>
       </div>
       <nav>
-        <a href="/overview.html" data-route="overview" class="active" data-i18n="nav.overview">总览</a>
+        <a href="/pas-screen.html" data-route="pas-screen" data-i18n="nav.screen">运行大屏</a>
+        <a href="/overview.html" data-route="overview" class="active" data-i18n="nav.overview">功能概要</a>
         <div class="nav-group">
           <span data-i18n="nav.analysis">分析功能</span>
           <a href="/se-main.html" data-route="se-root" data-i18n="nav.se">状态估计 SE</a>
           <a href="/lf-main.html" data-route="lf" data-i18n="nav.lf">潮流分析 LF</a>
           <a href="/ca-main.html" data-route="ca" data-i18n="nav.ca">静态安全 CA</a>
+          <a href="/ew-main.html" data-route="ew" data-i18n="nav.ew">态势预警 EW</a>
         </div>
         <div class="nav-group">
           <span data-i18n="nav.ops">运行管理</span>
@@ -41,7 +43,7 @@
       <header class="se-topbar">
         <div class="se-title-group">
           <div class="se-title-row">
-            <h1 data-i18n="title.overview">联动态势</h1>
+            <h1 data-i18n="title.overview">功能概要</h1>
             <span id="ov-sync-pill" class="se-pill neutral">—</span>
             <span id="ov-scenario-meta" class="se-run-meta tabular">—</span>
           </div>
@@ -56,6 +58,7 @@
             <span>LF→CA</span>
           </label>
           <button type="button" class="se-btn primary" id="btn-run-chain" data-i18n="action.run_chain">串联执行</button>
+          <a class="se-btn ghost" href="/pas-screen.html" title="切换到上中下三层运行大屏" data-i18n="nav.screen">运行大屏</a>
           <button type="button" class="se-btn ghost" id="btn-ov-diff" title="历史断面 A/B 差异对比">对比</button>
           <button type="button" class="se-btn ghost" id="btn-ov-report" title="导出单文件综合分析快照报告">报告</button>
           <button type="button" class="se-btn ghost" id="btn-refresh" data-i18n="action.refresh">刷新</button>
@@ -82,10 +85,10 @@
       <div id="ov-diag-strip" class="pas-diag-strip" hidden></div>
 
       <div class="se-workspace" style="gap:8px">
-        <!-- 南极极地环境气象与能源耦合紧凑态势条（点击即时编辑工况） -->
+        <!-- 1. 南极极地环境气象与能源耦合紧凑态势条（点击即时编辑工况） -->
         <section class="pas-ov-weather-strip" id="ov-weather-strip" aria-label="Polar Weather Coupling"></section>
 
-        <!-- 核心 SE → LF → CA 三段实时数据流看板 -->
+        <!-- 3. 核心 SE → LF → CA 三段实时数据流看板 -->
         <section class="pas-chain-grid" aria-label="SE LF CA Pipeline">
           <article class="se-home-card">
             <div class="se-home-card-head">

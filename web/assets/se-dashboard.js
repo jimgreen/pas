@@ -120,7 +120,9 @@
       'wt.del_confirm': '确认删除该量测权重规则？',
       'trial.title': '试算对比',
       'trial.iters': '迭代',
+      'trial.comp': '补齐率',
       'trial.pass': '合格率',
+      'trial.bad_rate': '坏数据率',
       'trial.bad': '坏数据',
       'trial.obj': '目标 J(x)',
       'trial.elapsed': '耗时',
@@ -141,6 +143,8 @@
       'theme.purple': '科幻 · 赛博紫',
       'theme.matrix': '科幻 · 矩阵绿',
       'kpi.status': '收敛与可观测',
+      'kpi.completion_rate': '量测补齐率',
+      'kpi.bad_rate': '坏数据率',
       'kpi.pass_rate': '状态估计合格率',
       'kpi.bad_data': '坏数据点',
       'kpi.residual': '总残差 / 最大残差',
@@ -171,6 +175,10 @@
       'topo.jump_placeholder': '定位设备…',
       'topo.fit': '适应画布',
       'topo.bad_panel': '坏数据',
+      'topo.pip_leaders': '引导线',
+      'pip.meas': '量测',
+      'pip.est': '估计',
+      'pip.focus': '聚焦',
       'topo.dev_detail': '设备对比',
       'topo.no_bad_empty': '—',
       'topo.select_hint': '—',
@@ -179,6 +187,8 @@
       'legend.se': '估计 SE',
       'legend.bad': '坏数据告警',
       'curves.global_title': '系统状态估计历史曲线',
+      'curves.completion_rate': '量测补齐率 (%)',
+      'curves.bad_data_rate': '坏数据率 (%)',
       'curves.pass_rate': '合格率 (%)',
       'curves.residual': '总残差 / 最大残差',
       'curves.bad_data': '坏数据数',
@@ -220,6 +230,8 @@
       'col.run': '运行',
       'col.time': '计算时刻',
       'col.status': '状态',
+      'col.completion_rate': '量测补齐率',
+      'col.bad_rate': '坏数据率',
       'col.pass_rate': '合格率',
       'col.bad_count': '坏数据',
       'col.elapsed': '用时 (s)',
@@ -382,7 +394,9 @@
       'wt.del_confirm': 'Delete this weight rule?',
       'trial.title': 'Trial Diff',
       'trial.iters': 'Iter',
+      'trial.comp': 'Completion',
       'trial.pass': 'Pass',
+      'trial.bad_rate': 'Bad Rate',
       'trial.bad': 'Bad',
       'trial.obj': 'J(x)',
       'trial.elapsed': 'Time',
@@ -403,6 +417,8 @@
       'theme.purple': 'Sci-Fi Purple',
       'theme.matrix': 'Sci-Fi Matrix',
       'kpi.status': 'Convergence & Obs.',
+      'kpi.completion_rate': 'Completion Rate',
+      'kpi.bad_rate': 'Bad Data Rate',
       'kpi.pass_rate': 'SE Pass Rate',
       'kpi.bad_data': 'Bad Data Points',
       'kpi.residual': 'Total / Max Residual',
@@ -433,6 +449,10 @@
       'topo.jump_placeholder': 'Locate device...',
       'topo.fit': 'Fit View',
       'topo.bad_panel': 'Bad Data Alarms',
+      'topo.pip_leaders': 'Leaders',
+      'pip.meas': 'Meas',
+      'pip.est': 'SE',
+      'pip.focus': 'Focus',
       'topo.dev_detail': 'Device Comparison',
       'topo.no_bad_empty': '—',
       'topo.select_hint': '—',
@@ -441,6 +461,8 @@
       'legend.se': 'Estimated',
       'legend.bad': 'Bad Data Alarm',
       'curves.global_title': 'System SE Quality History',
+      'curves.completion_rate': 'Completion Rate (%)',
+      'curves.bad_data_rate': 'Bad Data Rate (%)',
       'curves.pass_rate': 'Pass Rate (%)',
       'curves.residual': 'Total / Max Residual',
       'curves.bad_data': 'Bad Data Count',
@@ -482,6 +504,8 @@
       'col.run': 'Run',
       'col.time': 'Calc Time',
       'col.status': 'Status',
+      'col.completion_rate': 'Completion',
+      'col.bad_rate': 'Bad Rate',
       'col.pass_rate': 'Pass Rate',
       'col.bad_count': 'Bad',
       'col.elapsed': 'Elapsed (s)',
@@ -643,7 +667,9 @@
       'wt.del_confirm': 'Удалить правило веса?',
       'trial.title': 'Сравнение',
       'trial.iters': 'Итер.',
+      'trial.comp': 'Полнота',
       'trial.pass': 'Годн.',
+      'trial.bad_rate': 'Доля сбоев',
       'trial.bad': 'Сбои',
       'trial.obj': 'J(x)',
       'trial.elapsed': 'Время',
@@ -664,6 +690,8 @@
       'theme.purple': 'Кибер-фиолет',
       'theme.matrix': 'Матрица',
       'kpi.status': 'Сходимость и набл.',
+      'kpi.completion_rate': 'Полнота ТИ',
+      'kpi.bad_rate': 'Доля плохих ТИ',
       'kpi.pass_rate': 'Доля достоверных',
       'kpi.bad_data': 'Плохие данные',
       'kpi.residual': 'Сумм. / Макс. невязка',
@@ -693,6 +721,10 @@
       'topo.mode_residual': 'Невязка Δ',
       'topo.jump_placeholder': 'Найти элемент...',
       'topo.fit': 'По экрану',
+      'topo.pip_leaders': 'Выноски',
+      'pip.meas': 'Изм.',
+      'pip.est': 'Оц.',
+      'pip.focus': 'Фокус',
       'topo.bad_panel': 'Тревоги плохих данных',
       'topo.dev_detail': 'Сравнение элемента',
       'topo.no_bad_empty': '—',
@@ -702,6 +734,8 @@
       'legend.se': 'Оценка SE',
       'legend.bad': 'Плохие данные',
       'curves.global_title': 'История качества оценки состояния',
+      'curves.completion_rate': 'Полнота ТИ (%)',
+      'curves.bad_data_rate': 'Доля плохих ТИ (%)',
       'curves.pass_rate': 'Доля годных (%)',
       'curves.residual': 'Сумм. / Макс. невязка',
       'curves.bad_data': 'Число плохих',
@@ -743,6 +777,8 @@
       'col.run': 'Запуск',
       'col.time': 'Время расчёта',
       'col.status': 'Статус',
+      'col.completion_rate': 'Полнота ТИ',
+      'col.bad_rate': 'Доля сбоев',
       'col.pass_rate': 'Годные',
       'col.bad_count': 'Плохие',
       'col.elapsed': 'Время (с)',
@@ -841,11 +877,14 @@
     svgDisplayMode: 'compare',
     topoImbOverlay: false,
     topoSideTab: 'bad',
+    pipLeadersOn: true,
+    pipHoverIdx: -1,
+    badPipItems: [],
     selectedDevId: null,
     svgTransform: { scale: 1, tx: 0, ty: 0, vbW: 2518, vbH: 2143 },
     curves: {
       limit: 50,
-      globalMetric: 'pass_rate',
+      globalMetric: 'completion_rate',
       pointMode: 'value',
       statsSeries: [],
       badHistory: null,
@@ -1025,12 +1064,21 @@
     setText('kpi-conv', conv ? t('status.converged') : t('status.diverged'));
     setText('kpi-obs', `${obs ? t('status.observable') : t('status.unobservable')} · ${latest.iterations}it`);
 
-    const passPct = (Number(latest.pass_rate || 0) * 100).toFixed(2);
-    setText('kpi-pass', passPct);
-    setText('kpi-meas-ratio', `${latest.good_meas_count}/${latest.valid_meas_count}`);
+    const validCnt = Number(latest.valid_meas_count ?? 0);
+    const stateCnt = Number(latest.state_count ?? 0);
+    const badCount = Number(latest.bad_data_count ?? badList.length ?? 0);
+    const compRate = latest.completion_rate != null
+      ? Number(latest.completion_rate)
+      : (stateCnt > 0 ? (validCnt / stateCnt) * 100 : null);
+    const badRate = latest.bad_data_rate != null
+      ? Number(latest.bad_data_rate)
+      : (validCnt > 0 ? (badCount / validCnt) * 100 : null);
 
-    const badCount = Number(latest.bad_data_count || badList.length || 0);
-    setText('kpi-bad', String(badCount));
+    setText('kpi-pass', compRate != null ? compRate.toFixed(2) : '—');
+    setText('kpi-meas-ratio', stateCnt > 0 ? `${validCnt}/${stateCnt}` : `${validCnt}/—`);
+
+    setText('kpi-bad', badRate != null ? badRate.toFixed(2) : '—');
+    setText('kpi-bad-ratio', `${badCount}/${validCnt}`);
     const badCard = document.getElementById('kpi-card-bad');
     if (badCard) badCard.classList.toggle('is-alert', badCount > 0);
 
@@ -1039,12 +1087,25 @@
     setText('kpi-elapsed', Number(latest.elapsed_seconds || 0).toFixed(3));
   }
 
-  /* ==================== 1. SVG 潮流图可视化与坏数据告警闪烁 ==================== */
+  /* ==================== 1. SVG 潮流图可视化与坏数据方案 B（多视窗画中画 + 脉冲标靶 + 引导连线） ==================== */
+  let _pipLeaderRaf = 0;
+
+  function scheduleBadLeaderUpdate() {
+    if (_pipLeaderRaf) return;
+    _pipLeaderRaf = requestAnimationFrame(() => {
+      _pipLeaderRaf = 0;
+      updateBadLeaderLines();
+    });
+  }
+
   function applySvgTransform() {
     const canvas = document.getElementById('se-svg-canvas');
+    if (!canvas) return;
     const { scale, tx, ty } = appState.svgTransform;
     canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
-    document.getElementById('svg-zoom-label').textContent = `${Math.round(scale * 100)}%`;
+    const lbl = document.getElementById('svg-zoom-label');
+    if (lbl) lbl.textContent = `${Math.round(scale * 100)}%`;
+    scheduleBadLeaderUpdate();
   }
 
   function fitSvgToViewport() {
@@ -1249,7 +1310,7 @@
     const colorMuted = cssVar('--text-secondary') || '#64748B';
 
     // 清理上一轮动态叠加层与闪烁类
-    svg.querySelectorAll('.se-bad-ring,.se-imb-ring').forEach((n) => n.remove());
+    svg.querySelectorAll('.se-bad-ring,.se-imb-ring,.se-bad-pip-layer').forEach((n) => n.remove());
     svg.querySelectorAll('.se-bad-device').forEach((n) => n.classList.remove('se-bad-device'));
     svg.querySelectorAll('.se-bad-meas-text').forEach((n) => n.classList.remove('se-bad-meas-text'));
 
@@ -1406,6 +1467,269 @@
         if (!(el.id || '').startsWith('label_')) el.classList.add('se-dev-selected');
       });
     }
+
+    // 4. 方案 B：在 SVG 顶层叠加醒目坏数据脉冲标靶与编号，并刷新跨容器引导连线
+    renderBadPipMarkers(svg);
+    scheduleBadLeaderUpdate();
+  }
+
+  /**
+   * 解析坏数据记录对应的潮流图 dev_id（兼容历史断面无 device_idx 与 ACNode/DCNode → 实母线映射）
+   */
+  function resolveBadDevId(b) {
+    const devices = appState.topology?.devices || {};
+    let devId = b.device_idx != null ? `${b.device_type}-${b.device_idx}` : '';
+    if (!devId && b.device_type && b.device_name) {
+      const found = Object.values(devices).find((d) => d.device_type === b.device_type && d.name === b.device_name);
+      if (found) devId = found.dev_id;
+    }
+    if (!devId) return '';
+    // 若为节点类设备，优先查找映射到 SVG 实母线的 dev_id
+    if (b.device_type === 'ACNode' || b.device_type === 'DCNode') {
+      const idx = b.device_idx != null ? Number(b.device_idx) : Number(devId.split('-')[1]);
+      const busDev = Object.values(devices).find(
+        (d) => d.linked_node && d.linked_node.device_type === b.device_type && Number(d.linked_node.idx) === idx,
+      );
+      if (busDev) return busDev.dev_id;
+    }
+    return devId;
+  }
+
+  /**
+   * 在 SVG 内查找坏数据锚点元素并返回其在 SVG 根坐标系下的中心点 (cx, cy)
+   */
+  function resolveBadSvgAnchor(svg, devId, devName = '') {
+    if (!svg || (!devId && !devName)) return null;
+    const candidates = [];
+    if (devId) {
+      const escId = CSS.escape(devId);
+      candidates.push(
+        svg.querySelector(`g.mg[dev="${escId}"]`),
+        svg.querySelector(`[id="${escId}"]`),
+        svg.querySelector(`use[dev-id="${escId}"]`),
+        ...Array.from(svg.querySelectorAll(`[dev-id="${escId}"]`)).filter((el) => !(el.id || '').startsWith('label_')),
+      );
+    }
+    if (!candidates.some(Boolean) && devName) {
+      const targetName = String(devName).trim();
+      const matchedTxt = Array.from(svg.querySelectorAll('text')).find((el) => (el.textContent || '').trim() === targetName);
+      if (matchedTxt) candidates.push(matchedTxt);
+    }
+    const validCandidates = candidates.filter(Boolean);
+    const svgCtm = svg.getScreenCTM();
+    for (const el of validCandidates) {
+      try {
+        const bb = el.getBBox();
+        if (!bb || (bb.width <= 0 && bb.height <= 0)) continue;
+        const cxLocal = bb.x + bb.width / 2;
+        const cyLocal = bb.y + bb.height / 2;
+        const elCtm = el.getScreenCTM();
+        if (svgCtm && elCtm) {
+          const pt = svg.createSVGPoint();
+          pt.x = cxLocal;
+          pt.y = cyLocal;
+          const screenPt = pt.matrixTransform(elCtm);
+          const rootPt = screenPt.matrixTransform(svgCtm.inverse());
+          if (Number.isFinite(rootPt.x) && Number.isFinite(rootPt.y)) {
+            return { x: rootPt.x, y: rootPt.y, el };
+          }
+        }
+        return { x: cxLocal, y: cyLocal, el };
+      } catch (_) { /* ignore */ }
+    }
+    return null;
+  }
+
+  /**
+   * 方案 B：在潮流图 SVG 顶层绘制每个坏数据的双层快闪脉冲标靶与序号徽标
+   */
+  function renderBadPipMarkers(svg) {
+    if (!svg) return;
+    svg.querySelectorAll('.se-bad-pip-layer').forEach((n) => n.remove());
+    const badList = appState.topology?.bad_data || [];
+    appState.badPipItems = [];
+    if (!badList.length) return;
+
+    const vb = svg.viewBox?.baseVal;
+    const vbW = (vb && vb.width) || 2518;
+    const vbH = (vb && vb.height) || 2143;
+    const k = Math.max(0.85, Math.min(3.0, Math.max(vbW, vbH) / 1000));
+    const coreR = Math.round(13 * k);
+    const pulseR = Math.round(19 * k);
+    const fontSz = Math.round(10.5 * k);
+    const tagH = Math.round(18 * k);
+    const tagFont = Math.round(9.5 * k);
+
+    const layer = document.createElementNS(SVG_NS, 'g');
+    layer.setAttribute('class', 'se-bad-pip-layer');
+
+    const slotOffsetCount = new Map();
+    badList.forEach((b, i) => {
+      const devId = resolveBadDevId(b);
+      const anchor = resolveBadSvgAnchor(svg, devId, b.device_name || '');
+      appState.badPipItems.push({ index: i, devId, bad: b, hasAnchor: Boolean(anchor) });
+      if (!anchor) return;
+
+      // 同一设备存在多条坏数据时轻微错开标靶位置防止重叠
+      const key = `${Math.round(anchor.x / 10)},${Math.round(anchor.y / 10)}`;
+      const dupIdx = slotOffsetCount.get(key) || 0;
+      slotOffsetCount.set(key, dupIdx + 1);
+      const angle = dupIdx * 1.15;
+      const dist = dupIdx === 0 ? 0 : Math.round(coreR * 2.25);
+      const px = anchor.x + Math.cos(angle) * dist;
+      const py = anchor.y + Math.sin(angle) * dist;
+
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('class', `se-bad-pin-group${appState.pipHoverIdx === i ? ' is-hover' : ''}`);
+      g.setAttribute('id', `se-bad-pin-${i}`);
+      g.setAttribute('data-bad-idx', String(i));
+      g.setAttribute('data-dev-id', devId);
+
+      const p1 = document.createElementNS(SVG_NS, 'circle');
+      p1.setAttribute('class', 'se-bad-pulse-ring');
+      p1.setAttribute('cx', px.toFixed(1));
+      p1.setAttribute('cy', py.toFixed(1));
+      p1.setAttribute('r', String(pulseR));
+
+      const p2 = document.createElementNS(SVG_NS, 'circle');
+      p2.setAttribute('class', 'se-bad-pulse-ring delay');
+      p2.setAttribute('cx', px.toFixed(1));
+      p2.setAttribute('cy', py.toFixed(1));
+      p2.setAttribute('r', String(pulseR));
+
+      const core = document.createElementNS(SVG_NS, 'circle');
+      core.setAttribute('class', 'se-bad-pin-core');
+      core.setAttribute('cx', px.toFixed(1));
+      core.setAttribute('cy', py.toFixed(1));
+      core.setAttribute('r', String(coreR));
+
+      const numTxt = document.createElementNS(SVG_NS, 'text');
+      numTxt.setAttribute('class', 'se-bad-pin-num');
+      numTxt.setAttribute('x', px.toFixed(1));
+      numTxt.setAttribute('y', py.toFixed(1));
+      numTxt.setAttribute('font-size', String(fontSz));
+      numTxt.textContent = String(i + 1);
+
+      const lnrTxt = b.normalized_residual != null ? `LNR ${Math.abs(Number(b.normalized_residual)).toFixed(1)}` : `#${i + 1}`;
+      const tagW = Math.max(Math.round(52 * k), Math.round(lnrTxt.length * tagFont * 0.66 + 12 * k));
+      const tagY = py + coreR + Math.round(5 * k);
+      const tagBg = document.createElementNS(SVG_NS, 'rect');
+      tagBg.setAttribute('class', 'se-bad-pin-tag-bg');
+      tagBg.setAttribute('x', (px - tagW / 2).toFixed(1));
+      tagBg.setAttribute('y', tagY.toFixed(1));
+      tagBg.setAttribute('width', String(tagW));
+      tagBg.setAttribute('height', String(tagH));
+      tagBg.setAttribute('rx', String(Math.round(tagH / 2)));
+
+      const tagLabel = document.createElementNS(SVG_NS, 'text');
+      tagLabel.setAttribute('class', 'se-bad-pin-tag-txt');
+      tagLabel.setAttribute('x', px.toFixed(1));
+      tagLabel.setAttribute('y', (tagY + tagH / 2).toFixed(1));
+      tagLabel.setAttribute('font-size', String(tagFont));
+      tagLabel.textContent = lnrTxt;
+
+      g.append(p1, p2, core, numTxt, tagBg, tagLabel);
+      g.addEventListener('mouseenter', () => setPipHover(i));
+      g.addEventListener('mouseleave', () => setPipHover(-1));
+      g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (devId) focusSvgDevice(devId);
+        const card = document.querySelector(`.se-pip-card[data-bad-idx="${i}"]`);
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+      layer.appendChild(g);
+    });
+
+    svg.appendChild(layer);
+  }
+
+  /**
+   * 方案 B：双向悬停高亮（卡片 ↔ 动态引导线 ↔ 画布脉冲标靶）
+   */
+  function setPipHover(idx) {
+    appState.pipHoverIdx = idx;
+    document.querySelectorAll('.se-pip-card').forEach((el) => {
+      el.classList.toggle('is-hover', idx >= 0 && Number(el.dataset.badIdx) === idx);
+    });
+    document.querySelectorAll('.se-bad-pin-group').forEach((el) => {
+      el.classList.toggle('is-hover', idx >= 0 && Number(el.dataset.badIdx) === idx);
+    });
+    const leaderSvg = document.getElementById('se-pip-leader-svg');
+    if (!leaderSvg) return;
+    leaderSvg.querySelectorAll('[data-leader-idx]').forEach((el) => {
+      const i = Number(el.dataset.leaderIdx);
+      el.classList.toggle('is-active', idx >= 0 && i === idx);
+      el.classList.toggle('is-dim', idx >= 0 && i !== idx);
+    });
+  }
+
+  /**
+   * 方案 B：实时计算并绘制从画布坏数据脉冲标靶连向右侧画中画特写卡片的折线引导线
+   */
+  function updateBadLeaderLines() {
+    const leaderSvg = document.getElementById('se-pip-leader-svg');
+    const layoutEl = document.getElementById('se-topo-layout');
+    const vpEl = document.getElementById('se-svg-viewport');
+    const listEl = document.getElementById('topo-bad-list');
+    if (!leaderSvg || !layoutEl || !vpEl || !listEl) return;
+
+    const badList = appState.topology?.bad_data || [];
+    if (!badList.length || appState.topoSideTab !== 'bad' || !appState.pipLeadersOn || appState.view !== 'topology') {
+      leaderSvg.innerHTML = '';
+      return;
+    }
+
+    const layoutRect = layoutEl.getBoundingClientRect();
+    const vpRect = vpEl.getBoundingClientRect();
+    const listRect = listEl.getBoundingClientRect();
+    if (layoutRect.width <= 0 || layoutRect.height <= 0) {
+      leaderSvg.innerHTML = '';
+      return;
+    }
+
+    leaderSvg.setAttribute('viewBox', `0 0 ${layoutRect.width.toFixed(1)} ${layoutRect.height.toFixed(1)}`);
+
+    const vpMinX = vpRect.left - layoutRect.left + 8;
+    const vpMaxX = vpRect.right - layoutRect.left - 8;
+    const vpMinY = vpRect.top - layoutRect.top + 8;
+    const vpMaxY = vpRect.bottom - layoutRect.top - 8;
+
+    const parts = [];
+    const hoverIdx = appState.pipHoverIdx;
+
+    badList.forEach((_, i) => {
+      const pinCore = document.querySelector(`#se-bad-pin-${i} .se-bad-pin-core`);
+      const cardEl = listEl.querySelector(`.se-pip-card[data-bad-idx="${i}"]`);
+      if (!pinCore || !cardEl) return;
+
+      const cardRect = cardEl.getBoundingClientRect();
+      // 若特写卡片已滚动出右侧列表可视区则不绘制该条连线，避免穿帮
+      if (cardRect.bottom < listRect.top + 4 || cardRect.top > listRect.bottom - 4) return;
+
+      const pinRect = pinCore.getBoundingClientRect();
+      let sx = pinRect.left + pinRect.width / 2 - layoutRect.left;
+      let sy = pinRect.top + pinRect.height / 2 - layoutRect.top;
+      sx = Math.max(vpMinX, Math.min(vpMaxX, sx));
+      sy = Math.max(vpMinY, Math.min(vpMaxY, sy));
+
+      const ex = cardRect.left - layoutRect.left;
+      const ey = Math.max(
+        listRect.top - layoutRect.top + 8,
+        Math.min(listRect.bottom - layoutRect.top - 8, cardRect.top + cardRect.height / 2 - layoutRect.top),
+      );
+
+      // 三段工程折线：从画布标靶向右折出，沿画布右侧通道错开间距接入特写卡片左缘
+      const laneOffset = 14 + (i % 5) * 7;
+      const midX = Math.max(sx + 16, Math.min(ex - 10, vpMaxX - laneOffset));
+      const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${midX.toFixed(1)} ${sy.toFixed(1)} L ${midX.toFixed(1)} ${ey.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+
+      const clsState = hoverIdx >= 0 ? (hoverIdx === i ? ' is-active' : ' is-dim') : '';
+      parts.push(`<path class="se-pip-leader-path${clsState}" data-leader-idx="${i}" d="${d}"/>`);
+      parts.push(`<circle class="se-pip-leader-dot${clsState}" data-leader-idx="${i}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.2"/>`);
+      parts.push(`<circle class="se-pip-leader-dot${clsState}" data-leader-idx="${i}" cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="3.2"/>`);
+    });
+
+    leaderSvg.innerHTML = parts.join('');
   }
 
   function renderTopoBadPanel() {
@@ -1420,6 +1744,11 @@
       moreLink.href = isImb ? '/se-measurements.html?sub=balance' : '/se-bad.html';
     }
     if (isImb) {
+      const badCard = host.closest('.se-bad-card');
+      if (badCard) badCard.classList.remove('has-bad-pip');
+      const leaderBtn = document.getElementById('btn-pip-leaders');
+      if (leaderBtn) leaderBtn.hidden = true;
+      scheduleBadLeaderUpdate();
       pill.textContent = String(imbList.length);
       pill.className = `se-pill tabular ${imbList.length ? 'warn' : 'ok'}`;
       if (!imbList.length) {
@@ -1451,24 +1780,68 @@
 
     pill.textContent = String(badList.length);
     pill.className = `se-pill tabular ${badList.length ? 'bad bad-pulse' : 'ok'}`;
+    const badCard = host.closest('.se-bad-card');
+    if (badCard) badCard.classList.toggle('has-bad-pip', badList.length > 0 && !isImb);
+    const leaderBtn = document.getElementById('btn-pip-leaders');
+    if (leaderBtn) {
+      leaderBtn.hidden = badList.length === 0 || isImb;
+      leaderBtn.classList.toggle('active', appState.pipLeadersOn);
+    }
     if (!badList.length) {
       host.innerHTML = `<div class="se-empty">${esc(t('topo.no_bad_empty'))}</div>`;
+      scheduleBadLeaderUpdate();
       return;
     }
-    host.innerHTML = badList.map((b) => {
-      const devId = b.device_idx != null ? `${b.device_type}-${b.device_idx}` : '';
+
+    // 方案 B：右侧异常特写视窗（多视窗画中画卡片 + 引导连线联动）
+    host.innerHTML = badList.map((b, i) => {
+      const devId = resolveBadDevId(b);
+      const lnrVal = b.normalized_residual != null ? Math.abs(Number(b.normalized_residual)).toFixed(2) : '—';
+      const unitTxt = b.unit ? ` ${esc(b.unit)}` : '';
+      const qaPayload = esc(JSON.stringify({
+        device_type: b.device_type || '',
+        device_idx: b.device_idx ?? null,
+        device_name: b.device_name || '',
+        metric: b.metric || b.meas_type || '',
+        unit: b.unit || '',
+        meas_value: b.meas_value,
+        se_value: b.se_value,
+      }));
       return `
-        <button type="button" class="se-bad-item" data-focus-dev="${esc(devId)}" data-jump-curve="${esc(b.device_type)}|${esc(b.device_name)}|${esc(b.meas_type)}">
-          <div class="top">
-            <span>${esc(b.device_name)} · ${esc(b.metric || b.meas_type)}</span>
-            <span class="tabular">rN=${fmtNum(b.normalized_residual, 2)}</span>
+        <article class="se-pip-card" data-bad-idx="${i}" data-focus-dev="${esc(devId)}">
+          <div class="se-pip-head">
+            <div class="se-pip-title" title="${esc(b.device_name)} · ${esc(b.metric || b.meas_type)}">
+              <span class="se-pip-num tabular">#${i + 1}</span>
+              <span>${esc(b.device_name)} · ${esc(b.metric || b.meas_type)}</span>
+            </div>
+            <span class="se-pip-lnr tabular">LNR ${lnrVal}</span>
           </div>
-          <div class="vals tabular">
-            M: ${fmtNum(b.meas_value)} → SE: ${fmtNum(b.se_value)} ${esc(b.unit || '')} (Δ=${fmtNum(b.residual)})
+          <div class="se-pip-lens-preview">
+            <div class="se-pip-compare tabular">
+              <span class="se-pip-meas">${esc(t('pip.meas'))} ${fmtNum(b.meas_value)}${unitTxt}</span>
+              <span class="se-pip-arrow">→</span>
+              <span class="se-pip-est">${esc(t('pip.est'))} ${fmtNum(b.se_value)}${unitTxt}</span>
+            </div>
+            <div class="se-pip-delta tabular">Δ = ${fmtNum(b.residual)}${unitTxt}</div>
           </div>
-        </button>
-      `;
+          <div class="se-pip-foot">
+            <span class="tabular">${esc(b.device_type || '')}</span>
+            <div class="se-pip-ops">
+              <button type="button" class="se-btn mini" data-focus-dev="${esc(devId)}">${esc(t('pip.focus'))}</button>
+              <button type="button" class="se-btn mini" data-jump-curve="${esc(b.device_type)}|${esc(b.device_name)}|${esc(b.meas_type)}">${esc(t('action.curve'))}</button>
+              <button type="button" class="se-btn mini" data-qa-mode="suppress" data-qa="${qaPayload}">${esc(t('action.suppress'))}</button>
+              <button type="button" class="se-btn mini" data-qa-mode="pseudo" data-qa="${qaPayload}">${esc(t('action.pseudo'))}</button>
+            </div>
+          </div>
+        </article>`;
     }).join('');
+
+    host.querySelectorAll('.se-pip-card').forEach((card) => {
+      const idx = Number(card.dataset.badIdx);
+      card.addEventListener('mouseenter', () => setPipHover(idx));
+      card.addEventListener('mouseleave', () => setPipHover(-1));
+    });
+    scheduleBadLeaderUpdate();
   }
 
   function selectTopologyDevice(devId) {
@@ -1750,7 +2123,20 @@
     const cBad = cssVar('--chart-bad') || '#DC2626';
 
     let cfg;
-    if (metric === 'pass_rate') {
+    if (metric === 'completion_rate') {
+      const vals = rows.map((r) => (r.completion_rate != null ? Number(r.completion_rate) : (r.state_count > 0 ? (Number(r.valid_meas_count || 0) / Number(r.state_count)) * 100 : null)));
+      cfg = {
+        xLabels, fullLabels, unit: '%',
+        series: [{ name: t('curves.completion_rate'), color: cSe, values: vals }],
+      };
+    } else if (metric === 'bad_data_rate') {
+      const vals = rows.map((r) => (r.bad_data_rate != null ? Number(r.bad_data_rate) : (r.valid_meas_count > 0 ? (Number(r.bad_data_count || 0) / Number(r.valid_meas_count)) * 100 : 0)));
+      cfg = {
+        xLabels, fullLabels, unit: '%', yMin: 0,
+        series: [{ name: t('curves.bad_data_rate'), color: cBad, values: vals }],
+        badPoints: rows.map((r, i) => (r.bad_data_count > 0 ? { index: i, value: Number(vals[i] || 0) } : null)).filter(Boolean),
+      };
+    } else if (metric === 'pass_rate') {
       cfg = {
         xLabels, fullLabels, unit: '%', yMin: 0, yMax: 100,
         series: [{ name: t('curves.pass_rate'), color: cOk, values: rows.map((r) => Number(r.pass_rate || 0) * 100) }],
@@ -2371,16 +2757,17 @@
       appState.overview = afterOv;
       if (bar && after) {
         const bIter = before?.iterations ?? '—';
-        const bPass = before?.pass_rate != null ? `${(before.pass_rate * 100).toFixed(2)}%` : '—';
-        const aPass = after.pass_rate != null ? `${(after.pass_rate * 100).toFixed(2)}%` : '—';
-        const bBad = before?.bad_data_count ?? '—';
+        const bComp = before?.completion_rate != null ? `${Number(before.completion_rate).toFixed(2)}%` : '—';
+        const aComp = after.completion_rate != null ? `${Number(after.completion_rate).toFixed(2)}%` : '—';
+        const bBadR = before?.bad_data_rate != null ? `${Number(before.bad_data_rate).toFixed(2)}%` : '—';
+        const aBadR = after.bad_data_rate != null ? `${Number(after.bad_data_rate).toFixed(2)}%` : '—';
         const bObj = before?.objective != null ? fmtNum(before.objective, 4) : '—';
         const bEl = before?.elapsed_seconds != null ? `${Number(before.elapsed_seconds).toFixed(3)}s` : '—';
         bar.innerHTML = `
           <strong class="tag">${esc(t('trial.title'))}</strong>
           <span class="tabular">${esc(t('trial.iters'))}: ${bIter} → <b>${after.iterations}</b></span>
-          <span class="tabular">${esc(t('trial.pass'))}: ${bPass} → <b>${aPass}</b></span>
-          <span class="tabular">${esc(t('trial.bad'))}: ${bBad} → <b>${after.bad_data_count}</b></span>
+          <span class="tabular">${esc(t('trial.comp'))}: ${bComp} → <b>${aComp}</b></span>
+          <span class="tabular">${esc(t('trial.bad_rate'))}: ${bBadR} → <b>${aBadR}</b></span>
           <span class="tabular">${esc(t('trial.obj'))}: ${bObj} → <b>${fmtNum(after.objective, 4)}</b></span>
           <span class="tabular">${esc(t('trial.elapsed'))}: ${bEl} → <b>${Number(after.elapsed_seconds || 0).toFixed(3)}s</b></span>
           <button type="button" class="se-btn mini" id="btn-trial-close">×</button>`;
@@ -2513,24 +2900,27 @@
             <th>${esc(t('col.run'))}</th>
             <th>${esc(t('col.status'))}</th>
             <th>${esc(t('col.time'))}</th>
-            <th class="num">${esc(t('col.pass_rate'))}</th>
-            <th class="num">${esc(t('col.bad_count'))}</th>
+            <th class="num">${esc(t('col.completion_rate'))}</th>
+            <th class="num">${esc(t('col.bad_rate'))}</th>
             <th class="num">${esc(t('col.elapsed'))}</th>
             <th>${esc(t('col.actions'))}</th>
           </tr>
         </thead>
         <tbody>
-          ${rows.map((r) => `
+          ${rows.map((r) => {
+            const compTxt = r.completion_rate != null ? `${Number(r.completion_rate).toFixed(2)}% (${r.valid_meas_count ?? 0}/${r.state_count ?? 0})` : '—';
+            const badTxt = r.bad_data_rate != null ? `${Number(r.bad_data_rate).toFixed(2)}% (${r.bad_data_count ?? 0}/${r.valid_meas_count ?? 0})` : '—';
+            return `
             <tr>
               <td class="tabular"><a href="/se-logs.html?run_id=${r.run_id}">#${r.run_id}</a></td>
               <td><span class="se-pill ${r.status === 'succeeded' ? 'ok' : r.status === 'failed' ? 'bad' : 'warn'}">${esc(t(`status.${r.status}`))}</span></td>
               <td class="tabular">${fmtTime(r.started_at)}</td>
-              <td class="num tabular">${r.pass_rate != null ? (Number(r.pass_rate) * 100).toFixed(2) + '%' : '—'}</td>
-              <td class="num tabular ${r.bad_data_count > 0 ? 'cell-bad' : ''}">${r.bad_data_count ?? '—'}</td>
+              <td class="num tabular">${compTxt}</td>
+              <td class="num tabular ${r.bad_data_count > 0 ? 'cell-bad' : ''}">${badTxt}</td>
               <td class="num tabular">${r.elapsed_seconds != null ? Number(r.elapsed_seconds).toFixed(3) : '—'}</td>
               <td><a class="se-btn mini se-link-btn" href="/se-logs.html?run_id=${r.run_id}">${esc(t('link.run_log'))}</a></td>
-            </tr>
-          `).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
     `;
@@ -2602,9 +2992,9 @@
     const opts = [`<option value="">${esc(t('snap.latest'))}</option>`];
     runs.forEach((r) => {
       const ts = fmtTime(r.calc_time || r.started_at).slice(5);
-      const pr = r.pass_rate != null ? `${(Number(r.pass_rate) * 100).toFixed(2)}%` : '—';
-      const bad = r.bad_data_count != null ? ` · B${r.bad_data_count}` : '';
-      opts.push(`<option value="${r.run_id}">${esc(t('snap.history'))} #${r.run_id} · ${esc(ts)} · ${pr}${bad}</option>`);
+      const cr = r.completion_rate != null ? `${Number(r.completion_rate).toFixed(1)}%` : '—';
+      const br = r.bad_data_rate != null ? `${Number(r.bad_data_rate).toFixed(2)}%` : '—';
+      opts.push(`<option value="${r.run_id}">${esc(t('snap.history'))} #${r.run_id} · ${esc(ts)} · ${cr} / ${br}</option>`);
     });
     sel.innerHTML = opts.join('');
     sel.value = appState.selectedRunId || '';
@@ -2813,6 +3203,15 @@
     on('btn-svg-zoom-in', 'click', () => zoomSvgAt(1.25));
     on('btn-svg-zoom-out', 'click', () => zoomSvgAt(0.8));
     on('btn-svg-fit', 'click', fitSvgToViewport);
+    on('btn-pip-leaders', 'click', (e) => {
+      appState.pipLeadersOn = !appState.pipLeadersOn;
+      e.currentTarget.classList.toggle('active', appState.pipLeadersOn);
+      scheduleBadLeaderUpdate();
+    });
+    const badListEl = document.getElementById('topo-bad-list');
+    if (badListEl) {
+      badListEl.addEventListener('scroll', scheduleBadLeaderUpdate, { passive: true });
+    }
 
     // 历史曲线控件
     on('global-curve-metric', 'click', (e) => {
@@ -3323,6 +3722,13 @@
         }
         return;
       }
+      const curveEl = e.target.closest('[data-open-curve],[data-jump-curve]');
+      if (curveEl) {
+        const raw = curveEl.dataset.openCurve || curveEl.dataset.jumpCurve || '';
+        const [dt, dn, mt] = raw.split('|');
+        if (dt && dn && mt) await jumpToPointCurve(dt, dn, mt);
+        return;
+      }
       const focusBtn = e.target.closest('[data-focus-dev]');
       if (focusBtn) {
         const devId = focusBtn.dataset.focusDev;
@@ -3338,13 +3744,6 @@
         }
         await switchView('topology');
         focusSvgDevice(devId);
-        return;
-      }
-      const curveEl = e.target.closest('[data-open-curve],[data-jump-curve]');
-      if (curveEl) {
-        const raw = curveEl.dataset.openCurve || curveEl.dataset.jumpCurve || '';
-        const [dt, dn, mt] = raw.split('|');
-        if (dt && dn && mt) await jumpToPointCurve(dt, dn, mt);
         return;
       }
       const sortTh = e.target.closest('th[data-meas-sort]');
@@ -3371,12 +3770,14 @@
 
     let resizeTimer;
     window.addEventListener('resize', () => {
+      scheduleBadLeaderUpdate();
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         if (appState.view === 'curves') {
           renderGlobalCurve();
           renderPointCurve();
         }
+        scheduleBadLeaderUpdate();
       }, 150);
     });
   }

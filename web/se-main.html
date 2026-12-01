@@ -86,129 +86,152 @@
       <div id="notice" class="notice" role="status" hidden></div>
 
       <div class="se-workspace">
-        <div class="pas-screen-shell">
-          <!-- 顶部大屏态势英雄指标带 -->
-          <section class="pas-hero-strip" id="se-hero-strip" aria-label="SE Key Metrics"></section>
-
-          <!-- 核心三栏态势画布（支持拖拽分隔符与大屏自适应） -->
-          <div class="se-home-grid" id="se-home-grid">
-            <!-- 左栏：量测清洗流水线 + 健康构成 + 交直流建模规模 -->
-            <div class="se-home-col">
-              <section class="se-home-panel accent-meas grow">
-                <div class="se-home-panel-head">
-                  <h2 data-i18n="sec.meas_flow">量测清洗与构成</h2>
-                  <a class="se-more-link" style="margin:0" href="/se-measurements.html?sub=balance" data-i18n="link.more">更多…</a>
-                </div>
-                <div class="se-home-panel-body">
-                  <div class="pas-sub-hd">
-                    <span data-i18n="sub.pipeline">量测清洗流水线</span>
-                    <span class="se-muted tabular" id="se-pipe-meta">—</span>
-                  </div>
-                  <div id="se-meas-pipeline"></div>
-                  <div class="se-kv-divider"></div>
-                  <div class="pas-sub-hd">
-                    <span data-i18n="sub.donut">量测健康构成</span>
-                    <div class="se-sub-links" style="margin:0;padding:0;gap:8px">
-                      <a class="se-more-link" style="margin:0;padding:0" href="/se-prefilter.html" data-i18n="link.prefilter">预过滤</a>
-                      <a class="se-more-link" style="margin:0;padding:0" href="/se-pseudo.html" data-i18n="link.pseudo">伪量测</a>
-                      <a class="se-more-link" style="margin:0;padding:0" href="/se-bad.html" data-i18n="link.bad">坏量测</a>
-                    </div>
-                  </div>
-                  <div id="se-home-meas-donut"></div>
-                  <div class="se-kv-divider"></div>
-                  <div class="pas-sub-hd">
-                    <span data-i18n="sub.topology">交直流拓扑规模</span>
-                    <a class="se-more-link" style="margin:0;padding:0" href="/se-flow.html" data-i18n="btn.open_flow">潮流图 →</a>
-                  </div>
-                  <div class="pas-chip-grid" id="se-topo-chips"></div>
-                </div>
-              </section>
-            </div>
-
-            <div class="se-splitter is-v" id="split-col1" role="separator" aria-orientation="vertical" data-i18n-title="ui.split_v" title="拖动调整宽度 / 双击复位"></div>
-
-            <!-- 中栏：五维质量雷达 + 分类量测健康 + 核心运行配置 -->
-            <div class="se-home-col">
-              <section class="se-home-panel accent-ctrl grow">
-                <div class="se-home-panel-head">
-                  <h2 data-i18n="sec.health_radar">估计质量画像</h2>
-                  <a class="se-more-link" style="margin:0" href="/se-params.html" data-i18n="link.params">参数…</a>
-                </div>
-                <div class="se-home-panel-body">
-                  <div class="pas-sub-hd">
-                    <span data-i18n="sub.radar">SE 五维健康雷达</span>
-                    <span class="se-pill ok tabular" id="se-obs-badge">—</span>
-                  </div>
-                  <div id="se-health-radar"></div>
-                  <div class="se-kv-divider"></div>
-                  <div class="pas-sub-hd">
-                    <span data-i18n="sub.by_type">分类型量测合格率</span>
-                    <span class="se-muted tabular" id="se-type-meta">—</span>
-                  </div>
-                  <div id="se-type-bars"></div>
-                  <div class="se-kv-divider"></div>
-                  <div class="pas-sub-hd">
-                    <span data-i18n="sub.run_cfg">当前基态与调度</span>
-                    <span class="se-muted tabular" id="h-model-scene">—</span>
-                  </div>
-                  <div class="pas-chip-grid cols-3" id="se-cfg-chips"></div>
-                </div>
-              </section>
-            </div>
-
-            <div class="se-splitter is-v" id="split-col2" role="separator" aria-orientation="vertical" data-i18n-title="ui.split_v" title="拖动调整宽度 / 双击复位"></div>
-
-            <!-- 右栏：24h 趋势双曲线 + 下方最大残差 Top & 求解质量统计 -->
-            <div class="se-home-right" id="se-home-right">
-              <section class="se-home-panel accent-stat">
-                <div class="se-home-rate-bar">
-                  <div class="se-home-rate-items">
-                    <div class="se-home-rate-item"><span data-i18n="r.cur_pass">当前合格率</span><strong class="tabular ok" id="h-r-cur">—</strong></div>
-                    <div class="se-home-rate-item"><span data-i18n="r.today_avg">今日平均</span><strong class="tabular" id="h-r-today">—</strong></div>
-                    <div class="se-home-rate-item"><span data-i18n="r.yest_avg">对比日平均</span><strong class="tabular" id="h-r-yest">—</strong></div>
-                    <div class="se-home-rate-item"><span data-i18n="r.conv_rate">当日收敛率</span><strong class="tabular" id="h-r-conv">—</strong></div>
-                  </div>
-                  <div style="display:flex;align-items:center;gap:6px">
-                    <div class="se-tool-group" id="se-chart-mode">
-                      <button type="button" class="se-chip-btn seg active" data-mode="pass" data-i18n="chart.mode_pass">合格率对比</button>
-                      <button type="button" class="se-chip-btn seg" data-mode="bad" data-i18n="chart.mode_bad">坏数据趋势</button>
-                    </div>
-                    <a class="se-more-link" style="margin:0" href="/se-curves.html" data-i18n="link.more">更多…</a>
-                  </div>
-                </div>
-                <div class="se-home-chart-wrap">
-                  <div class="se-home-chart-host" id="home-pass-chart"></div>
-                  <div class="se-home-chart-legend" id="home-pass-legend"></div>
-                </div>
-              </section>
-
-              <div class="se-splitter is-h" id="split-right-h" role="separator" aria-orientation="horizontal" data-i18n-title="ui.split_h" title="拖动调整高度 / 双击复位"></div>
-
-              <div class="se-home-bottom-cards" id="se-home-bottom">
-                <section class="se-home-panel accent-stat">
-                  <div class="se-home-panel-head">
-                    <h2 data-i18n="sec.top_residuals">最大残差 Top 测点</h2>
-                    <a class="se-more-link" style="margin:0" href="/se-measurements.html" data-i18n="link.more">更多…</a>
-                  </div>
-                  <div class="se-home-panel-body" id="se-top-residuals"></div>
-                </section>
-
-                <div class="se-splitter is-v" id="split-bottom-v" role="separator" aria-orientation="vertical" data-i18n-title="ui.split_v" title="拖动调整比例 / 双击复位"></div>
-
-                <section class="se-home-panel accent-stat">
-                  <div class="se-home-panel-head">
-                    <h2 data-i18n="sec.solve_metrics">求解结果与运行指标</h2>
-                    <a class="se-more-link" style="margin:0" href="/se-logs.html" data-i18n="link.more">更多…</a>
-                  </div>
-                  <div class="se-home-panel-body">
-                    <div id="se-home-rate-bars"></div>
-                    <div class="se-kv-divider"></div>
-                    <div class="pas-chip-grid" id="se-solve-chips"></div>
-                  </div>
-                </section>
+        <div class="pas-screen-shell se-tmb-shell">
+          <!-- 上层：4 张紧凑卡片（计算前量测统计 + 计算中参数配置） -->
+          <section class="se-tmb-row se-tmb-top" aria-label="Pre-calculation & Parameters">
+            <article class="se-stage-card tone-pre">
+              <div class="se-stage-head">
+                <span class="se-stage-tag pre" title="计算前"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-7 4 14 3-9 2 4h6"/></svg><span data-i18n="stage.pre">计算前</span></span>
+                <h2 data-i18n="card.pre_meas">量测采集</h2>
+                <a class="se-more-link" style="margin:0" href="/se-measurements.html" data-i18n="link.more">更多…</a>
               </div>
-            </div>
-          </div>
+              <div class="se-stage-kv" id="card-pre-meas"></div>
+            </article>
+
+            <article class="se-stage-card tone-pre">
+              <div class="se-stage-head">
+                <span class="se-stage-tag pre" title="计算前"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg><span data-i18n="stage.pre">计算前</span></span>
+                <h2 data-i18n="card.pre_clean">清洗与伪量测</h2>
+                <div class="se-stage-links">
+                  <a class="se-more-link" style="margin:0" href="/se-prefilter.html" data-i18n="link.prefilter">预过滤</a>
+                  <a class="se-more-link" style="margin:0" href="/se-pseudo.html" data-i18n="link.pseudo">伪量测</a>
+                </div>
+              </div>
+              <div class="se-stage-kv" id="card-pre-clean"></div>
+            </article>
+
+            <article class="se-stage-card tone-mid">
+              <div class="se-stage-head">
+                <span class="se-stage-tag mid" title="计算中"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span data-i18n="stage.mid">计算中</span></span>
+                <h2 data-i18n="card.mid_params">求解参数</h2>
+                <a class="se-more-link" style="margin:0" href="/se-params.html" data-i18n="link.params">参数…</a>
+              </div>
+              <div class="se-stage-kv" id="card-mid-params"></div>
+            </article>
+
+            <article class="se-stage-card tone-mid">
+              <div class="se-stage-head">
+                <span class="se-stage-tag mid" title="计算中"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4m0 0l-5.5 4.5M12 12l5.5 4.5"/></svg><span data-i18n="stage.mid">计算中</span></span>
+                <h2 data-i18n="card.mid_topo">调度与拓扑</h2>
+                <a class="se-more-link" style="margin:0" href="/se-flow.html" data-i18n="btn.open_flow">潮流图 →</a>
+              </div>
+              <div class="se-stage-kv" id="card-mid-topo"></div>
+            </article>
+          </section>
+
+          <!-- 中层：左饼图（量测补齐率） + 中间双轴日级曲线板 + 右饼图（坏数据率） -->
+          <section class="se-home-grid" data-layout="tmb-mid" id="se-home-grid" aria-label="Core Metrics & Daily Dual-Axis Curve">
+            <!-- 左饼图：核心指标 1 · 量测补齐率 -->
+            <article class="se-home-panel se-pie-panel tone-comp">
+              <div class="se-home-panel-head">
+                <div class="se-pie-head-title">
+                  <h2 data-i18n="core.comp_title">量测补齐率</h2>
+                </div>
+                <span class="se-pill ok tabular" id="pie-comp-badge">—</span>
+              </div>
+              <div class="se-pie-body">
+                <div class="se-pie-host" id="pie-comp-host"></div>
+                <div class="se-pie-legend" id="pie-comp-legend"></div>
+                <div class="se-pie-stats" id="pie-comp-stats"></div>
+              </div>
+            </article>
+
+            <!-- 中间主画布：双指标日级双轴曲线板 -->
+            <article class="se-home-panel accent-stat se-dual-chart-panel">
+              <div class="se-home-rate-bar">
+                <div class="se-home-rate-items">
+                  <div class="se-home-rate-item">
+                    <span class="se-pill neutral tabular" id="h-daily-date">—</span>
+                  </div>
+                  <div class="se-home-rate-item">
+                    <span data-i18n="core.comp_short">补齐率</span>
+                    <strong class="tabular" id="h-c-cur">—</strong>
+                    <em class="se-rate-sub tabular" id="h-c-avg"></em>
+                  </div>
+                  <div class="se-home-rate-item">
+                    <span data-i18n="core.bad_short">坏数据率</span>
+                    <strong class="tabular" id="h-b-cur">—</strong>
+                    <em class="se-rate-sub tabular" id="h-b-max"></em>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <div class="se-tool-group" id="se-axis-range">
+                    <button type="button" class="se-chip-btn seg active" data-range="fit" data-i18n="chart.range_fit">自适应</button>
+                    <button type="button" class="se-chip-btn seg" data-range="day24" data-i18n="chart.range_24h">24h</button>
+                  </div>
+                  <a class="se-more-link" style="margin:0" href="/se-curves.html" data-i18n="link.curves">曲线 →</a>
+                </div>
+              </div>
+              <div class="se-home-chart-wrap se-core-chart-wrap">
+                <div class="se-home-chart-host" id="home-dual-chart"></div>
+                <div class="se-home-chart-legend" id="home-dual-legend"></div>
+              </div>
+            </article>
+
+            <!-- 右饼图：核心指标 2 · 坏数据率 -->
+            <article class="se-home-panel se-pie-panel tone-bad">
+              <div class="se-home-panel-head">
+                <div class="se-pie-head-title">
+                  <h2 data-i18n="core.bad_title">坏数据率</h2>
+                </div>
+                <span class="se-pill ok tabular" id="pie-bad-badge">—</span>
+              </div>
+              <div class="se-pie-body">
+                <div class="se-pie-host" id="pie-bad-host"></div>
+                <div class="se-pie-legend" id="pie-bad-legend"></div>
+                <div class="se-pie-stats" id="pie-bad-stats"></div>
+              </div>
+            </article>
+          </section>
+
+          <!-- 下层：4 张紧凑卡片（计算后结果统计） -->
+          <section class="se-tmb-row se-tmb-bot" aria-label="Post-calculation Results">
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post" title="计算后"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><span data-i18n="stage.post">计算后</span></span>
+                <h2 data-i18n="card.post_solve">收敛与性能</h2>
+                <a class="se-more-link" style="margin:0" href="/se-logs.html" data-i18n="link.logs">日志…</a>
+              </div>
+              <div class="se-stage-kv" id="card-post-solve"></div>
+            </article>
+
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post" title="计算后"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg><span data-i18n="stage.post">计算后</span></span>
+                <h2 data-i18n="card.post_res">残差与告警</h2>
+                <a class="se-more-link" style="margin:0" href="/se-bad.html" data-i18n="link.bad">坏量测</a>
+              </div>
+              <div class="se-stage-kv" id="card-post-res"></div>
+            </article>
+
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post" title="计算后"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span data-i18n="stage.post">计算后</span></span>
+                <h2 data-i18n="card.post_type">分类型质量</h2>
+                <a class="se-more-link" style="margin:0" href="/se-measurements.html?sub=balance" data-i18n="link.more">更多…</a>
+              </div>
+              <div class="se-stage-chart" id="se-type-bars"></div>
+            </article>
+
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post" title="计算后"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span data-i18n="stage.post">计算后</span></span>
+                <h2 data-i18n="sec.top_residuals">最大残差 Top</h2>
+                <a class="se-more-link" style="margin:0" href="/se-bad.html" data-i18n="link.more">更多…</a>
+              </div>
+              <div class="se-stage-chart" id="se-top-residuals"></div>
+            </article>
+          </section>
 
           <!-- 底部通栏：运行信息 -->
           <a class="se-home-footer" href="/se-logs.html" id="home-log-bar">

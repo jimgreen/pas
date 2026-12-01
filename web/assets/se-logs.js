@@ -20,6 +20,8 @@
       'runs.view_log': '看日志',
       'runs.replay_flow': '潮流图',
       'runs.replay_meas': '量测',
+      'col.completion_rate': '量测补齐率',
+      'col.bad_rate': '坏数据率',
       'col.pass_rate': '合格率',
       'col.bad_count': '坏数据',
       'col.status': '状态',
@@ -87,6 +89,8 @@
       'runs.view_log': 'Logs',
       'runs.replay_flow': 'Flow Map',
       'runs.replay_meas': 'Meas',
+      'col.completion_rate': 'Completion',
+      'col.bad_rate': 'Bad Rate',
       'col.pass_rate': 'Pass Rate',
       'col.bad_count': 'Bad',
       'col.status': 'Status',
@@ -154,6 +158,8 @@
       'runs.view_log': 'Лог',
       'runs.replay_flow': 'Схема',
       'runs.replay_meas': 'Изм.',
+      'col.completion_rate': 'Полнота ТИ',
+      'col.bad_rate': 'Доля сбоев',
       'col.pass_rate': 'Годные',
       'col.bad_count': 'Плохие',
       'col.status': 'Статус',
@@ -401,20 +407,23 @@
             <th>${esc(t('col.run_id'))}</th>
             <th>${esc(t('col.status'))}</th>
             <th>${esc(t('col.time'))}</th>
-            <th>${esc(t('col.pass_rate'))}</th>
-            <th>${esc(t('col.bad_count'))}</th>
+            <th>${esc(t('col.completion_rate'))}</th>
+            <th>${esc(t('col.bad_rate'))}</th>
             <th>${esc(t('col.elapsed_s'))}</th>
             <th></th>
           </tr>
         </thead>
         <tbody>
-          ${rows.map((r) => `
+          ${rows.map((r) => {
+            const compTxt = r.completion_rate != null ? `${Number(r.completion_rate).toFixed(2)}% (${r.valid_meas_count ?? 0}/${r.state_count ?? 0})` : '—';
+            const badTxt = r.bad_data_rate != null ? `${Number(r.bad_data_rate).toFixed(2)}% (${r.bad_data_count ?? 0}/${r.valid_meas_count ?? 0})` : '—';
+            return `
             <tr>
               <td class="tabular"><button type="button" class="se-btn mini" data-filter-run="${r.run_id}">#${r.run_id}</button></td>
               <td><span class="se-pill ${r.status === 'succeeded' ? 'ok' : r.status === 'failed' ? 'bad' : 'warn'}">${esc(t(`status.${r.status}`))}</span></td>
               <td class="tabular">${esc(fmtTime(r.started_at))}</td>
-              <td class="tabular">${r.pass_rate != null ? (Number(r.pass_rate) * 100).toFixed(2) + '%' : '—'}</td>
-              <td class="tabular">${r.bad_data_count ?? '—'}</td>
+              <td class="tabular">${compTxt}</td>
+              <td class="tabular">${badTxt}</td>
               <td class="tabular">${r.elapsed_seconds != null ? Number(r.elapsed_seconds).toFixed(3) : '—'}</td>
               <td>
                 <div class="se-row-actions">
@@ -423,8 +432,8 @@
                   ${r.status === 'succeeded' ? `<a class="se-btn mini se-link-btn" href="/se-measurements.html?run_id=${r.run_id}">${esc(t('runs.replay_meas'))}</a>` : ''}
                 </div>
               </td>
-            </tr>
-          `).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>`;
   }

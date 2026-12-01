@@ -652,6 +652,10 @@
     const data = await apiGet('/api/ew/home');
     _homeData = data;
     const latest = data.latest;
+    const params = data.params || {};
+    const points = data.points || [];
+    const kit = window.PAS_KIT;
+
     const pill = document.getElementById('ew-level-pill');
     const meta = document.getElementById('ew-run-meta');
     if (pill && latest) {
@@ -664,13 +668,132 @@
     const sel = document.getElementById('ew-scenario-select');
     if (sel && Array.isArray(data.scenarios)) {
       sel.innerHTML = data.scenarios.map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
-      sel.value = (data.params && data.params.forecast_scenario) || 'auto';
+      sel.value = (params && params.forecast_scenario) || 'auto';
     }
-    renderHeroStrip(latest);
+
+    // ================= 上层 3 张微图标卡片（第 4 张为剧本推演交互卡） =================
+    kit?.renderStageKv('ew-card-pre-src', [
+      ['globe', '预测来源', latest?.scenario_label || '—', 'accent'],
+      ['link', '溯源 LF / CA', latest ? `#${latest.source_lf_run_id ?? '—'} / #${latest.source_ca_run_id ?? '—'}` : '—', ''],
+      ['clock', '时窗 / 步长', `${params.horizon_points ?? 96}点 · ${params.step_minutes ?? 15}m`, 'ok'],
+      ['sliders', '手动覆写', `${data.overrides_count ?? 0} 项`, (data.overrides_count || 0) > 0 ? 'warn' : ''],
+    ]);
+
+    const normSocPct = (v, fb) => {
+      const n = Number(v ?? fb);
+      if (!Number.isFinite(n)) return fb;
+      return Math.round(n <= 1.0 ? n * 100 : n);
+    };
+    kit?.renderStageKv('ew-card-pre-stor', [
+      ['battery', '储能总容 / 可用', latest ? `${fmt(latest.storage_total_kwh, 0)} / ${fmt(latest.storage_usable_kwh, 0)}` : '—', 'accent'],
+      ['percent', '初始 SOC', latest ? `${fmt(latest.storage_init_soc_pct, 1)}%` : '—', 'ok'],
+      ['temp', '极寒折减系数', latest ? `×${fmt(latest.storage_cold_factor, 2)}` : '—', 'warn'],
+      ['sliders', 'SOC 限值', `${normSocPct(params.storage_min_soc, 15)}%~${normSocPct(params.storage_max_soc, 95)}%`, ''],
+    ]);
+
+    kit?.renderStageKv('ew-card-mid-cfg', [
+      ['shield', 'N-1 / 气象扫描', `${params.scan_n1 ? '开' : '关'} / ${params.scan_weather ? '开' : '关'}`, 'ok'],
+      ['target', '最大 N-1 设备', String(params.max_n1_devices ?? 12), 'accent'],
+      ['wave', '电压安全域', `${params.v_min_pu ?? 0.93}~${params.v_max_pu ?? 1.07}`, ''],
+      ['leaf', '含氢能维生', params.include_hydrogen ? '是' : '否', params.include_hydrogen ? 'ok' : ''],
+    ]);
+
+    // ================= 中层左饼图：绿电维生能力 =================
+    const survH = latest ? Number(latest.green_survival_hours || 0) : 0;
+    const capped = Boolean(latest?.green_survival_capped);
+    const aliveSlots = points.filter((p) => Number(p.green_alive) === 1).length;
+    const deadSlots = Math.max(0, points.length - aliveSlots);
+    const gTone = survH >= 24 ? 'ok' : (survH >= 8 ? 'warn' : 'bad');
+    const gBadge = document.getElementById('ew-green-badge');
+    if (gBadge) {
+      gBadge.textContent = capped ? '全天支撑' : (latest?.green_exhaust_time ? `${latest.green_exhaust_time} 耗尽` : `${fmt(survH, 1)}h`);
+      gBadge.className = `se-pill tabular ${gTone}`;
+    }
+    kit?.renderCoreRingPie(
+      document.getElementById('ew-pie-green-host'),
+      document.getElementById('ew-pie-green-legend'),
+      {
+        slices: points.length
+          ? [
+            { label: '绿电支撑', value: aliveSlots, color: '#22c55e' },
+            { label: '缺口耗尽', value: deadSlots, color: '#ef4444' },
+          ]
+          : [
+            { label: '可支撑', value: Math.min(24, survH), color: '#22c55e' },
+            { label: '缺口', value: Math.max(0, 24 - survH), color: '#ef4444' },
+          ],
+        centerVal: latest ? `${capped ? '≥' : ''}${fmt(survH, 1)}h` : '—',
+        centerSub: points.length ? `${aliveSlots}/${points.length} 时段` : '24h 维生',
+        tone: gTone,
+      },
+    );
+    kit?.renderPieStats('ew-pie-green-stats', [
+      ['leaf', '绿电占比', latest ? `${fmt(latest.green_renewable_share_pct, 1)}%` : '—', 'ok'],
+      ['battery', '最低 SOC', latest ? `${fmt(latest.storage_min_soc_24h_pct, 1)}%` : '—', Number(latest?.storage_min_soc_24h_pct || 0) <= 20 ? 'bad' : 'accent'],
+      ['clock', '耗尽时刻', latest?.green_exhaust_time || '未耗尽', latest?.green_exhaust_time ? 'bad' : 'ok'],
+    ]);
+
+    // ================= 中层中间：未来 24h 96 点双轴推演轨迹 =================
+    const ewRateHost = document.getElementById('ew-home-rate-items');
+    if (ewRateHost) {
+      ewRateHost.innerHTML = `
+        <span class="se-home-rate-item"><span class="se-pill neutral tabular">${points.length} 点</span></span>
+        <span class="se-home-rate-item"><span>维生</span><strong class="tabular ${gTone}">${latest ? `${capped ? '≥' : ''}${fmt(survH, 1)}h` : '—'}</strong></span>
+        <span class="se-home-rate-item"><span>评分</span><strong class="tabular ${levelTone(latest?.risk_level)}">${latest ? fmt(latest.security_score, 1) : '—'}</strong></span>`;
+    }
+    renderMainCurve(points, latest);
+
+    // ================= 中层右饼图：24h 风险时段构成 =================
+    const rCrit = points.filter((p) => p.risk_level === 'critical').length;
+    const rHigh = points.filter((p) => p.risk_level === 'high').length;
+    const rMed = points.filter((p) => p.risk_level === 'medium').length;
+    const rSafe = Math.max(0, points.length - rCrit - rHigh - rMed);
+    const riskSlots = Number(latest?.risk_slots_count ?? (rCrit + rHigh + rMed));
+    const rTone = rCrit > 0 ? 'bad' : (rHigh > 0 || riskSlots > 0 ? 'warn' : 'ok');
+    const rBadge = document.getElementById('ew-risk-badge');
+    if (rBadge) {
+      rBadge.textContent = latest ? `${latest.risk_level} · ${fmt(latest.security_score, 1)}分` : '—';
+      rBadge.className = `se-pill tabular ${levelTone(latest?.risk_level)}`;
+    }
+    kit?.renderCoreRingPie(
+      document.getElementById('ew-pie-risk-host'),
+      document.getElementById('ew-pie-risk-legend'),
+      {
+        slices: [
+          { label: '安全', value: rSafe, color: '#22c55e' },
+          { label: '中等', value: rMed, color: '#f59e0b' },
+          { label: '高危', value: rHigh, color: '#f97316' },
+          { label: '严重', value: rCrit, color: '#ef4444' },
+        ],
+        centerVal: latest ? fmt(latest.security_score, 1) : '—',
+        centerSub: `风险 ${riskSlots}/${points.length || 96}`,
+        tone: rTone,
+      },
+    );
+    kit?.renderPieStats('ew-pie-risk-stats', [
+      ['alert', '严重/高危', `${latest?.critical_count ?? 0}/${latest?.high_count ?? 0}`, (latest?.critical_count || 0) > 0 ? 'bad' : 'ok'],
+      ['peak', '风险时段', String(riskSlots), riskSlots > 0 ? 'warn' : 'ok'],
+      ['clock', '最险时刻', latest?.worst_time || '—', latest?.worst_time ? 'bad' : ''],
+    ]);
+
+    // ================= 下层 4 卡：计算后推演结果 =================
+    kit?.renderStageKv('ew-card-post-green', [
+      ['leaf', '纯绿电维生', latest ? `${capped ? '≥' : ''}${fmt(survH, 2)} h` : '—', gTone],
+      ['spark', '含氢能维生', latest?.green_survival_with_h2_hours != null ? `${fmt(latest.green_survival_with_h2_hours, 2)} h` : '—', 'ok'],
+      ['battery', '无风光维生', latest?.green_survival_no_ren_hours != null ? `${fmt(latest.green_survival_no_ren_hours, 2)} h` : '—', 'warn'],
+      ['alert', '总缺口电量', latest ? `${fmt(latest.deficit_total_kwh, 1)} kWh` : '—', Number(latest?.deficit_total_kwh || 0) > 0 ? 'bad' : 'ok'],
+    ]);
+
+    kit?.renderStageKv('ew-card-post-peak', [
+      ['bolt', '负荷峰值', latest ? `${fmt(latest.forecast_load_peak_kw, 1)} kW` : '—', 'warn'],
+      ['sun', '风光峰值', latest ? `${fmt(latest.forecast_ren_peak_kw, 1)} kW` : '—', 'ok'],
+      ['peak', '最大负载率', latest ? `${fmt(latest.max_loading_pct, 1)}%` : '—', Number(latest?.max_loading_pct || 0) >= 80 ? 'bad' : 'accent'],
+      ['wave', '最低电压', latest ? `${fmt(latest.min_v_pu, 3)} pu` : '—', Number(latest?.min_v_pu || 1) < 0.93 ? 'bad' : 'ok'],
+    ]);
+
+    // 下层卡 3：储能单元实时 SOC 横向柱图
     renderGreenGaugeAndStorage(latest);
-    renderHeatMatrix(data.points || [], latest);
-    renderTopEvents(data.top_events || []);
-    renderMainCurve(data.points || [], latest);
+    // 下层卡 4：潜在风险提示 Top
     renderTopRisks(data.top_risks || []);
 
     const log = data.latest_log;

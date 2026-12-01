@@ -448,11 +448,24 @@ def bad_overview(conn: sqlite3.Connection) -> dict[str, Any]:
     policy_enabled = int(conn.execute("SELECT COUNT(*) FROM se_bad_meas_policy WHERE enabled = 1").fetchone()[0] or 0)
     suspect_count = int(conn.execute("SELECT COUNT(*) FROM se_suspect_status").fetchone()[0] or 0)
 
-    # 统计当前最新一次运行的预过滤 / 未参与 / 缺测计数
+    # 统计当前最新一次运行的预过滤 / 未参与 / 缺测计数及核心坏数据率
     latest_run_row = conn.execute(
-        "SELECT run_id, calc_time, bad_data_count, prefiltered_count, pass_rate FROM se_statistics ORDER BY run_id DESC LIMIT 1"
+        """SELECT s.run_id, s.calc_time, s.bad_data_count, s.valid_meas_count,
+                  s.prefiltered_count, s.pass_rate,
+                  COALESCE(sr.state_count, 0) AS state_count
+           FROM se_statistics s
+           LEFT JOIN se_result sr ON sr.run_id = s.run_id
+           ORDER BY s.run_id DESC LIMIT 1"""
     ).fetchone()
     latest_run = dict(latest_run_row) if latest_run_row is not None else None
+    valid_meas_count = int(latest_run.get("valid_meas_count") or 0) if latest_run else 0
+    state_count = int(latest_run.get("state_count") or 0) if latest_run else 0
+    bad_for_rate = int(latest_run.get("bad_data_count") or bad_total) if latest_run else bad_total
+    bad_data_rate = round(bad_for_rate / valid_meas_count * 100.0, 2) if valid_meas_count > 0 else None
+    completion_rate = round(valid_meas_count / state_count * 100.0, 2) if state_count > 0 else None
+    if latest_run is not None:
+        latest_run["bad_data_rate"] = bad_data_rate
+        latest_run["completion_rate"] = completion_rate
     prefiltered_count = int(
         conn.execute("SELECT COUNT(*) FROM se_measurement WHERE source = 'prefiltered'").fetchone()[0] or 0
     )
@@ -469,6 +482,10 @@ def bad_overview(conn: sqlite3.Connection) -> dict[str, Any]:
     return {
         "bad_total": bad_total,
         "unacked_count": unacked,
+        "valid_meas_count": valid_meas_count,
+        "state_count": state_count,
+        "bad_data_rate": bad_data_rate,
+        "completion_rate": completion_rate,
         "policy_total": policy_total,
         "policy_enabled": policy_enabled,
         "suspect_count": suspect_count,

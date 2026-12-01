@@ -5,7 +5,7 @@
   const I18N = {
     'zh-CN': {
       'title.bad': '坏量测',
-      'kpi.bad_cur': '当前坏量测',
+      'kpi.bad_cur': '坏数据率',
       'kpi.policies': '屏蔽与替代策略',
       'kpi.policies_sub': '已生效 / 总策略',
       'kpi.suspect': '可疑遥信',
@@ -28,7 +28,7 @@
       'cat.filter': '预过滤',
       'cat.notuse': '未参与',
       'cat.nomeas': '缺测 / 坏质量',
-      'hist.trend_title': '坏量测数量历史趋势',
+      'hist.trend_title': '坏数据率历史趋势 (%)',
       'hist.hotspot_title': '高频坏量测排行',
       'dlg.policy_title': '坏量测屏蔽/替代策略',
       'ph.search': '筛选设备/量测',
@@ -66,7 +66,7 @@
     },
     'en-US': {
       'title.bad': 'Bad Data Management',
-      'kpi.bad_cur': 'Current Bad Data',
+      'kpi.bad_cur': 'Bad Data Rate',
       'kpi.policies': 'Policies',
       'kpi.policies_sub': 'Active / Total',
       'kpi.suspect': 'Suspect Status',
@@ -89,7 +89,7 @@
       'cat.filter': 'Prefiltered',
       'cat.notuse': 'Excluded',
       'cat.nomeas': 'Missing / Bad Qual',
-      'hist.trend_title': 'Bad Data Count Trend',
+      'hist.trend_title': 'Bad Data Rate Trend (%)',
       'hist.hotspot_title': 'Top Bad Data Hotspots',
       'dlg.policy_title': 'Bad Measurement Policy',
       'ph.search': 'Filter device / metric',
@@ -127,7 +127,7 @@
     },
     'ru-RU': {
       'title.bad': 'Плохие данные',
-      'kpi.bad_cur': 'Текущие сбои',
+      'kpi.bad_cur': 'Доля плохих ТИ',
       'kpi.policies': 'Политики',
       'kpi.policies_sub': 'Активно / Всего',
       'kpi.suspect': 'Подозр. ТС',
@@ -499,27 +499,31 @@
     } else {
       const w = Math.max(360, chartHost.clientWidth || 560);
       const h = Math.max(200, chartHost.clientHeight || 220);
-      const pad = { top: 18, right: 32, bottom: 28, left: 42 };
+      const pad = { top: 18, right: 24, bottom: 28, left: 48 };
       const plotW = w - pad.left - pad.right;
       const plotH = h - pad.top - pad.bottom;
-      const vals = trend.map((d) => Number(d.bad_data_count || 0));
-      const maxY = Math.max(1, ...vals);
+      const rateOf = (d) => (d.bad_data_rate != null ? Number(d.bad_data_rate) : (d.valid_meas_count > 0 ? (Number(d.bad_data_count || 0) / Number(d.valid_meas_count)) * 100 : 0));
+      const vals = trend.map(rateOf);
+      const maxVal = Math.max(...vals, 0);
+      const maxY = maxVal <= 0 ? 2.0 : Math.ceil(Math.max(1.0, maxVal * 1.25) * 10) / 10;
+      const strokeClr = maxVal > 0 ? 'var(--sem-danger)' : 'var(--sem-ok)';
       const pts = trend.map((d, idx) => {
+        const v = rateOf(d);
         const x = pad.left + (trend.length === 1 ? plotW / 2 : (idx / (trend.length - 1)) * plotW);
-        const y = pad.top + plotH - (Number(d.bad_data_count || 0) / maxY) * plotH;
-        return { x, y, d };
+        const y = pad.top + plotH - (v / maxY) * plotH;
+        return { x, y, v, d };
       });
       const poly = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      const ticks = [0, Math.ceil(maxY / 2), maxY];
+      const ticks = [0, maxY / 2, maxY];
       chartHost.innerHTML = `
         <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
           ${ticks.map((v) => {
             const y = pad.top + plotH - (v / maxY) * plotH;
-            return `<line x1="${pad.left}" y1="${y}" x2="${w - pad.right}" y2="${y}" stroke="var(--grid-line)" stroke-dasharray="3 3"/>
-                    <text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" fill="var(--text-secondary)" font-size="11">${v}</text>`;
+            return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${w - pad.right}" y2="${y.toFixed(1)}" stroke="var(--grid-line)" stroke-dasharray="3 3"/>
+                    <text x="${pad.left - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--text-secondary)" font-size="11" class="tabular">${v.toFixed(1)}%</text>`;
           }).join('')}
-          <polyline fill="none" stroke="var(--danger)" stroke-width="2" points="${poly}"/>
-          ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="var(--danger)"><title>#${p.d.run_id} · ${fmtTime(p.d.calc_time)} · ${p.d.bad_data_count}</title></circle>`).join('')}
+          <polyline fill="none" stroke="${strokeClr}" stroke-width="2" points="${poly}"/>
+          ${pts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="${p.d.bad_data_count > 0 ? 'var(--sem-danger)' : strokeClr}"><title>#${p.d.run_id} · ${fmtTime(p.d.calc_time)} · ${p.v.toFixed(2)}% (${p.d.bad_data_count ?? 0}/${p.d.valid_meas_count ?? 0})</title></circle>`).join('')}
           <text x="${pad.left}" y="${h - 6}" text-anchor="start" fill="var(--text-secondary)" font-size="11">${esc(fmtTime(trend[0].calc_time).slice(5, 16))}</text>
           <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" fill="var(--text-secondary)" font-size="11">${esc(fmtTime(trend[trend.length - 1].calc_time).slice(5, 16))}</text>
         </svg>`;
@@ -560,7 +564,11 @@
 
   async function loadOverview() {
     const ov = await api('/api/se/bad/overview');
-    document.getElementById('kpi-bad-total').textContent = ov.bad_total;
+    const badRateTxt = ov.bad_data_rate != null ? `${Number(ov.bad_data_rate).toFixed(2)}%` : '—';
+    const validCnt = ov.valid_meas_count ?? 0;
+    document.getElementById('kpi-bad-total').textContent = badRateTxt;
+    const ratioEl = document.getElementById('kpi-bad-ratio');
+    if (ratioEl) ratioEl.textContent = `${ov.bad_total} / ${validCnt}`;
     document.getElementById('kpi-bad-unacked').textContent = `${t('unacked_tpl')}${ov.unacked_count}`;
     document.getElementById('kpi-card-cur').classList.toggle('alarm', ov.unacked_count > 0);
     document.getElementById('kpi-pol-enabled').textContent = ov.policy_enabled;

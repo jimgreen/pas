@@ -73,132 +73,156 @@
       <div id="notice" class="notice" role="status" hidden></div>
 
       <div class="se-workspace">
-        <div class="pas-screen-shell">
-          <!-- 顶部 5 格大屏态势英雄指标带（含核心绿电维生时长 KPI） -->
-          <section class="pas-hero-strip" id="ew-hero-strip" aria-label="EW Key Metrics"></section>
-
-          <!-- 核心三栏态势画布 -->
-          <div class="se-home-grid" aria-label="EW Dashboard">
-            <!-- 左栏：绿电维生时长仪表盘 + 维生多口径指标 + 储能实时 SOC + 演变剧本快捷切换 -->
-            <section class="se-home-panel accent-ctrl">
-              <div class="se-home-panel-head">
-                <h2 data-i18n="ew.green_title">绿电维生能力</h2>
-                <span class="se-pill ok tabular" id="ew-green-badge">—</span>
+        <div class="pas-screen-shell se-tmb-shell">
+          <!-- 上层：4 张大字微图标卡片（预测源/储能 + 扫描配置/剧本切换） -->
+          <section class="se-tmb-row se-tmb-top" aria-label="EW Pre & Scenario">
+            <article class="se-stage-card tone-pre">
+              <div class="se-stage-head">
+                <span class="se-stage-tag pre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-7 4 14 3-9 2 4h6"/></svg><span>计算前</span></span>
+                <h2>预测源与基态</h2>
+                <a class="se-more-link" style="margin:0" href="/ew-scenario.html">推演 →</a>
               </div>
-              <div class="se-home-panel-body">
-                <div id="ew-green-gauge"></div>
-                <div class="pas-chip-grid" id="ew-green-chips"></div>
-                <div class="se-kv-divider"></div>
-                <div class="pas-sub-hd">
-                  <span data-i18n="ew.storage_units">储能单元实时 SOC</span>
-                  <span class="se-muted tabular" id="ew-storage-meta">—</span>
-                </div>
-                <div id="ew-storage-bars"></div>
-                <div class="se-kv-divider"></div>
-                <div class="pas-sub-hd">
-                  <span data-i18n="ew.scenario">预测演变剧本</span>
-                  <span class="se-muted tabular" id="ew-src-tag">—</span>
-                </div>
-                <div class="ew-scenario-row">
-                  <select id="ew-scenario-select" class="se-select compact" aria-label="Forecast Scenario"></select>
+              <div class="se-stage-kv" id="ew-card-pre-src"></div>
+            </article>
+
+            <article class="se-stage-card tone-pre">
+              <div class="se-stage-head">
+                <span class="se-stage-tag pre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg><span>计算前</span></span>
+                <h2>储能与极寒参数</h2>
+                <a class="se-more-link" style="margin:0" href="/ew-green.html">维生 →</a>
+              </div>
+              <div class="se-stage-kv" id="ew-card-pre-stor"></div>
+            </article>
+
+            <article class="se-stage-card tone-mid">
+              <div class="se-stage-head">
+                <span class="se-stage-tag mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg><span>计算中</span></span>
+                <h2>预警扫描配置</h2>
+                <a class="se-more-link" style="margin:0" href="/ew-config.html">配置…</a>
+              </div>
+              <div class="se-stage-kv" id="ew-card-mid-cfg"></div>
+            </article>
+
+            <article class="se-stage-card tone-mid">
+              <div class="se-stage-head">
+                <span class="se-stage-tag mid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg><span>计算中</span></span>
+                <h2>演变剧本推演</h2>
+                <a class="se-more-link" style="margin:0" href="/ew-logs.html">日志…</a>
+              </div>
+              <div class="se-stage-chart" style="gap:8px;justify-content:center">
+                <div class="ew-scenario-row" style="gap:6px">
+                  <select id="ew-scenario-select" class="se-select compact" style="flex:1;min-width:0" aria-label="Forecast Scenario"></select>
                   <button type="button" class="se-btn mini primary" id="btn-ew-apply-scenario" data-i18n="ew.recalc">重算</button>
                 </div>
-                <div class="se-home-actions" style="margin-top:auto;padding-top:4px;display:flex;gap:6px;flex-wrap:wrap">
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
                   <a class="se-btn mini primary" href="/ew-scenario.html" data-i18n="nav.ew_scenario">态势推演</a>
                   <a class="se-btn mini" href="/ew-risks.html" data-i18n="nav.ew_risks">风险预警</a>
                   <a class="se-btn mini" href="/ew-green.html" data-i18n="nav.ew_green">绿电维生</a>
                 </div>
               </div>
-            </section>
+            </article>
+          </section>
 
-            <div class="se-splitter is-v" data-split="v1" role="separator"></div>
-
-            <!-- 中栏：未来 24 小时 96 点风险热力矩阵墙 + 高频风险事件 Top -->
-            <section class="se-home-panel accent-meas">
+          <!-- 中层核心：左饼图（绿电维生能力） + 中间 96 点双轴推演轨迹 + 右饼图（24h 风险时段构成） -->
+          <section class="se-home-grid" data-layout="tmb-mid" aria-label="EW Core Metrics & 96-slot Dual Curve">
+            <article class="se-home-panel se-pie-panel tone-comp">
               <div class="se-home-panel-head">
-                <h2 data-i18n="ew.matrix_title">未来 24h 96点预警矩阵</h2>
+                <div class="se-pie-head-title"><h2 data-i18n="ew.green_title">绿电维生能力</h2></div>
+                <span class="se-pill ok tabular" id="ew-green-badge">—</span>
+              </div>
+              <div class="se-pie-body">
+                <div class="se-pie-host" id="ew-pie-green-host"></div>
+                <div class="se-pie-legend" id="ew-pie-green-legend"></div>
+                <div class="se-pie-stats" id="ew-pie-green-stats"></div>
+              </div>
+            </article>
+
+            <article class="se-home-panel accent-stat se-dual-chart-panel">
+              <div class="se-home-rate-bar">
+                <div class="se-home-rate-items" id="ew-home-rate-items"></div>
+                <div class="se-tool-group" style="gap:4px">
+                  <button type="button" class="se-chip-btn seg active" data-ew-chart="green" data-i18n="ew.tab_green">绿电维生</button>
+                  <button type="button" class="se-chip-btn seg" data-ew-chart="renewable" data-i18n="ew.tab_ren">风光预测</button>
+                  <button type="button" class="se-chip-btn seg" data-ew-chart="loading" data-i18n="ew.tab_load">N-1负载</button>
+                  <button type="button" class="se-chip-btn seg" data-ew-chart="score" data-i18n="ew.tab_score">电压/评分</button>
+                </div>
+              </div>
+              <div class="se-home-chart-wrap se-core-chart-wrap">
+                <div class="se-home-chart-host" id="ew-home-trend"></div>
+              </div>
+            </article>
+
+            <article class="se-home-panel se-pie-panel tone-bad">
+              <div class="se-home-panel-head">
+                <div class="se-pie-head-title"><h2>24h 风险时段</h2></div>
+                <span class="se-pill ok tabular" id="ew-risk-badge">—</span>
+              </div>
+              <div class="se-pie-body">
+                <div class="se-pie-host" id="ew-pie-risk-host"></div>
+                <div class="se-pie-legend" id="ew-pie-risk-legend"></div>
+                <div class="se-pie-stats" id="ew-pie-risk-stats"></div>
+              </div>
+            </article>
+          </section>
+
+          <!-- 下层：4 张卡片（计算后绿电维生多口径、24h极值、储能SOC、潜在风险Top） -->
+          <section class="se-tmb-row se-tmb-bot" aria-label="EW Post Results">
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg><span>计算后</span></span>
+                <h2>绿电维生多口径</h2>
+                <a class="se-more-link" style="margin:0" href="/ew-green.html">详析 →</a>
+              </div>
+              <div class="se-stage-kv" id="ew-card-post-green"></div>
+            </article>
+
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg><span>计算后</span></span>
+                <h2>未来 24h 极值</h2>
+                <a class="se-more-link" style="margin:0" href="/ew-scenario.html">推演 →</a>
+              </div>
+              <div class="se-stage-kv" id="ew-card-post-peak"></div>
+            </article>
+
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg><span>计算后</span></span>
+                <h2 data-i18n="ew.storage_units">储能单元 SOC</h2>
+                <span class="se-muted tabular" id="ew-storage-meta">—</span>
+              </div>
+              <div class="se-stage-chart" id="ew-storage-bars"></div>
+            </article>
+
+            <article class="se-stage-card tone-post">
+              <div class="se-stage-head">
+                <span class="se-stage-tag post"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>计算后</span></span>
+                <h2 data-i18n="ew.top_risks">潜在风险提示</h2>
                 <a class="se-more-link" style="margin:0" href="/ew-risks.html" data-i18n="action.more">全部 →</a>
               </div>
-              <div class="se-home-panel-body">
-                <div class="pas-sub-hd">
-                  <div class="pas-heat-legend">
-                    <span><i style="background:var(--sem-ok)"></i>安</span>
-                    <span><i style="background:var(--sem-warn)"></i>中</span>
-                    <span><i style="background:#f97316"></i>高</span>
-                    <span><i style="background:var(--sem-danger)"></i>危</span>
-                  </div>
-                  <span class="se-muted tabular" id="ew-matrix-meta">—</span>
+              <div class="se-stage-chart" style="padding:4px 6px;justify-content:flex-start">
+                <div class="se-table-wrap">
+                  <table class="se-table compact ew-risk-mini-table">
+                    <colgroup>
+                      <col style="width:44px">
+                      <col style="width:46px">
+                      <col style="width:38%">
+                      <col>
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th data-i18n="col.severity">等级</th>
+                        <th data-i18n="col.time">时刻</th>
+                        <th data-i18n="col.event">扰动/风险</th>
+                        <th data-i18n="col.advice">处置提示</th>
+                      </tr>
+                    </thead>
+                    <tbody id="ew-home-top-risks"></tbody>
+                  </table>
                 </div>
-                <div id="ew-heat-matrix" class="ew-heat-matrix"></div>
-                <div class="se-kv-divider"></div>
-                <div class="pas-sub-hd">
-                  <span data-i18n="ew.top_events">高频风险源 / 扰动 Top</span>
-                  <span class="se-muted tabular" id="ew-events-meta">—</span>
-                </div>
-                <div id="ew-events-bars"></div>
               </div>
-            </section>
-
-            <div class="se-splitter is-v" data-split="v2" role="separator"></div>
-
-            <!-- 右栏：上方 96 点四视角交互趋势图 + 下方潜在风险提示与选中时段明细双卡 -->
-            <div class="se-home-right">
-              <section class="se-home-panel accent-stat">
-                <div class="se-home-panel-head">
-                  <h2 data-i18n="ew.curve_title">未来 96 点绿电维生与安全轨迹</h2>
-                  <div class="se-tool-group" style="gap:4px">
-                    <button type="button" class="se-chip-btn seg active" data-ew-chart="green" data-i18n="ew.tab_green">绿电维生</button>
-                    <button type="button" class="se-chip-btn seg" data-ew-chart="renewable" data-i18n="ew.tab_ren">风光预测</button>
-                    <button type="button" class="se-chip-btn seg" data-ew-chart="loading" data-i18n="ew.tab_load">N-1负载</button>
-                    <button type="button" class="se-chip-btn seg" data-ew-chart="score" data-i18n="ew.tab_score">电压/评分</button>
-                  </div>
-                </div>
-                <div class="se-home-panel-body" id="ew-home-trend"></div>
-              </section>
-
-              <div class="se-splitter is-h" data-split="h1" role="separator"></div>
-
-              <div class="se-home-bottom-cards">
-                <section class="se-home-panel accent-meas">
-                  <div class="se-home-panel-head">
-                    <h2 data-i18n="ew.top_risks">潜在风险提示 Top</h2>
-                    <a class="se-more-link" style="margin:0" href="/ew-risks.html" data-i18n="action.more">全部 →</a>
-                  </div>
-                  <div class="se-home-panel-body">
-                    <div class="se-table-wrap">
-                      <table class="se-table compact">
-                        <colgroup>
-                          <col style="width:44px">
-                          <col style="width:48px">
-                          <col style="width:36%">
-                          <col>
-                        </colgroup>
-                        <thead>
-                          <tr>
-                            <th data-i18n="col.severity">等级</th>
-                            <th data-i18n="col.time">时刻</th>
-                            <th data-i18n="col.event">扰动/风险</th>
-                            <th data-i18n="col.advice">处置提示</th>
-                          </tr>
-                        </thead>
-                        <tbody id="ew-home-top-risks"></tbody>
-                      </table>
-                    </div>
-                  </div>
-                </section>
-
-                <div class="se-splitter is-v" data-split="v3" role="separator"></div>
-
-                <section class="se-home-panel accent-ctrl">
-                  <div class="se-home-panel-head">
-                    <h2 data-i18n="ew.slot_inspect">重点时段断面详情</h2>
-                    <span class="se-pill neutral tabular" id="ew-slot-pill">—</span>
-                  </div>
-                  <div class="se-home-panel-body" id="ew-slot-inspector"></div>
-                </section>
-              </div>
-            </div>
-          </div>
+            </article>
+          </section>
 
           <!-- 底部通栏：最新 EW 运行日志 -->
           <a class="se-home-footer" id="ew-home-footer-log" href="/ew-logs.html">

@@ -1,4 +1,4 @@
-/* PAS 运行总览：SE → LF → CA 全平台联动态势台（三语 + 8 主题 + 一键串联 + 级联开关） */
+/* PAS 功能概要：经典 1+3 全平台联动态势（极地气象条 + SE→LF→CA 三连卡片 + 桑基图/风险环/耗时 + 底部双表） */
 (() => {
   'use strict';
 
@@ -10,13 +10,13 @@
 
   const I18N = {
     'zh-CN': {
-      'brand.subtitle': '在线分析平台', 'nav.overview': '总览', 'nav.analysis': '分析功能', 'nav.ops': '运行管理',
-      'nav.se': '状态估计 SE', 'nav.lf': '潮流分析 LF', 'nav.ca': '静态安全 CA',
+      'brand.subtitle': '在线分析平台', 'nav.screen': '运行大屏', 'nav.overview': '功能概要', 'nav.analysis': '分析功能', 'nav.ops': '运行管理',
+      'nav.se': '状态估计 SE', 'nav.lf': '潮流分析 LF', 'nav.ca': '静态安全 CA', 'nav.ew': '态势预警 EW',
       'nav.runs': '运行历史', 'nav.measurements': '设备量测', 'nav.limits': '安全限值', 'nav.workspace': '工作目录', 'nav.settings': '系统设置',
       'service.checking': '服务检查中', 'service.daemon': '周期调度运行中', 'service.online': 'Web 在线 · 周期停止', 'service.offline': '服务暂不可用',
       'theme.light': '极简明亮', 'theme.dark': '精密暗黑', 'theme.bento': '便当盒网格', 'theme.glass': '毛玻璃拟态',
       'theme.editorial': '编辑杂志', 'theme.cyan': '科幻 · 电光青', 'theme.purple': '科幻 · 赛博紫', 'theme.matrix': '科幻 · 矩阵绿',
-      'title.overview': '联动态势',
+      'title.overview': '功能概要',
       'action.run_chain': '串联执行', 'action.refresh': '刷新', 'action.exec': '执行',
       'action.enter': '进入 SE →', 'action.enter_lf': '进入 LF →', 'action.enter_ca': '进入 CA →', 'action.more': '全部 →',
       'ov.alerts': '跨模块重点告警', 'ov.recent_runs': '三模块联合运行动态',
@@ -28,13 +28,13 @@
       'msg.cascade_saved': '级联自动触发策略已更新',
     },
     'en-US': {
-      'brand.subtitle': 'Online Analysis', 'nav.overview': 'Overview', 'nav.analysis': 'Analysis', 'nav.ops': 'Operations',
-      'nav.se': 'State Estimation SE', 'nav.lf': 'Load Flow LF', 'nav.ca': 'Security CA',
+      'brand.subtitle': 'Online Analysis', 'nav.screen': 'Operations Wall', 'nav.overview': 'Feature Summary', 'nav.analysis': 'Analysis', 'nav.ops': 'Operations',
+      'nav.se': 'State Estimation SE', 'nav.lf': 'Load Flow LF', 'nav.ca': 'Security CA', 'nav.ew': 'Early Warning EW',
       'nav.runs': 'Runs', 'nav.measurements': 'Measurements', 'nav.limits': 'Limits', 'nav.workspace': 'Workspace', 'nav.settings': 'Settings',
       'service.checking': 'Checking', 'service.daemon': 'Daemon Running', 'service.online': 'Web Online · Idle', 'service.offline': 'Offline',
       'theme.light': 'Minimal Light', 'theme.dark': 'Precision Dark', 'theme.bento': 'Bento Grid', 'theme.glass': 'Glassmorphism',
       'theme.editorial': 'Editorial', 'theme.cyan': 'Sci-Fi Cyan', 'theme.purple': 'Sci-Fi Purple', 'theme.matrix': 'Sci-Fi Matrix',
-      'title.overview': 'SE → LF → CA Pipeline Overview',
+      'title.overview': 'Feature Summary',
       'action.run_chain': 'Run SE→LF→CA Chain', 'action.refresh': 'Refresh', 'action.exec': 'Run',
       'action.enter': 'Open SE →', 'action.enter_lf': 'Open LF →', 'action.enter_ca': 'Open CA →', 'action.more': 'All →',
       'ov.alerts': 'Cross-Module Alerts', 'ov.recent_runs': 'Unified Run Feed',
@@ -46,13 +46,13 @@
       'msg.cascade_saved': 'Cascade policy saved',
     },
     'ru-RU': {
-      'brand.subtitle': 'Онлайн-анализ', 'nav.overview': 'Обзор', 'nav.analysis': 'Анализ', 'nav.ops': 'Управление',
-      'nav.se': 'Оценка сост. SE', 'nav.lf': 'Потоки LF', 'nav.ca': 'Надежность CA',
+      'brand.subtitle': 'Онлайн-анализ', 'nav.screen': 'Главный экран', 'nav.overview': 'Обзор функций', 'nav.analysis': 'Анализ', 'nav.ops': 'Управление',
+      'nav.se': 'Оценка сост. SE', 'nav.lf': 'Потоки LF', 'nav.ca': 'Надежность CA', 'nav.ew': 'Прогноз EW',
       'nav.runs': 'Запуски', 'nav.measurements': 'Измерения', 'nav.limits': 'Пределы', 'nav.workspace': 'Каталог', 'nav.settings': 'Настройки',
       'service.checking': 'Проверка', 'service.daemon': 'Планировщик активен', 'service.online': 'Веб онлайн', 'service.offline': 'Нет связи',
       'theme.light': 'Светлая', 'theme.dark': 'Темная', 'theme.bento': 'Бенто', 'theme.glass': 'Стекло',
       'theme.editorial': 'Журнал', 'theme.cyan': 'Неон циан', 'theme.purple': 'Кибер фиол.', 'theme.matrix': 'Матрица',
-      'title.overview': 'Конвейер SE → LF → CA',
+      'title.overview': 'Обзор функций',
       'action.run_chain': 'Запуск SE→LF→CA', 'action.refresh': 'Обновить', 'action.exec': 'Пуск',
       'action.enter': 'SE →', 'action.enter_lf': 'LF →', 'action.enter_ca': 'CA →', 'action.more': 'Все →',
       'ov.alerts': 'Сводка тревог', 'ov.recent_runs': 'Лента расчетов',
@@ -173,13 +173,22 @@
       wHost.querySelector('#btn-ov-weather-edit')?.addEventListener('click', () => window.PAS_KIT?.openWeatherModal());
     }
 
-    // 1. SE Card
+    // 1. SE Card（核心双指标：量测补齐率 + 坏数据率）
     const se = d.se?.latest;
+    const seValid = se?.valid_meas_count ?? se?.meas_count ?? 0;
+    const seStates = se?.state_count ?? 0;
+    const seBad = se?.bad_data_count ?? 0;
+    const seCompRate = se?.completion_rate != null
+      ? Number(se.completion_rate)
+      : (seStates > 0 ? (seValid / seStates) * 100 : null);
+    const seBadRate = se?.bad_data_rate != null
+      ? Number(se.bad_data_rate)
+      : (seValid > 0 ? (seBad / seValid) * 100 : null);
     $('#ov-se-pill').textContent = se ? (se.converged ? `收敛 · #${se.run_id}` : `未收敛 · #${se.run_id}`) : '—';
     $('#ov-se-pill').className = `se-pill tabular ${se ? (se.converged ? 'ok' : 'bad') : 'neutral'}`;
     $('#ov-se-kv').innerHTML = kvRows([
-      ['量测合格率', se ? `${num((se.pass_rate || 0) * 100, 2)}%` : '—'],
-      ['有效量测 / 坏数据', se ? `${se.meas_count ?? 0} / ${se.bad_data_count ?? 0}` : '—'],
+      ['量测补齐率', se && seCompRate != null ? `${num(seCompRate, 2)}% (${seValid}/${seStates})` : '—'],
+      ['坏数据率', se && seBadRate != null ? `${num(seBadRate, 2)}% (${seBad}/${seValid})` : '—'],
       ['总残差 / 迭代', se ? `${num(se.total_residual, 3)} / ${se.iterations ?? 0}` : '—'],
       ['计算用时', se ? `${num(se.elapsed_seconds, 2)} s` : '—'],
     ]);
@@ -256,7 +265,6 @@
       });
     }
 
-    // Chain banner 合并至顶栏 meta 提示，不再占用独立一行
     const ch = d.chain;
     const banner = $('#ov-chain-banner');
     if (banner) banner.hidden = true;
@@ -265,7 +273,6 @@
       $('#ov-scenario-meta').title = `${ws.runtime || 'realtime'} / ${ws.scenario || '—'} · 最近串联：${stepsTxt}`;
     }
 
-    // Diagnostics Strip: 基态滞后（Stale）提醒 + 质量码一键排障 + 链路耗时分解
     const diagStrip = $('#ov-diag-strip');
     const diag = d.diagnostics;
     if (diagStrip && diag) {
@@ -297,7 +304,6 @@
       diagStrip.hidden = false;
     }
 
-    // Alerts（点击设备名打开 360° 全景抽屉，附带原页面穿透链接）
     const alerts = d.alerts || [];
     $('#ov-alert-count').textContent = String(alerts.length);
     $('#ov-alert-count').className = `se-pill tabular ${alerts.length ? 'warn' : 'ok'}`;
@@ -312,7 +318,6 @@
     </tr>`;
     }).join('') : `<tr><td colspan="4" class="se-empty">—</td></tr>`;
 
-    // Unified Runs
     const runs = d.recent_runs || [];
     $('#ov-runs-tbody').innerHTML = runs.length ? runs.map((r) => `<tr>
       <td><span class="se-tag">${esc(r.module)}</span></td>

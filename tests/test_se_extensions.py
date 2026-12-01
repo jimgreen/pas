@@ -392,6 +392,10 @@ def test_se_extensions_web_api_and_static_pages(tmp_path: Path) -> None:
         home_api = app.api_get("/api/se/home")
         assert home_api["ok"] is True
         assert "observability" in home_api["data"]
+        assert "core_metrics" in home_api["data"]
+        assert "core_history" in home_api["data"]
+        assert "completion" in home_api["data"]["core_metrics"]
+        assert "bad_rate" in home_api["data"]["core_metrics"]
         assert "pass_rate_series" in home_api["data"]
         assert "today_stats" in home_api["data"]
 

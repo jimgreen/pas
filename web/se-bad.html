@@ -84,8 +84,8 @@
 
       <section class="se-kpi-strip cols-4" aria-label="KPI">
         <article class="se-kpi-card" id="kpi-card-cur">
-          <div class="se-kpi-head"><span data-i18n="kpi.bad_cur">坏量测</span></div>
-          <div class="se-kpi-val tabular"><strong id="kpi-bad-total">0</strong></div>
+          <div class="se-kpi-head"><span data-i18n="kpi.bad_cur">坏数据率</span></div>
+          <div class="se-kpi-val tabular"><strong id="kpi-bad-total">0.00%</strong><small id="kpi-bad-ratio"></small></div>
           <div class="se-kpi-sub tabular" id="kpi-bad-unacked"></div>
         </article>
         <article class="se-kpi-card">
@@ -179,7 +179,7 @@
           <div class="se-curves-grid">
             <article class="se-card se-chart-card">
               <div class="se-toolbar">
-                <h2 data-i18n="hist.trend_title">坏量测数量历史趋势</h2>
+                <h2 data-i18n="hist.trend_title">坏数据率历史趋势 (%)</h2>
                 <select id="hist-limit" class="se-select compact">
                   <option value="30">30</option>
                   <option value="60" selected>60</option>

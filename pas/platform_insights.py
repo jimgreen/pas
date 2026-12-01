@@ -417,7 +417,20 @@ def build_snapshot_diff(
     # SE Diff
     repo = app._se_repo()
     hist = repo.se_history_stats(limit=40)
-    avail = [{"run_id": int(r["run_id"]), "timestamp": r.get("timestamp"), "label": f"SE #{r['run_id']} ({(r.get('pass_rate') or 0)*100:.1f}%)"} for r in reversed(hist) if r.get("run_id")]
+    avail = [
+        {
+            "run_id": int(r["run_id"]),
+            "timestamp": r.get("calc_time") or r.get("timestamp"),
+            "label": (
+                f"SE #{r['run_id']} ("
+                f"补齐 {r['completion_rate']:.1f}% / 坏 {r['bad_data_rate']:.2f}%)"
+                if r.get("completion_rate") is not None and r.get("bad_data_rate") is not None
+                else f"SE #{r['run_id']}"
+            ),
+        }
+        for r in reversed(hist)
+        if r.get("run_id")
+    ]
     if not avail:
         return {"module": "se", "available_runs": [], "run_a": None, "run_b": None, "kpis": [], "changes": []}
     id_b = run_b or avail[0]["run_id"]
@@ -425,11 +438,12 @@ def build_snapshot_diff(
     by_id = {int(r["run_id"]): r for r in hist if r.get("run_id")}
     sa, sb = by_id.get(id_a) or {}, by_id.get(id_b) or {}
     kpis = [
-        {"label": "量测合格率 (%)", "a": round((sa.get("pass_rate") or 0) * 100, 2), "b": round((sb.get("pass_rate") or 0) * 100, 2), "delta": _num_diff((sa.get("pass_rate") or 0) * 100, (sb.get("pass_rate") or 0) * 100, 2)},
-        {"label": "有效量测数", "a": sa.get("meas_count"), "b": sb.get("meas_count"), "delta": _num_diff(sa.get("meas_count"), sb.get("meas_count"), 0)},
+        {"label": "量测补齐率 (%)", "a": sa.get("completion_rate"), "b": sb.get("completion_rate"), "delta": _num_diff(sa.get("completion_rate"), sb.get("completion_rate"), 2)},
+        {"label": "坏数据率 (%)", "a": sa.get("bad_data_rate"), "b": sb.get("bad_data_rate"), "delta": _num_diff(sa.get("bad_data_rate"), sb.get("bad_data_rate"), 2)},
+        {"label": "有效量测数", "a": sa.get("valid_meas_count"), "b": sb.get("valid_meas_count"), "delta": _num_diff(sa.get("valid_meas_count"), sb.get("valid_meas_count"), 0)},
+        {"label": "全状态数", "a": sa.get("state_count"), "b": sb.get("state_count"), "delta": _num_diff(sa.get("state_count"), sb.get("state_count"), 0)},
         {"label": "坏数据数", "a": sa.get("bad_data_count"), "b": sb.get("bad_data_count"), "delta": _num_diff(sa.get("bad_data_count"), sb.get("bad_data_count"), 0)},
         {"label": "总残差", "a": sa.get("total_residual"), "b": sb.get("total_residual"), "delta": _num_diff(sa.get("total_residual"), sb.get("total_residual"), 3)},
-        {"label": "迭代次数", "a": sa.get("iterations"), "b": sb.get("iterations"), "delta": _num_diff(sa.get("iterations"), sb.get("iterations"), 0)},
     ]
     ma = {(r.get("device_name"), r.get("meas_type")): r for r in (repo.se_measurements_browse(run_id=id_a, limit=400).get("rows") or ())}
     mb = {(r.get("device_name"), r.get("meas_type")): r for r in (repo.se_measurements_browse(run_id=id_b, limit=400).get("rows") or ())}
@@ -504,8 +518,8 @@ def build_snapshot_report_html(app: Any) -> str:
     <div class="card">
       <h2>1. 状态估计 SE (#{e(se.get('run_id'))})</h2>
       <div class="kv"><span>收敛状态</span><strong>{'收敛' if se.get('converged') else '未收敛'}</strong></div>
-      <div class="kv"><span>量测合格率</span><strong>{round((se.get('pass_rate') or 0)*100, 2)}%</strong></div>
-      <div class="kv"><span>有效量测 / 坏数据</span><strong>{e(se.get('meas_count'))} / {e(se.get('bad_data_count'))}</strong></div>
+      <div class="kv"><span>量测补齐率</span><strong>{f"{se.get('completion_rate'):.2f}%" if se.get('completion_rate') is not None else '—'} ({e(se.get('valid_meas_count'))}/{e(se.get('state_count'))})</strong></div>
+      <div class="kv"><span>坏数据率</span><strong>{f"{se.get('bad_data_rate'):.2f}%" if se.get('bad_data_rate') is not None else '—'} ({e(se.get('bad_data_count'))}/{e(se.get('valid_meas_count'))})</strong></div>
       <div class="kv"><span>总残差 / 耗时</span><strong>{e(se.get('total_residual'))} / {e(se.get('elapsed_seconds'))}s</strong></div>
     </div>
     <div class="card">

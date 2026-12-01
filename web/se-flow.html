@@ -91,12 +91,12 @@
           <div class="se-kpi-val tabular"><strong id="kpi-conv">—</strong><small id="kpi-obs">—</small></div>
         </article>
         <article class="se-kpi-card">
-          <div class="se-kpi-head"><span data-i18n="kpi.pass_rate">合格率</span></div>
+          <div class="se-kpi-head"><span data-i18n="kpi.completion_rate">量测补齐率</span></div>
           <div class="se-kpi-val tabular"><strong id="kpi-pass">—</strong><small>%</small><small id="kpi-meas-ratio"></small></div>
         </article>
         <article class="se-kpi-card" id="kpi-card-bad">
-          <div class="se-kpi-head"><span data-i18n="kpi.bad_data">坏数据</span></div>
-          <div class="se-kpi-val tabular"><strong id="kpi-bad">0</strong></div>
+          <div class="se-kpi-head"><span data-i18n="kpi.bad_rate">坏数据率</span></div>
+          <div class="se-kpi-val tabular"><strong id="kpi-bad">—</strong><small>%</small><small id="kpi-bad-ratio"></small></div>
         </article>
         <article class="se-kpi-card">
           <div class="se-kpi-head"><span data-i18n="kpi.residual">总残差</span></div>
@@ -110,7 +110,9 @@
 
       <div class="se-workspace" id="se-workspace">
         <section class="se-panel active" data-panel="topology">
-          <div class="se-topo-layout">
+          <div class="se-topo-layout" id="se-topo-layout">
+            <!-- 方案 B：跨画布与右侧异常特写视窗的动态引导连线叠加层 -->
+            <svg class="se-pip-leader-svg" id="se-pip-leader-svg" aria-hidden="true"></svg>
             <div class="se-topo-stage-card">
               <div class="se-toolbar">
                 <div class="se-tool-group">
@@ -149,6 +151,7 @@
                     <button type="button" class="se-chip-btn seg warn" data-tside="imb" data-i18n="topo.imb_panel">不平衡</button>
                   </div>
                   <div class="se-tool-group">
+                    <button type="button" class="se-chip-btn active" id="btn-pip-leaders" data-i18n="topo.pip_leaders" hidden>引导线</button>
                     <span class="se-pill ok tabular" id="topo-bad-count">0</span>
                     <a href="/se-bad.html" class="se-btn mini se-link-btn" id="topo-side-more" data-i18n="link.manage_bad">处置 →</a>
                   </div>

@@ -130,7 +130,19 @@ async function browser(name,id,mode) {
   return `<section class="card full-panel"><div class="section-head"><h2>${mode==='dbdef'?'dbdef 原始表':'计算明细'} · #${id}</h2></div><form data-search class="filter-row">${tableSelect}<input aria-label="搜索明细" name="q" value="${esc(cfg.q)}" placeholder="搜索全部字段"><button class="mini">筛选</button><button type="button" class="mini" data-action="reset-search">重置</button></form>${mode==='details'?`<div class="filter-row"><select aria-label="分类筛选" data-detail-view>${options.map(([v,l])=>`<option value="${v}" ${cfg.view===v?'selected':''}>${l}</option>`).join('')}</select><select aria-label="排序字段" data-detail-sort><option value="">默认顺序</option>${name==='se'?`<option value="abs_residual" ${cfg.sort==='abs_residual'?'selected':''}>残差绝对值</option>`:''}${data.columns.map(c=>`<option value="${c.name}" ${cfg.sort===c.name?'selected':''}>${fieldLabels[c.name]||c.name}</option>`).join('')}</select><button class="mini" data-action="direction">${cfg.direction==='asc'?'升序 ↑':'降序 ↓'}</button></div>`:''}${dataTable(data,cfg,`${name}-${id}-${mode==='dbdef'?cfg.table:'details'}`)}</section>`;
 }
 function summaryFields(name,s) {
-  const fields=name==='se'?[['收敛',s.converged?'是':'否'],['可观测',s.observable?'是':'否'],['迭代次数',s.iterations],['目标函数',number(s.objective)],['残差',number(s.residual_inf)],['不良量测',s.bad_data_count]]:name==='lf'?[['收敛',s.converged?'是':'否'],['迭代次数',s.iterations],['范数',number(s.norm_f)],['AC 收敛',s.ac_converged==null?'—':s.ac_converged?'是':'否'],['DC 收敛',s.dc_converged==null?'—':s.dc_converged?'是':'否'],['原因',s.failure_reason||'—']]:[['风险等级',s.risk_level],['N-0 风险',s.n0_risk_count],['N-1 扫描',s.n1_scan_count],['N-1 风险',s.n1_risk_count]];
+  let fields;
+  if(name==='se') {
+    const valid = s.valid_meas_count ?? (s.measurement_count != null ? Math.max(0, Number(s.measurement_count) - Number(s.prefiltered_measurement_count || 0)) : null);
+    const states = s.state_count ?? 0;
+    const bad = s.bad_data_count ?? 0;
+    const compTxt = (valid != null && states > 0) ? `${(Number(valid) / Number(states) * 100).toFixed(2)}% (${valid}/${states})` : '—';
+    const badTxt = (valid != null && Number(valid) > 0) ? `${(Number(bad) / Number(valid) * 100).toFixed(2)}% (${bad}/${valid})` : '—';
+    fields = [['收敛',s.converged?'是':'否'],['可观测',s.observable?'是':'否'],['量测补齐率',compTxt],['坏数据率',badTxt],['迭代次数',s.iterations],['目标函数',number(s.objective)],['最大残差',number(s.residual_inf)]];
+  } else if(name==='lf') {
+    fields = [['收敛',s.converged?'是':'否'],['迭代次数',s.iterations],['范数',number(s.norm_f)],['AC 收敛',s.ac_converged==null?'—':s.ac_converged?'是':'否'],['DC 收敛',s.dc_converged==null?'—':s.dc_converged?'是':'否'],['原因',s.failure_reason||'—']];
+  } else {
+    fields = [['风险等级',s.risk_level],['N-0 风险',s.n0_risk_count],['N-1 扫描',s.n1_scan_count],['N-1 风险',s.n1_risk_count]];
+  }
   return `<div class="metric-grid">${fields.map(([k,v])=>metric(k,v)).join('')}</div>`;
 }
 function controlView(cfg,name) {

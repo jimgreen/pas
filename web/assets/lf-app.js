@@ -936,134 +936,145 @@
     const data = await api('/api/lf/home');
     st.home = data;
     const latest = data.latest;
+    const params = data.params || {};
+    const sched = data.schedule || {};
+    const kit = window.PAS_KIT;
     st.lastRunId = latest?.run_id ?? null;
     updateStatusPill(latest);
     const pu = latest?.p_unit || 'kW';
     const uu = latest?.u_unit || 'V';
+    if (st.homeMetric !== 'loss_load' && st.homeMetric !== 'load_volt') st.homeMetric = 'loss_load';
 
-    // 顶部 5 格大屏态势带
-    renderLfHeroStrip(data);
+    // 统计交流/直流机组数量
+    const unitMap = {};
+    (data.unit_summary || []).forEach((u) => { unitMap[u.device_type] = Number(u.count || 0); });
+    const acGenCnt = unitMap.ACGenerator || 0;
+    const dcGenCnt = unitMap.DCGenerator || 0;
 
-    // 左栏 1：动态光流交直流桑基图
-    const skMeta = document.getElementById('lf-sankey-meta');
-    if (skMeta) skMeta.textContent = latest ? `${fmtNum(latest.total_gen_p, 1)} ${pu} · L ${fmtNum(latest.loss_rate, 2)}%` : '—';
-    if (window.PAS_KIT?.renderSankey) {
-      window.PAS_KIT.renderSankey(document.getElementById('lf-home-sankey'), {
-        leftNodes: [
-          { label: '交流发电', value: Number(latest?.ac_gen_p || 0), color: '#38bdf8' },
-          { label: '直流发电', value: Number(latest?.dc_gen_p || 0), color: '#22c55e' },
-        ],
-        midNode: { label: '交直流母线', color: 'var(--accent)' },
-        rightNodes: [
-          { label: '交流负荷', value: Number(latest?.ac_load_p || 0), color: '#6366f1' },
-          { label: '直流负荷', value: Number(latest?.dc_load_p || 0), color: '#14b8a6' },
-          { label: '交流网损', value: Number(latest?.ac_loss_p || 0), color: '#f59e0b' },
-          { label: '直流网损', value: Number(latest?.dc_loss_p || 0), color: '#ef4444' },
-        ],
-        unit: pu,
-        height: 170,
-        compact: true,
-      });
+    // ================= 上层 4 卡：计算前(2) + 计算中(2) =================
+    kit?.renderStageKv('lf-card-pre-base', [
+      ['link', '基态溯源 SE', latest?.source_se_run_id ? `SE #${latest.source_se_run_id}` : '模型默认', 'accent', latest?.source_se_run_id ? `/se-flow.html?run_id=${latest.source_se_run_id}` : ''],
+      ['globe', '计算模式', latest?.mode || 'online', ''],
+      ['sliders', '方式调整', `${data.overrides?.enabled ?? 0} / ${data.overrides?.total ?? 0}`, (data.overrides?.enabled || 0) > 0 ? 'warn' : ''],
+      ['check', '交/直收敛', `${latest?.ac_converged ? '是' : '否'} / ${latest?.dc_converged ? '是' : '否'}`, (latest?.ac_converged && latest?.dc_converged) ? 'ok' : 'warn'],
+    ]);
+
+    kit?.renderStageKv('lf-card-pre-scale', [
+      ['bus', '母线总数', String(data.bus_total ?? 0), 'accent'],
+      ['layers', '支路总数', String(data.branch_total ?? 0), ''],
+      ['bolt', '交流机组', String(acGenCnt), 'ok'],
+      ['battery', '直流电源', String(dcGenCnt), ''],
+    ]);
+
+    kit?.renderStageKv('lf-card-mid-params', [
+      ['repeat', '最大迭代', String(params.max_iter ?? 50), ''],
+      ['target', '收敛容差', params.tol != null ? Number(params.tol).toExponential(0) : '1e-8', 'accent'],
+      ['wave', '电压安全域', `${params.v_min_pu ?? 0.93}~${params.v_max_pu ?? 1.07}`, ''],
+      ['alert', '重载/越限', `${params.overload_warn_pct ?? 80}% / ${params.overload_limit_pct ?? 100}%`, 'warn'],
+    ]);
+
+    const periodTxt = `${sched.period_seconds ?? params.do_cycle ?? 60}s`;
+    kit?.renderStageKv('lf-card-mid-sched', [
+      ['clock', '周期调度', `${sched.enabled ? '是' : '否'} · ${periodTxt}`, sched.enabled ? 'ok' : ''],
+      ['link', '采用 SE 基态', params.use_se_base ? '是' : '否', params.use_se_base ? 'ok' : ''],
+      ['shield', '联动 CA', params.cascade_ca ? '是' : '否', params.cascade_ca ? 'ok' : ''],
+      ['timer', '耗时 / 迭代', latest ? `${Number(latest.elapsed_seconds || 0).toFixed(3)}s · ${latest.iterations ?? 0}it` : '—', 'accent'],
+    ]);
+
+    // ================= 中层左饼图：电压合格率 =================
+    const busTot = Number(data.bus_total || 0);
+    const vViol = Number(latest?.v_violation_count || 0);
+    const vOkCnt = Math.max(0, busTot - vViol);
+    const vPassRate = busTot > 0 ? (vOkCnt / busTot) * 100 : null;
+    const vTone = vViol === 0 ? 'ok' : (vPassRate >= 90 ? 'warn' : 'bad');
+    const vBadge = document.getElementById('lf-pie-v-badge');
+    if (vBadge) {
+      vBadge.textContent = vViol === 0 ? '全合格' : `越限 ${vViol}`;
+      vBadge.className = `se-pill tabular ${vTone}`;
     }
+    const binColor = { ok: '#22c55e', info: '#38bdf8', warn: '#f59e0b', danger: '#ef4444' };
+    const vSlices = (data.voltage_bins || []).length
+      ? data.voltage_bins.map((b) => ({ label: b.label, value: Number(b.count || 0), color: binColor[b.tone] || '#38bdf8' }))
+      : [{ label: '合格', value: vOkCnt, color: '#22c55e' }, { label: '越限', value: vViol, color: '#ef4444' }];
+    kit?.renderCoreRingPie(
+      document.getElementById('lf-pie-v-host'),
+      document.getElementById('lf-pie-v-legend'),
+      {
+        slices: vSlices,
+        centerVal: vPassRate != null ? `${vPassRate.toFixed(1)}%` : '—',
+        centerSub: `${vOkCnt} / ${busTot}`,
+        tone: vTone,
+      },
+    );
+    kit?.renderPieStats('lf-pie-v-stats', [
+      ['check', '合格母线', String(vOkCnt), 'ok'],
+      ['alert', '越限母线', String(vViol), vViol > 0 ? 'bad' : 'ok'],
+      ['wave', '最低/最高', latest ? `${fmtNum(latest.min_v_pu, 2)}~${fmtNum(latest.max_v_pu, 2)}` : '—', 'accent'],
+    ]);
 
-    // 左栏 2：交直流源荷结构环形图
-    const mixMeta = document.getElementById('lf-mix-meta');
-    if (mixMeta) mixMeta.textContent = latest ? `网损 ${fmtNum(latest.total_loss_p, 2)} ${pu}` : '—';
-    if (window.PAS_KIT?.renderDonut) {
-      window.PAS_KIT.renderDonut(document.getElementById('lf-home-mix-donut'), {
-        slices: [
-          { label: '交流负荷', value: Number(Number(latest?.ac_load_p || 0).toFixed(1)), color: '#6366f1' },
-          { label: '直流负荷', value: Number(Number(latest?.dc_load_p || 0).toFixed(1)), color: '#14b8a6' },
-          { label: '交流网损', value: Number(Number(latest?.ac_loss_p || 0).toFixed(2)), color: '#f59e0b' },
-          { label: '直流网损', value: Number(Number(latest?.dc_loss_p || 0).toFixed(2)), color: '#ef4444' },
-        ],
-        centerTitle: `总计 ${pu}`,
-        centerValue: fmtNum(latest?.total_gen_p, 1),
-        size: 98,
-      });
+    // ================= 中层中间：双轴趋势曲线板 =================
+    const rateHost = document.getElementById('lf-home-rate-items');
+    if (rateHost) {
+      rateHost.innerHTML = `
+        <span class="se-home-rate-item"><span class="se-pill neutral tabular">${(data.trend_series || []).length} 点</span></span>
+        <span class="se-home-rate-item"><span>网损率</span><strong class="tabular ok">${fmtNum(latest?.loss_rate, 2)}%</strong></span>
+        <span class="se-home-rate-item"><span>最大负载</span><strong class="tabular ${(latest?.max_loading_pct || 0) >= 80 ? 'bad' : 'accent'}">${fmtNum(latest?.max_loading_pct, 1)}%</strong></span>
+        <span class="se-home-rate-item"><span>总负荷</span><strong class="tabular">${fmtNum(latest?.total_load_p, 1)} ${esc(pu)}</strong></span>`;
     }
-
-    // 左栏 3：互联换流器动态工况条（无换流器时降级为 AC/DC 网损对比）
-    const convHost = document.getElementById('lf-home-converters');
-    if (convHost) {
-      const convs = data.converters || [];
-      if (convs.length) {
-        convHost.innerHTML = `<div class="pas-conv-list">${convs.slice(0, 4).map((c) => {
-          const pct = Math.max(0, Math.min(100, Number(c.loading_pct || 0)));
-          const col = c.overload ? 'var(--sem-danger)' : (pct >= 80 ? 'var(--sem-warn)' : 'var(--accent)');
-          const dir = Number(c.p_from || 0) >= 0 ? '→' : '←';
-          return `<div class="pas-conv-card">
-            <div class="pas-conv-head">
-              <a class="pas-clickable" data-pas-device="${esc(c.device_name)}" title="${esc(c.device_type)}">${esc(c.device_name)}</a>
-              <span class="tabular"><strong>${fmtNum(Math.abs(Number(c.p_from || 0)), 1)} ${esc(pu)}</strong> ${dir} · <strong style="color:${col}">${fmtNum(pct, 1)}%</strong></span>
-            </div>
-            <div class="pas-conv-bar"><i style="width:${Math.max(3, pct).toFixed(1)}%;background:${col}"></i></div>
-          </div>`;
-        }).join('')}</div>`;
-      } else if (window.PAS_KIT?.renderBarChart) {
-        window.PAS_KIT.renderBarChart(convHost, {
-          items: [
-            { label: t('kv.ac_loss'), value: Number(latest?.ac_loss_p || 0), color: '#f59e0b' },
-            { label: t('kv.dc_loss'), value: Number(latest?.dc_loss_p || 0), color: '#ef4444' },
-          ],
-          unit: pu,
-          digits: 2,
-        });
-      }
-    }
-
-    // 中栏 1 & 2：母线电压分布直方图 + 支路负载率分布直方图
-    const vDistMeta = document.getElementById('lf-vdist-meta');
-    if (vDistMeta) vDistMeta.textContent = `${data.bus_total ?? 0} 母线`;
-    if (window.PAS_KIT?.renderHistogram) {
-      window.PAS_KIT.renderHistogram(document.getElementById('lf-home-vbins'), {
-        bins: data.voltage_bins || [],
-        unit: '条母线',
-        height: 106,
-      });
-    }
-
-    const lDistMeta = document.getElementById('lf-ldist-meta');
-    if (lDistMeta) lDistMeta.textContent = `${data.branch_total ?? 0} 支路`;
-    if (window.PAS_KIT?.renderHistogram) {
-      window.PAS_KIT.renderHistogram(document.getElementById('lf-home-lbins'), {
-        bins: data.loading_bins || [],
-        unit: '条支路',
-        height: 106,
-      });
-    }
-
-    // 中栏 3：求解基态与方式控制胶囊
-    const seSrc = document.getElementById('lf-se-src-link');
-    if (seSrc) {
-      seSrc.innerHTML = latest?.source_se_run_id
-        ? `<a class="se-more-link" style="margin:0;padding:0" href="/se-flow.html?run_id=${latest.source_se_run_id}">SE #${latest.source_se_run_id} →</a>`
-        : '<span class="se-muted">—</span>';
-    }
-    const baseChips = document.getElementById('lf-home-base-chips');
-    if (baseChips) {
-      baseChips.innerHTML = [
-        [t('kv.iters'), latest ? `${latest.iterations} (${latest.ac_iterations ?? '—'}/${latest.dc_iterations ?? '—'})` : '—', ''],
-        [t('kv.norm_f'), latest?.norm_f != null ? Number(latest.norm_f).toExponential(1) : '—', ''],
-        [t('kv.elapsed'), latest?.elapsed_seconds != null ? `${Number(latest.elapsed_seconds).toFixed(3)} s` : '—', ''],
-        [t('kv.overrides'), `${data.overrides?.enabled ?? 0} / ${data.overrides?.total ?? 0}`, (data.overrides?.enabled || 0) > 0 ? 'warn' : ''],
-      ].map(([k, v, cls]) => `<div class="pas-stat-chip"><span>${esc(k)}</span><strong class="tabular ${cls}">${esc(v)}</strong></div>`).join('');
-    }
-
-    // 右上：趋势曲线摘要与图表
-    document.getElementById('lf-home-rate-items').innerHTML = `
-      <span class="se-home-rate-item"><span>${esc(t('kv.total_load'))}</span><strong class="tabular">${fmtNum(latest?.total_load_p, 2)} ${esc(pu)}</strong></span>
-      <span class="se-home-rate-item"><span>${esc(t('kv.loss_rate'))}</span><strong class="tabular ok">${fmtNum(latest?.loss_rate, 2)}%</strong></span>
-      <span class="se-home-rate-item"><span>${esc(t('kv.max_load'))}</span><strong class="tabular ${(latest?.max_loading_pct || 0) >= 80 ? 'bad' : ''}">${fmtNum(latest?.max_loading_pct, 1)}%</strong></span>
-    `;
     renderHomeChart();
 
-    // 右下左卡：重过载排行
+    // ================= 中层右饼图：负载安全率 =================
+    const brTot = Number(data.branch_total || 0);
+    const ovCnt = Number(latest?.overload_count || 0);
+    const brSafe = Math.max(0, brTot - ovCnt);
+    const lSafeRate = brTot > 0 ? (brSafe / brTot) * 100 : null;
+    const maxLoadPct = Number(latest?.max_loading_pct || 0);
+    const lTone = ovCnt > 0 ? 'bad' : (maxLoadPct >= Number(params.overload_warn_pct || 80) ? 'warn' : 'ok');
+    const lBadge = document.getElementById('lf-pie-l-badge');
+    if (lBadge) {
+      lBadge.textContent = ovCnt > 0 ? `过载 ${ovCnt}` : '无过载';
+      lBadge.className = `se-pill tabular ${lTone}`;
+    }
+    const lSlices = (data.loading_bins || []).length
+      ? data.loading_bins.map((b) => ({ label: b.label, value: Number(b.count || 0), color: binColor[b.tone] || '#38bdf8' }))
+      : [{ label: '安全', value: brSafe, color: '#22c55e' }, { label: '过载', value: ovCnt, color: '#ef4444' }];
+    kit?.renderCoreRingPie(
+      document.getElementById('lf-pie-l-host'),
+      document.getElementById('lf-pie-l-legend'),
+      {
+        slices: lSlices,
+        centerVal: lSafeRate != null ? `${lSafeRate.toFixed(1)}%` : '—',
+        centerSub: `${brSafe} / ${brTot}`,
+        tone: lTone,
+      },
+    );
+    kit?.renderPieStats('lf-pie-l-stats', [
+      ['peak', '最大负载', `${fmtNum(maxLoadPct, 1)}%`, lTone],
+      ['alert', '过载支路', String(ovCnt), ovCnt > 0 ? 'bad' : 'ok'],
+      ['percent', '网损率', `${fmtNum(latest?.loss_rate, 2)}%`, 'accent'],
+    ]);
+
+    // ================= 下层 4 卡：计算后结果统计 =================
+    kit?.renderStageKv('lf-card-post-power', [
+      ['bolt', '总发电', latest ? `${fmtNum(latest.total_gen_p, 1)} ${pu}` : '—', 'ok'],
+      ['signal', '总负荷', latest ? `${fmtNum(latest.total_load_p, 1)} ${pu}` : '—', 'accent'],
+      ['wave', '全网网损', latest ? `${fmtNum(latest.total_loss_p, 2)} ${pu}` : '—', 'warn'],
+      ['percent', '全网网损率', latest ? `${fmtNum(latest.loss_rate, 3)}%` : '—', 'ok'],
+    ]);
+
+    kit?.renderStageKv('lf-card-post-solve', [
+      ['check', '收敛状态', latest ? (latest.converged ? '全网收敛' : '未收敛') : '—', latest?.converged ? 'ok' : 'bad'],
+      ['sigma', '残差范数', latest?.norm_f != null ? Number(latest.norm_f).toExponential(1) : '—', ''],
+      ['repeat', 'AC / DC 迭代', latest ? `${latest.ac_iterations ?? 0} / ${latest.dc_iterations ?? 0}` : '—', 'accent'],
+      ['timer', '内核耗时', latest?.kernel_seconds != null ? `${Number(latest.kernel_seconds).toFixed(3)} s` : '—', ''],
+    ]);
+
+    // 下层卡 3：重过载排行
     const loadHost = document.getElementById('lf-home-top-load');
     const topLoad = data.top_loading || [];
-    if (window.PAS_KIT?.renderBarChart) {
-      window.PAS_KIT.renderBarChart(loadHost, {
-        items: topLoad.slice(0, 8).map((b) => ({
+    if (kit?.renderBarChart) {
+      kit.renderBarChart(loadHost, {
+        items: topLoad.slice(0, 5).map((b) => ({
           label: b.device_name,
           device: b.device_name,
           value: Number(b.loading_pct || 0),
@@ -1072,19 +1083,19 @@
           color: b.overload ? '#ef4444' : ((b.loading_pct || 0) >= 80 ? '#f59e0b' : 'var(--accent)'),
         })),
         maxVal: 100,
-        threshold: Number(data.params?.overload_warn_pct || 80),
+        threshold: Number(params.overload_warn_pct || 80),
         unit: '%',
         digits: 1,
         emptyText: t('common.empty'),
       });
     }
 
-    // 右下右卡：电压双向偏差图
+    // 下层卡 4：电压双向偏差图
     const vHost = document.getElementById('lf-home-v-extremes');
     const vList = data.voltage_extremes || [];
-    if (window.PAS_KIT?.renderDivergingBar) {
-      window.PAS_KIT.renderDivergingBar(vHost, {
-        items: vList.slice(0, 8).map((b) => ({
+    if (kit?.renderDivergingBar) {
+      kit.renderDivergingBar(vHost, {
+        items: vList.slice(0, 5).map((b) => ({
           label: b.device_name,
           device: b.device_name,
           value: Number(b.v_pu || 1.0),
@@ -1092,8 +1103,8 @@
         })),
         center: 1.0,
         span: 0.22,
-        lowWarn: Number(data.params?.v_min_pu || 0.93),
-        highWarn: Number(data.params?.v_max_pu || 1.07),
+        lowWarn: Number(params.v_min_pu || 0.93),
+        highWarn: Number(params.v_max_pu || 1.07),
         unit: 'pu',
         emptyText: t('common.empty'),
       });
@@ -1110,27 +1121,26 @@
   }
 
   function renderHomeChart() {
-    if (!st.home) return;
+    if (!st.home || !window.PAS_KIT?.renderDualAxisCurve) return;
     const rows = st.home.trend_series || [];
-    const m = st.homeMetric;
-    const uMap = { loss_rate: '%', max_loading_pct: '%', total_load_p: st.home.latest?.p_unit || 'kW', min_v_pu: 'pu' };
-    const lMap = { loss_rate: t('metric.loss_rate'), max_loading_pct: t('metric.max_load'), total_load_p: t('metric.total_load'), min_v_pu: t('metric.min_v') };
-    const thrMap = {
-      max_loading_pct: Number(st.home.params?.overload_warn_pct || 80),
-      min_v_pu: Number(st.home.params?.v_min_pu || 0.93),
-    };
-    const thrLblMap = {
-      max_loading_pct: `预警 ${thrMap.max_loading_pct}%`,
-      min_v_pu: `下限 ${thrMap.min_v_pu} pu`,
-    };
-    renderSimpleLineChart(document.getElementById('lf-home-chart'), rows, {
-      metricKey: m,
-      label: lMap[m] || m,
-      unit: uMap[m] || '',
-      threshold: thrMap[m] ?? null,
-      thresholdLabel: thrLblMap[m] || '',
-      onClickRun: (rid) => { window.location.href = `/lf-flow.html?run_id=${rid}`; },
-    });
+    const pu = st.home.latest?.p_unit || 'kW';
+    const isLoadVolt = st.homeMetric === 'load_volt';
+    window.PAS_KIT.renderDualAxisCurve(
+      document.getElementById('lf-home-chart'),
+      document.getElementById('lf-home-legend'),
+      {
+        rows,
+        left: isLoadVolt
+          ? { key: 'total_load_p', label: `左轴 · 总负荷 (${pu})`, shortLabel: '总负荷', unit: ` ${pu}`, digits: 1, floorZero: true, color: 'var(--accent)' }
+          : { key: 'loss_rate', label: '左轴 · 网损率 (%)', shortLabel: '网损率', unit: '%', digits: 2, floorZero: true, defaultMax: 2, color: 'var(--accent)' },
+        right: isLoadVolt
+          ? { key: 'min_v_pu', label: '右轴 · 最低电压 (pu)', shortLabel: '最低电压', unit: ' pu', digits: 3, color: 'var(--sem-warn)' }
+          : { key: 'max_loading_pct', label: '右轴 · 最大负载率 (%)', shortLabel: '最大负载', unit: '%', digits: 1, floorZero: true, defaultMax: 20, color: 'var(--sem-warn)' },
+        xLabel: (r) => fmtTime(r.calc_time).slice(11, 16) || `#${r.run_id}`,
+        tipTitle: (r) => `${fmtTime(r.calc_time)} · LF #${r.run_id}`,
+        onPointClick: (r) => { if (r?.run_id) window.location.href = `/lf-flow.html?run_id=${r.run_id}`; },
+      },
+    );
   }
 
   /* ==================== 2. 在线潮流图 (lf-flow.html) ==================== */

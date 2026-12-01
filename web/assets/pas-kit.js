@@ -6,7 +6,8 @@
   const num = (v, d = 2) => (v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(d));
 
   const PAGES = [
-    { path: '/overview.html', title: '总览 · SE→LF→CA 联动态势', en: 'Overview Pipeline', ru: 'Обзор конвейера', cat: '页面' },
+    { path: '/pas-screen.html', title: '运行大屏 · PAS 综合态势主画面', en: 'Operations Wall', ru: 'Главный экран', cat: '页面' },
+    { path: '/overview.html', title: '功能概要 · 1+3 联动态势', en: 'Feature Summary', ru: 'Обзор функций', cat: '页面' },
     { path: '/se-main.html', title: '状态估计 SE · 主画面', en: 'SE Dashboard', ru: 'SE Главная', cat: '页面' },
     { path: '/se-flow.html', title: '状态估计 SE · 接线图', en: 'SE Diagram', ru: 'SE Схема', cat: '页面' },
     { path: '/se-measurements.html', title: '状态估计 SE · 量测与估计明细', en: 'SE Measurements', ru: 'SE Измерения', cat: '页面' },
@@ -1669,7 +1670,7 @@
 
   function isWallCapablePage() {
     const page = document.body?.dataset?.page || '';
-    return ['/se-main', '/lf-main', '/ca-main', '/ew-main', '/ew-scenario'].includes(page) || document.body?.dataset?.wallReady === '1';
+    return ['/pas-screen', '/se-main', '/lf-main', '/ca-main', '/ew-main', '/ew-scenario'].includes(page) || document.body?.dataset?.wallReady === '1';
   }
 
   function syncFullscreenBtnUI(active) {
@@ -1693,6 +1694,10 @@
     document.documentElement.classList.toggle('pas-sb-wall', active);
     if (_sbApi) _sbApi.sync({ mode: getSidebarMode(), hidden: getSidebarHidden(), triggerResize: false });
     syncFullscreenBtnUI(active);
+    requestAnimationFrame(() => {
+      const crest = document.getElementById('pas-center-crest');
+      if (crest && typeof crest._relayout === 'function') crest._relayout();
+    });
     if (syncFullscreen) {
       try {
         const fsEl = getFullscreenEl();
@@ -1790,6 +1795,7 @@
   /* ==================== 7.2 全站统一多级可折叠树形导航目录（无分析功能/运行管理冗余层级） ==================== */
   const NAV_TREE_KEY = 'pas_nav_tree_open';
   const NAV_ICONS = {
+    screen: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
     overview: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     se: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 20 9 4 6 12 2 12"/></svg>',
     lf: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
@@ -1802,7 +1808,8 @@
   };
 
   const NAV_TREE_SPEC = [
-    { id: 'overview', icon: 'overview', href: '/overview.html', label: { 'zh-CN': '总览', 'en-US': 'Overview', 'ru-RU': 'Обзор' } },
+    { id: 'pas-screen', icon: 'screen', href: '/pas-screen.html', label: { 'zh-CN': '运行大屏', 'en-US': 'Operations Wall', 'ru-RU': 'Главный экран' } },
+    { id: 'overview', icon: 'overview', href: '/overview.html', label: { 'zh-CN': '功能概要', 'en-US': 'Feature Summary', 'ru-RU': 'Обзор функций' } },
     {
       id: 'se',
       icon: 'se',
@@ -1928,6 +1935,10 @@
         byId.delete(id);
       }
     });
+    if (byId.has('pas-screen')) {
+      ordered.unshift(byId.get('pas-screen'));
+      byId.delete('pas-screen');
+    }
     byId.forEach((n) => ordered.push(n));
     return ordered;
   }
@@ -2878,10 +2889,10 @@
   const BRANDING_STORE_KEY = 'pas_ui_branding';
   const DEFAULT_BRANDING = {
     title: '南极秦岭站综合能量管理系统',
-    badge: '秦岭站',
+    badge: '',
     enabled: true,
     presets: [
-      { title: '南极秦岭站综合能量管理系统', badge: '秦岭站' },
+      { title: '南极秦岭站综合能量管理系统', badge: '' },
       { title: '极地微电网在线分析主控台', badge: 'PAS' },
       { title: '交直流混合微电网能量管理系统', badge: 'EMS' },
     ],
@@ -2926,10 +2937,13 @@
     if (titleEl) titleEl.textContent = _brandingState.title;
     if (badgeEl) {
       const bText = (_brandingState.badge || '').trim();
-      badgeEl.textContent = bText;
-      badgeEl.hidden = !bText;
+      const isDup = Boolean(bText) && Boolean(_brandingState.title) && _brandingState.title.includes(bText);
+      badgeEl.textContent = isDup ? '' : bText;
+      badgeEl.hidden = !bText || isDup;
     }
-    crest.title = `${_brandingState.title}${_brandingState.badge ? ` · ${_brandingState.badge}` : ''}（点击定制）`;
+    const showBadge = (_brandingState.badge || '').trim();
+    const dupBadge = Boolean(showBadge) && Boolean(_brandingState.title) && _brandingState.title.includes(showBadge);
+    crest.title = `${_brandingState.title}${showBadge && !dupBadge ? ` · ${showBadge}` : ''}（点击定制）`;
     if (typeof crest._relayout === 'function') crest._relayout();
   }
 
@@ -3003,14 +3017,14 @@
       const mid = barRect.width / 2;
       const symSpace = Math.floor(Math.min(mid - lRight, rLeft - mid) * 2 - 18);
       let avail = symSpace;
-      if (symSpace >= 250) {
+      if (symSpace >= 350) {
         crest.style.left = '50%';
       } else {
-        // 两侧按钮略不对称时平滑对齐于实际空档中点，保证视觉平衡且零重叠
+        // 两侧按钮略不对称或大屏字号放大时平滑对齐于实际空档中点，保证标题完整舒展且零重叠
         crest.style.left = `${Math.round((lRight + rLeft) / 2)}px`;
         avail = gapSpace;
       }
-      crest.style.maxWidth = `${Math.max(140, Math.min(avail, 520))}px`;
+      crest.style.maxWidth = `${Math.max(140, Math.min(avail, 560))}px`;
       crest.dataset.compact = avail < 290 ? '1' : '0';
     };
     crest._relayout = relayout;
@@ -3071,7 +3085,7 @@
           </label>
           <label class="se-field">
             <span>副徽标（可选）</span>
-            <input id="pb-badge" type="text" maxlength="16" value="${esc(cur.badge || '')}" placeholder="如：秦岭站 / PAS">
+            <input id="pb-badge" type="text" maxlength="16" value="${esc(cur.badge || '')}" placeholder="如：PAS / EMS">
           </label>
           <label class="pas-brand-toggle">
             <input id="pb-enabled" type="checkbox" ${cur.enabled !== false ? 'checked' : ''}>
@@ -3250,7 +3264,307 @@
     mountTopbarEnhancements();
   }
 
+  /* ==================== 7.9 通用上中下主画面原语（微图标卡片 / 核心环形饼图 / 双轴曲线板） ==================== */
+  const TMB_ICONS = {
+    signal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2-7 4 14 3-9 2 4h6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    layers: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    miss: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>',
+    split: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+    repeat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+    target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    bus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="8" x2="21" y2="8"/><line x1="3" y1="16" x2="21" y2="16"/><line x1="8" y1="4" x2="8" y2="20"/><line x1="16" y1="4" x2="16" y2="20"/></svg>',
+    cpu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>',
+    bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+    percent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
+    timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>',
+    sigma: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 4H6l6 8-6 8h12"/></svg>',
+    wave: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>',
+    peak: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    server: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>',
+    avg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="4 17 9 11 14 14 20 7"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
+    wind: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.7 7.7A2.5 2.5 0 1 1 19 12H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg>',
+    temp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0Z"/></svg>',
+    battery: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="18" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><line x1="6" y1="11" x2="6" y2="13"/><line x1="10" y1="11" x2="10" y2="13"/></svg>',
+    link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    leaf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>',
+  };
+
+  /**
+   * 渲染统一大字微图标阶段卡片 2×2 单元格
+   */
+  function renderStageKv(elOrId, rows) {
+    const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+    if (!el) return;
+    el.innerHTML = (rows || []).map(([iconKey, label, val, cls = '', href = '']) => {
+      const icoCls = cls || 'muted';
+      const valHtml = href
+        ? `<a class="tabular ${cls}" href="${esc(href)}" title="${esc(val)}" style="color:inherit;text-decoration:none">${esc(val)}</a>`
+        : esc(val);
+      return `
+        <div class="se-stage-cell">
+          <span class="se-cell-ico ${icoCls}" aria-hidden="true">${TMB_ICONS[iconKey] || TMB_ICONS.signal}</span>
+          <div class="se-cell-txt">
+            <span title="${esc(label)}">${esc(label)}</span>
+            <strong class="tabular ${cls}" title="${esc(val)}">${valHtml}</strong>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  /**
+   * 渲染与 SE 主画面像素级统一的核心环形饼图（用于中层左/右关键指标）
+   */
+  function renderCoreRingPie(hostEl, legendEl, { slices = [], centerVal = '—', centerSub = '', tone = 'accent' }) {
+    if (!hostEl) return;
+    const total = slices.reduce((acc, s) => acc + Math.max(0, Number(s.value || 0)), 0);
+    const size = Math.max(142, Math.min(188, Math.min(hostEl.clientWidth || 174, hostEl.clientHeight || 174)));
+    const cx = size / 2;
+    const cy = size / 2;
+    const r = size * 0.39;
+    const strokeW = Math.max(15, Math.round(size * 0.115));
+    const circ = 2 * Math.PI * r;
+    const toneColor = tone === 'bad' ? 'var(--sem-danger)' : (tone === 'warn' ? 'var(--sem-warn)' : (tone === 'ok' ? 'var(--sem-ok)' : 'var(--accent)'));
+
+    let offset = 0;
+    const segs = total > 0
+      ? slices.filter((s) => Number(s.value || 0) > 0).map((s) => {
+        const val = Number(s.value || 0);
+        const pct = val / total;
+        const len = Math.max(2, pct * circ);
+        const dash = `${len.toFixed(2)} ${(circ - len).toFixed(2)}`;
+        const curOff = -offset;
+        offset += len;
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${strokeW}"
+          stroke-dasharray="${dash}" stroke-dashoffset="${curOff.toFixed(2)}" transform="rotate(-90 ${cx} ${cy})">
+          <title>${esc(s.label)}: ${val} (${(pct * 100).toFixed(1)}%)</title></circle>`;
+      }).join('')
+      : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--border-color)" stroke-width="${strokeW}" opacity="0.5"/>`;
+
+    hostEl.innerHTML = `
+      <svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(centerSub)}">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="${strokeW}"/>
+        ${segs}
+        <circle cx="${cx}" cy="${cy}" r="${(r - strokeW * 0.68).toFixed(1)}" fill="none" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="2 3" opacity="0.6"/>
+        <text x="${cx}" y="${(cy - 4).toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="${toneColor}" font-size="${Math.round(size * 0.165)}" font-weight="800" class="tabular">${esc(centerVal)}</text>
+        <text x="${cx}" y="${(cy + size * 0.135).toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="var(--text-secondary)" font-size="${Math.round(size * 0.08)}" font-weight="600" class="tabular">${esc(centerSub)}</text>
+      </svg>`;
+
+    if (legendEl) {
+      legendEl.innerHTML = slices.map((s) => {
+        const val = Number(s.value || 0);
+        const pct = total > 0 ? ((val / total) * 100).toFixed(0) : '0';
+        return `<span><i style="background:${s.color}"></i>${esc(s.label)} <b class="tabular">${val}</b> (${pct}%)</span>`;
+      }).join('');
+    }
+  }
+
+  /**
+   * 渲染饼图底部 3 项带微图标的紧凑统计条
+   */
+  function renderPieStats(elOrId, items) {
+    const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+    if (!el) return;
+    el.innerHTML = (items || []).map(([iconKey, k, v, cls = '']) => `
+      <div class="se-pie-stat">
+        <span>${TMB_ICONS[iconKey] || ''}${esc(k)}</span>
+        <strong class="tabular ${cls}" title="${esc(v)}">${esc(v)}</strong>
+      </div>`).join('');
+  }
+
+  /**
+   * 渲染通用左右双 Y 轴联动 SVG 曲线板（支持面积填充、参考虚线、双圆点十字准星与点击回调）
+   */
+  function renderDualAxisCurve(hostEl, legendEl, cfg) {
+    if (!hostEl) return;
+    const rows = cfg?.rows || [];
+    if (!rows.length) {
+      if (legendEl) legendEl.innerHTML = '';
+      hostEl.innerHTML = '<div class="se-empty">—</div>';
+      return;
+    }
+    const left = cfg.left || {};
+    const right = cfg.right || {};
+    const w = Math.max(400, hostEl.clientWidth || 620);
+    const h = Math.max(190, hostEl.clientHeight || 255);
+    const pad = { top: 16, right: 68, bottom: 28, left: 62 };
+    const plotW = w - pad.left - pad.right;
+    const plotH = h - pad.top - pad.bottom;
+
+    const lColor = left.color || 'var(--accent)';
+    const rColor = right.color || 'var(--sem-warn)';
+    const lUnit = left.unit || '';
+    const rUnit = right.unit || '';
+    const lDigits = left.digits ?? 1;
+    const rDigits = right.digits ?? 1;
+
+    const lRaw = rows.map((r, i) => {
+      const v = typeof left.get === 'function' ? left.get(r, i) : r[left.key];
+      return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
+    });
+    const rRaw = rows.map((r, i) => {
+      const v = typeof right.get === 'function' ? right.get(r, i) : r[right.key];
+      return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
+    });
+
+    const calcBounds = (vals, cfgAxis, digits) => {
+      const nums = vals.filter((v) => v != null);
+      let mn = cfgAxis.min != null ? Number(cfgAxis.min) : (nums.length ? Math.min(...nums) : 0);
+      let mx = cfgAxis.max != null ? Number(cfgAxis.max) : (nums.length ? Math.max(...nums) : 10);
+      if (mx <= mn) {
+        if (mn === 0) { mx = cfgAxis.defaultMax ?? 4; }
+        else { mn = Math.max(cfgAxis.floorZero ? 0 : -Infinity, mn - 2); mx = mx + 2; }
+      } else {
+        const sp = mx - mn;
+        if (cfgAxis.min == null) mn = Math.max(cfgAxis.floorZero ? 0 : -Infinity, mn - sp * 0.14);
+        if (cfgAxis.max == null) mx = mx + sp * 0.14;
+      }
+      // 整数刻度轴保证至少 4 个整数步进，避免四舍五入后出现重复刻度标签
+      if (digits === 0 && (mx - mn) < 4) {
+        const mid = Math.round((mn + mx) / 2);
+        mn = Math.max(cfgAxis.floorZero ? 0 : -Infinity, mid - 2);
+        mx = mn + 4;
+      }
+      return [mn, mx];
+    };
+
+    const [lMin, lMax] = calcBounds(lRaw, left, lDigits);
+    const [rMin, rMax] = calcBounds(rRaw, right, rDigits);
+    const yL = (v) => pad.top + plotH - ((v - lMin) / (lMax - lMin || 1)) * plotH;
+    const yR = (v) => pad.top + plotH - ((v - rMin) / (rMax - rMin || 1)) * plotH;
+    const xOf = (i) => (rows.length <= 1 ? pad.left + plotW / 2 : pad.left + (i / (rows.length - 1)) * plotW);
+
+    const lTicks = [0, 0.25, 0.5, 0.75, 1].map((k) => lMin + (lMax - lMin) * k);
+    const rTicks = [0, 0.25, 0.5, 0.75, 1].map((k) => rMin + (rMax - rMin) * k);
+    const maxXTicks = Math.max(2, Math.min(rows.length, Math.floor(plotW / 72)));
+    const xIdxs = new Set([0, rows.length - 1]);
+    for (let i = 1; i < maxXTicks - 1; i++) xIdxs.add(Math.round((i / (maxXTicks - 1)) * (rows.length - 1)));
+    const xSorted = [...xIdxs].sort((a, b) => a - b);
+    const xLabelOf = cfg.xLabel || ((r) => String(r.time_hm || r.time_label || (r.calc_time ? String(r.calc_time).slice(11, 16) : `#${r.run_id || ''}`)));
+
+    const lPts = lRaw.map((v, i) => (v != null ? { i, x: xOf(i), y: yL(v), v } : null)).filter(Boolean);
+    const rPts = rRaw.map((v, i) => (v != null ? { i, x: xOf(i), y: yR(v), v } : null)).filter(Boolean);
+    const lPoly = lPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const rPoly = rPts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const lArea = lPts.length > 1
+      ? `${lPts[0].x.toFixed(1)},${(pad.top + plotH).toFixed(1)} ${lPoly} ${lPts[lPts.length - 1].x.toFixed(1)},${(pad.top + plotH).toFixed(1)}`
+      : '';
+
+    const gradId = `pasDualGrad_${Math.random().toString(36).slice(2, 8)}`;
+    if (legendEl) {
+      legendEl.innerHTML = `
+        <span><i style="background:${lColor}"></i>${esc(left.label || '')}</span>
+        <span><i style="background:${rColor}"></i>${esc(right.label || '')}</span>`;
+    }
+
+    hostEl.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${lColor}" stop-opacity="0.24"/>
+            <stop offset="100%" stop-color="${lColor}" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>
+        <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" rx="4" fill="var(--bg-subtle)" opacity="0.34"/>
+        ${lTicks.map((v) => {
+          const y = yL(v);
+          return `<line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${w - pad.right}" y2="${y.toFixed(1)}" stroke="var(--grid-line)" stroke-dasharray="2 3"/>
+                  <text x="${pad.left - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${lColor}" font-size="11.5" font-weight="600" class="tabular">${v.toFixed(lDigits)}${esc(lUnit)}</text>`;
+        }).join('')}
+        ${rTicks.map((v) => {
+          const y = yR(v);
+          return `<text x="${w - pad.right + 7}" y="${(y + 4).toFixed(1)}" text-anchor="start" fill="${rColor}" font-size="11.5" font-weight="600" class="tabular">${v.toFixed(rDigits)}${esc(rUnit)}</text>`;
+        }).join('')}
+        ${xSorted.map((idx, ti) => {
+          const x = xOf(idx);
+          const anchor = ti === 0 ? 'start' : (ti === xSorted.length - 1 ? 'end' : 'middle');
+          return `<line x1="${x.toFixed(1)}" y1="${pad.top}" x2="${x.toFixed(1)}" y2="${pad.top + plotH}" stroke="var(--grid-line)" stroke-dasharray="2 3" opacity="0.6"/>
+                  <text x="${x.toFixed(1)}" y="${h - 7}" text-anchor="${anchor}" fill="var(--text-secondary)" font-size="11.5" class="tabular">${esc(xLabelOf(rows[idx], idx))}</text>`;
+        }).join('')}
+        ${lArea ? `<polygon points="${lArea}" fill="url(#${gradId})"/>` : ''}
+        ${lPts.length > 1 ? `<polyline fill="none" stroke="${lColor}" stroke-width="2.3" stroke-linejoin="round" points="${lPoly}"/>` : ''}
+        ${lPts.length <= 48 ? lPts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.7" fill="${lColor}"/>`).join('') : ''}
+        ${rPts.length > 1 ? `<polyline fill="none" stroke="${rColor}" stroke-width="2.1" stroke-dasharray="5 3" stroke-linejoin="round" points="${rPoly}"/>` : ''}
+        ${rPts.length <= 48 ? rPts.map((p) => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.4" fill="${rColor}"/>`).join('') : ''}
+        <line class="pas-dual-cross" x1="0" y1="${pad.top}" x2="0" y2="${pad.top + plotH}" stroke="${lColor}" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>
+        <circle class="pas-dual-dot-l" cx="0" cy="0" r="4.8" fill="${lColor}" stroke="var(--bg-surface)" stroke-width="1.6" visibility="hidden"/>
+        <circle class="pas-dual-dot-r" cx="0" cy="0" r="4.8" fill="${rColor}" stroke="var(--bg-surface)" stroke-width="1.6" visibility="hidden"/>
+        <rect class="pas-dual-overlay" x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>
+      </svg>
+      <div class="se-chart-tip" hidden></div>`;
+
+    const overlay = hostEl.querySelector('.pas-dual-overlay');
+    const cross = hostEl.querySelector('.pas-dual-cross');
+    const dotL = hostEl.querySelector('.pas-dual-dot-l');
+    const dotR = hostEl.querySelector('.pas-dual-dot-r');
+    const tip = hostEl.querySelector('.se-chart-tip');
+    let activeIdx = -1;
+
+    overlay?.addEventListener('mousemove', (e) => {
+      const rect = overlay.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+      const idx = rows.length <= 1 ? 0 : Math.round(rel * (rows.length - 1));
+      activeIdx = idx;
+      const sx = xOf(idx);
+      cross.setAttribute('x1', sx.toFixed(1));
+      cross.setAttribute('x2', sx.toFixed(1));
+      cross.setAttribute('visibility', 'visible');
+      if (lRaw[idx] != null) {
+        dotL.setAttribute('cx', sx.toFixed(1));
+        dotL.setAttribute('cy', yL(lRaw[idx]).toFixed(1));
+        dotL.setAttribute('visibility', 'visible');
+      } else {
+        dotL.setAttribute('visibility', 'hidden');
+      }
+      if (rRaw[idx] != null) {
+        dotR.setAttribute('cx', sx.toFixed(1));
+        dotR.setAttribute('cy', yR(rRaw[idx]).toFixed(1));
+        dotR.setAttribute('visibility', 'visible');
+      } else {
+        dotR.setAttribute('visibility', 'hidden');
+      }
+      const hostRect = hostEl.getBoundingClientRect();
+      tip.style.left = `${Math.min(hostRect.width - 210, Math.max(8, e.clientX - hostRect.left + 12))}px`;
+      tip.style.top = `${Math.max(6, Math.min(hostRect.height - 86, e.clientY - hostRect.top - 14))}px`;
+      const row = rows[idx];
+      const hd = cfg.tipTitle ? cfg.tipTitle(row, idx) : `${xLabelOf(row, idx)}${row.run_id ? ` · #${row.run_id}` : ''}`;
+      tip.innerHTML = `
+        <div class="tip-hd tabular">${esc(hd)}</div>
+        <div class="tip-row"><span>${esc(left.shortLabel || left.label || '')}</span><strong class="tabular">${lRaw[idx] != null ? `${lRaw[idx].toFixed(lDigits)}${esc(lUnit)}` : '—'}</strong></div>
+        <div class="tip-row"><span>${esc(right.shortLabel || right.label || '')}</span><strong class="tabular">${rRaw[idx] != null ? `${rRaw[idx].toFixed(rDigits)}${esc(rUnit)}` : '—'}</strong></div>`;
+      tip.hidden = false;
+    });
+
+    overlay?.addEventListener('mouseleave', () => {
+      cross.setAttribute('visibility', 'hidden');
+      dotL.setAttribute('visibility', 'hidden');
+      dotR.setAttribute('visibility', 'hidden');
+      tip.hidden = true;
+      activeIdx = -1;
+    });
+
+    overlay?.addEventListener('click', () => {
+      if (activeIdx >= 0 && typeof cfg.onPointClick === 'function') {
+        cfg.onPointClick(rows[activeIdx], activeIdx);
+      }
+    });
+  }
+
   window.PAS_KIT = {
+    tmbIcons: TMB_ICONS,
+    renderStageKv,
+    renderCoreRingPie,
+    renderPieStats,
+    renderDualAxisCurve,
     openCommandPalette,
     openDeviceDrawer,
     openDiffModal,

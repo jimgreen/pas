@@ -203,10 +203,10 @@ class PasWebApp:
         """返回顶栏中央主标题徽牌默认配置与预设列表。"""
         return {
             "title": "南极秦岭站综合能量管理系统",
-            "badge": "秦岭站",
+            "badge": "",
             "enabled": True,
             "presets": [
-                {"title": "南极秦岭站综合能量管理系统", "badge": "秦岭站"},
+                {"title": "南极秦岭站综合能量管理系统", "badge": ""},
                 {"title": "极地微电网在线分析主控台", "badge": "PAS"},
                 {"title": "交直流混合微电网能量管理系统", "badge": "EMS"},
             ],
@@ -400,6 +400,8 @@ class PasWebApp:
         # 合并最近联合运行历史
         recent_runs: list[dict[str, Any]] = []
         for r in (se_ov.get("recent_runs") or [])[:8]:
+            comp_txt = f"{float(r['completion_rate']):.1f}%" if r.get("completion_rate") is not None else "—"
+            badr_txt = f"{float(r['bad_data_rate']):.2f}%" if r.get("bad_data_rate") is not None else "—"
             recent_runs.append({
                 "module": "SE",
                 "run_id": r.get("run_id"),
@@ -407,7 +409,7 @@ class PasWebApp:
                 "started_at": r.get("started_at"),
                 "elapsed_seconds": r.get("elapsed_seconds"),
                 "source": r.get("execution_source"),
-                "summary": f"合格率 {(r.get('pass_rate') or 0)*100:.1f}% · 坏数据 {r.get('bad_data_count') or 0}",
+                "summary": f"补齐率 {comp_txt} · 坏数据率 {badr_txt}",
                 "href": "/se-logs.html",
             })
         for r in (lf_home.get("recent_runs") or [])[:8]:

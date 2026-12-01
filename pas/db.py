@@ -416,8 +416,22 @@ class Repository:
     def se_overview(self, para_file: str | Path | None = None, do_cycle: int | float = 60) -> dict[str, Any]:
         """汇总在线 SE 主画面顶部 KPI、坏数据告警、设备表行数、参数及最近运行。"""
         conn = self._connection()
-        latest_rows = self._rows("SELECT * FROM se_statistics ORDER BY run_id DESC LIMIT 1")
+        latest_rows = self._rows(
+            """SELECT s.*,
+                      COALESCE(sr.state_count, 0) AS state_count,
+                      COALESCE(sr.rank, 0) AS rank,
+                      COALESCE(sr.deficiency, 0) AS deficiency
+               FROM se_statistics s
+               LEFT JOIN se_result sr ON sr.run_id = s.run_id
+               ORDER BY s.run_id DESC LIMIT 1"""
+        )
         latest = latest_rows[0] if latest_rows else None
+        if latest:
+            vc = int(latest.get("valid_meas_count") or 0)
+            sc = int(latest.get("state_count") or 0)
+            bc = int(latest.get("bad_data_count") or 0)
+            latest["completion_rate"] = round(vc / sc * 100.0, 2) if sc > 0 else None
+            latest["bad_data_rate"] = round(bc / vc * 100.0, 2) if vc > 0 else None
         bad_data = self._rows(
             "SELECT * FROM se_bad_data ORDER BY ABS(COALESCE(normalized_residual, 0)) DESC, id ASC"
         )
@@ -429,12 +443,21 @@ class Repository:
         recent_runs = self._rows(
             """SELECT r.run_id, r.status, r.started_at, r.finished_at, r.elapsed_seconds,
                       r.execution_source, r.error_type, r.error_message,
-                      s.pass_rate, s.bad_data_count, s.total_residual, s.converged, s.observable, s.meas_count
+                      s.pass_rate, s.bad_data_count, s.total_residual, s.converged, s.observable,
+                      s.meas_count, s.valid_meas_count,
+                      COALESCE(sr.state_count, 0) AS state_count
                FROM calculation_run r
                LEFT JOIN se_statistics s ON s.run_id = r.run_id
+               LEFT JOIN se_result sr ON sr.run_id = r.run_id
                WHERE r.task_type = 'se'
                ORDER BY r.run_id DESC LIMIT 15"""
         )
+        for rr in recent_runs:
+            vc = rr.get("valid_meas_count")
+            sc = rr.get("state_count")
+            bc = rr.get("bad_data_count")
+            rr["completion_rate"] = round(int(vc) / int(sc) * 100.0, 2) if (vc is not None and sc and int(sc) > 0) else None
+            rr["bad_data_rate"] = round(int(bc or 0) / int(vc) * 100.0, 2) if (vc is not None and int(vc) > 0) else None
         return {
             "latest": latest,
             "bad_data": bad_data,
@@ -469,14 +492,23 @@ class Repository:
     def se_converged_runs(self, limit: int = 30) -> list[dict[str, Any]]:
         """返回最近 N 次收敛/成功的历史 SE 断面摘要，供潮流图、全量测分析等页历史回放选择。"""
         limit = max(1, min(int(limit), 200))
-        return self._rows(
+        rows = self._rows(
             """SELECT s.run_id, s.calc_time, s.pass_rate, s.bad_data_count, s.meas_count,
                       s.valid_meas_count, s.good_meas_count, s.elapsed_seconds,
-                      s.iterations, s.objective, s.converged, s.observable
+                      s.iterations, s.objective, s.converged, s.observable,
+                      COALESCE(sr.state_count, 0) AS state_count
                FROM se_statistics s
+               LEFT JOIN se_result sr ON sr.run_id = s.run_id
                ORDER BY s.run_id DESC LIMIT ?""",
             (limit,),
         )
+        for r in rows:
+            vc = int(r.get("valid_meas_count") or 0)
+            sc = int(r.get("state_count") or 0)
+            bc = int(r.get("bad_data_count") or 0)
+            r["completion_rate"] = round(vc / sc * 100.0, 2) if sc > 0 else None
+            r["bad_data_rate"] = round(bc / vc * 100.0, 2) if vc > 0 else None
+        return rows
 
     @synchronized
     def se_run_measurements_raw(self, run_id: int) -> dict[str, Any]:
@@ -555,28 +587,50 @@ class Repository:
             return dt.astimezone()
 
         stat_rows = self._rows(
-            """SELECT run_id, calc_time, pass_rate, converged, bad_data_count
-               FROM se_statistics
-               ORDER BY run_id DESC LIMIT 1200"""
+            """SELECT s.run_id, s.calc_time, s.meas_count, s.valid_meas_count, s.good_meas_count,
+                      s.pass_rate, s.converged, s.bad_data_count, s.elapsed_seconds,
+                      COALESCE(sr.state_count, 0) AS state_count,
+                      COALESCE(sr.rank, 0) AS rank,
+                      COALESCE(sr.deficiency, 0) AS deficiency
+               FROM se_statistics s
+               LEFT JOIN se_result sr ON sr.run_id = s.run_id
+               ORDER BY s.run_id DESC LIMIT 1200"""
         )
         by_day: dict[str, list[dict[str, Any]]] = {}
+        core_history_all: list[dict[str, Any]] = []
         for row in reversed(stat_rows):
             dt = _parse_local(row.get("calc_time"))
             if dt is None:
                 continue
             day_key = dt.strftime("%Y-%m-%d")
             minute = dt.hour * 60 + dt.minute + dt.second / 60.0
-            by_day.setdefault(day_key, []).append(
-                {
-                    "run_id": int(row["run_id"]),
-                    "calc_time": row["calc_time"],
-                    "time_hm": dt.strftime("%H:%M"),
-                    "minute": round(minute, 2),
-                    "pass_rate": round(float(row.get("pass_rate") or 0.0) * 100.0, 3),
-                    "converged": int(row.get("converged") or 0),
-                    "bad_data_count": int(row.get("bad_data_count") or 0),
-                }
-            )
+            valid_c = int(row.get("valid_meas_count") or 0)
+            state_c = int(row.get("state_count") or 0)
+            bad_c = int(row.get("bad_data_count") or 0)
+            meas_c = int(row.get("meas_count") or 0)
+            comp_rate = round(valid_c / state_c * 100.0, 2) if state_c > 0 else None
+            bad_rate = round(bad_c / valid_c * 100.0, 3) if valid_c > 0 else None
+            item = {
+                "run_id": int(row["run_id"]),
+                "calc_time": row["calc_time"],
+                "date": day_key,
+                "time_hm": dt.strftime("%H:%M"),
+                "time_mdhm": dt.strftime("%m-%d %H:%M"),
+                "minute": round(minute, 2),
+                "meas_count": meas_c,
+                "valid_meas_count": valid_c,
+                "state_count": state_c,
+                "bad_data_count": bad_c,
+                "completion_rate": comp_rate,
+                "bad_data_rate": bad_rate,
+                "pass_rate": round(float(row.get("pass_rate") or 0.0) * 100.0, 3),
+                "converged": int(row.get("converged") or 0),
+                "elapsed_seconds": round(float(row.get("elapsed_seconds") or 0.0), 3),
+            }
+            by_day.setdefault(day_key, []).append(item)
+            core_history_all.append(item)
+
+        core_history = core_history_all[-120:]
 
         today_series = by_day.get(today_str, [])
         compare_day = yesterday_str
@@ -586,6 +640,20 @@ class Repository:
             if other_days:
                 compare_day = other_days[0]
                 yesterday_series = by_day[compare_day]
+
+        available_days = sorted(by_day.keys(), reverse=True)[:14]
+        if today_series:
+            daily_date = today_str
+            daily_points = today_series
+            daily_is_today = True
+        elif available_days:
+            daily_date = available_days[0]
+            daily_points = by_day[daily_date]
+            daily_is_today = (daily_date == today_str)
+        else:
+            daily_date = today_str
+            daily_points = []
+            daily_is_today = True
 
         # 当日总运行次数（包含成功与失败，真实反映调度执行频次）
         run_rows = self._rows(
@@ -702,12 +770,63 @@ class Repository:
         meas_count_val = int(latest.get("meas_count") or 0) if latest else 0
         valid_meas_val = int(latest.get("valid_meas_count") or 0) if latest else 0
         state_count_val = int(latest.get("state_count") or 0) if latest else 0
+        bad_data_val = int(latest.get("bad_data_count") or 0) if latest else 0
         rank_val = int(latest.get("rank") or 0) if latest else 0
         redundancy = round(valid_meas_val / state_count_val, 2) if state_count_val > 0 else None
+        completion_rate_val = round(valid_meas_val / state_count_val * 100.0, 2) if state_count_val > 0 else None
+        bad_data_rate_val = round(bad_data_val / valid_meas_val * 100.0, 3) if valid_meas_val > 0 else None
         prefilter_rate = round(pf_ov["total"] / meas_count_val * 100.0, 2) if meas_count_val > 0 else 0.0
+
+        comp_vals = [float(x["completion_rate"]) for x in core_history if x.get("completion_rate") is not None]
+        bad_rate_vals = [float(x["bad_data_rate"]) for x in core_history if x.get("bad_data_rate") is not None]
+        prev_item = core_history[-2] if len(core_history) >= 2 else None
+        comp_delta = (
+            round(completion_rate_val - float(prev_item["completion_rate"]), 2)
+            if (completion_rate_val is not None and prev_item and prev_item.get("completion_rate") is not None)
+            else None
+        )
+        bad_rate_delta = (
+            round(bad_data_rate_val - float(prev_item["bad_data_rate"]), 3)
+            if (bad_data_rate_val is not None and prev_item and prev_item.get("bad_data_rate") is not None)
+            else None
+        )
 
         return {
             "latest": latest,
+            "core_metrics": {
+                "completion": {
+                    "rate_pct": completion_rate_val,
+                    "ratio": redundancy,
+                    "valid_meas_count": valid_meas_val,
+                    "state_count": state_count_val,
+                    "avg_pct": round(sum(comp_vals) / len(comp_vals), 2) if comp_vals else None,
+                    "min_pct": round(min(comp_vals), 2) if comp_vals else None,
+                    "max_pct": round(max(comp_vals), 2) if comp_vals else None,
+                    "delta_pct": comp_delta,
+                    "rank": rank_val,
+                    "deficiency": int(latest.get("deficiency") or 0) if latest else 0,
+                    "observable": bool(latest.get("observable")) if latest else False,
+                },
+                "bad_rate": {
+                    "rate_pct": bad_data_rate_val,
+                    "bad_data_count": bad_data_val,
+                    "valid_meas_count": valid_meas_val,
+                    "avg_pct": round(sum(bad_rate_vals) / len(bad_rate_vals), 3) if bad_rate_vals else None,
+                    "max_pct": round(max(bad_rate_vals), 3) if bad_rate_vals else None,
+                    "total_bad_runs": sum(1 for x in core_history if int(x.get("bad_data_count") or 0) > 0),
+                    "unacked_count": bd_ov["unacked_count"],
+                    "delta_pct": bad_rate_delta,
+                },
+                "sample_count": len(core_history),
+            },
+            "core_history": core_history,
+            "daily_series": {
+                "date": daily_date,
+                "today_date": today_str,
+                "is_today": daily_is_today,
+                "available_days": available_days,
+                "points": daily_points,
+            },
             "observability": {
                 "bus_count": bus_count,
                 "ac_bus_count": ac_bus_count,
@@ -1398,19 +1517,28 @@ class Repository:
 
     @synchronized
     def se_history_stats(self, limit: int = 100) -> list[dict[str, Any]]:
-        """返回按时间正序排列的 SE 历史统计曲线数据。"""
+        """返回按时间正序排列的 SE 历史统计曲线数据（含全状态数、量测补齐率与坏数据率）。"""
         limit = max(1, min(int(limit), 500))
         rows = self._rows(
-            """SELECT run_id, calc_time, elapsed_seconds, kernel_seconds,
-                      meas_count, valid_meas_count, good_meas_count, pass_rate,
-                      total_residual, residual_inf, objective,
-                      bad_data_count, prefiltered_count, pseudo_count,
-                      converged, observable, iterations, max_correction
-               FROM se_statistics
-               ORDER BY run_id DESC LIMIT ?""",
+            """SELECT s.run_id, s.calc_time, s.elapsed_seconds, s.kernel_seconds,
+                      s.meas_count, s.valid_meas_count, s.good_meas_count, s.pass_rate,
+                      s.total_residual, s.residual_inf, s.objective,
+                      s.bad_data_count, s.prefiltered_count, s.pseudo_count,
+                      s.converged, s.observable, s.iterations, s.max_correction,
+                      COALESCE(sr.state_count, 0) AS state_count,
+                      COALESCE(sr.rank, 0) AS rank
+               FROM se_statistics s
+               LEFT JOIN se_result sr ON sr.run_id = s.run_id
+               ORDER BY s.run_id DESC LIMIT ?""",
             (limit,),
         )
         rows.reverse()
+        for r in rows:
+            vc = int(r.get("valid_meas_count") or 0)
+            sc = int(r.get("state_count") or 0)
+            bc = int(r.get("bad_data_count") or 0)
+            r["completion_rate"] = round(vc / sc * 100.0, 2) if sc > 0 else None
+            r["bad_data_rate"] = round(bc / vc * 100.0, 3) if vc > 0 else None
         return rows
 
     @synchronized
