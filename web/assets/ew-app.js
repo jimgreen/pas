@@ -656,6 +656,26 @@
     const points = data.points || [];
     const kit = window.PAS_KIT;
 
+    // 预测数据源缺失/部分缺失醒目报警横幅
+    const fcBanner = document.getElementById('ew-forecast-alert-banner');
+    const fcAlert = data.forecast_alert || null;
+    if (fcBanner) {
+      const isMissing = (fcAlert && fcAlert.level === 'error') || (latest && latest.forecast_source === 'missing');
+      const isPartial = (fcAlert && fcAlert.level === 'warn') || (latest && latest.forecast_source === 'partial_forecast_db');
+      if (isMissing || isPartial) {
+        const title = fcAlert?.title || (isMissing ? '预测数据源全部缺失' : '预测数据源部分缺失');
+        const msg = fcAlert?.message || latest?.summary_text || '缺少有效预测库数据，请核查预测库路径。';
+        fcBanner.className = `ew-forecast-alert ${isMissing ? 'is-error' : 'is-warn'}`;
+        fcBanner.innerHTML = `
+          <span class="se-pill ${isMissing ? 'bad' : 'warn'}">${esc(title)}</span>
+          <span class="ew-fa-msg">${esc(msg)}</span>
+          <a class="se-btn mini primary" href="/ew-config.html">配置预测源 →</a>`;
+        fcBanner.hidden = false;
+      } else {
+        fcBanner.hidden = true;
+      }
+    }
+
     const pill = document.getElementById('ew-level-pill');
     const meta = document.getElementById('ew-run-meta');
     if (pill && latest) {

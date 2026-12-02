@@ -146,6 +146,9 @@ class PasWebApp:
         self._daemon_thread: threading.Thread | None = None
         self._daemon_stop: threading.Event | None = None
         self._daemon_lock = threading.RLock()
+        reg_ew = getattr(self.scheduler, "register_ew_runner", None)
+        if callable(reg_ew):
+            reg_ew(lambda source="schedule": self._execute_ew_run(source=source))
 
     def start_daemon(self) -> bool:
         """Start periodic scheduling once and report whether it is running."""
@@ -522,7 +525,55 @@ class PasWebApp:
                 "summary": f"LF #{r.get('source_lf_run_id') or '—'} · 风险 {r.get('risk_level') or '—'} ({r.get('security_score') if r.get('security_score') is not None else '—'})",
                 "href": "/ca-logs.html",
             })
+        # 聚合 EW 预测源告警与危急告警 + 最近运行动态
+        ew_lat = None
+        ew_forecast_alert = {"level": "none", "title": "", "message": "", "missing_dbs": []}
+        try:
+            from .ew_online import inspect_forecast_sources
+            ew_repo = self._ew_repo()
+            ew_home = ew_repo.ew_home_summary()
+            ew_lat = ew_home.get("latest")
+            ws_dir_cur = getattr(self.config, "workspace_directory", None)
+            fc_check = inspect_forecast_sources(ew_home.get("params"), Path(ws_dir_cur) if ws_dir_cur else None)
+            ew_forecast_alert = fc_check["alert"]
+            if ew_forecast_alert.get("level") in ("error", "warn"):
+                alerts.insert(0, {
+                    "module": "EW",
+                    "severity": "critical" if ew_forecast_alert["level"] == "error" else "high",
+                    "target": ew_forecast_alert.get("title") or "预测数据源缺失",
+                    "detail": ew_forecast_alert.get("message") or "",
+                    "href": "/ew-config.html",
+                })
+            for r in (ew_home.get("top_risks") or [])[:4]:
+                if str(r.get("category") or "") == "Forecast":
+                    continue
+                if str(r.get("severity") or "") in ("critical", "high"):
+                    alerts.append({
+                        "module": "EW",
+                        "severity": str(r.get("severity") or "high"),
+                        "target": f"[{r.get('time_label', '')}] {r.get('contingency_name') or r.get('device_name') or '预警'}",
+                        "detail": str(r.get("detail") or r.get("advice") or ""),
+                        "href": "/ew-risks.html",
+                    })
+            for r in (ew_home.get("history") or [])[:4]:
+                recent_runs.append({
+                    "module": "EW",
+                    "run_id": r.get("ew_run_id"),
+                    "status": "succeeded",
+                    "started_at": r.get("calc_time"),
+                    "elapsed_seconds": r.get("elapsed_seconds"),
+                    "source": "ew",
+                    "summary": f"LF #{r.get('source_lf_run_id') or '—'} · 维生 {r.get('green_survival_hours') if r.get('green_survival_hours') is not None else '—'}h · {r.get('risk_level') or '—'}",
+                    "href": "/ew-logs.html",
+                })
+        except Exception:
+            pass
         recent_runs.sort(key=lambda x: str(x.get("started_at") or ""), reverse=True)
+
+        ew_id = ew_lat.get("ew_run_id") if ew_lat else None
+        ew_from_lf = ew_lat.get("source_lf_run_id") if ew_lat else None
+        ew_from_ca = ew_lat.get("source_ca_run_id") if ew_lat else None
+        lf_ew_synced = bool(lf_id and ew_from_lf and int(lf_id) == int(ew_from_lf))
 
         get_pol = getattr(self.scheduler, "get_cascade_policy", None)
         chain_st = getattr(self.scheduler, "chain_status", None)
@@ -534,7 +585,7 @@ class PasWebApp:
                 "runtime": getattr(self.config, "runtime", ""),
                 "workspace_directory": str(getattr(self.config, "workspace_directory", "") or ""),
             },
-            "cascade_policy": get_pol() if callable(get_pol) else {"se_to_lf": False, "lf_to_ca": False},
+            "cascade_policy": get_pol() if callable(get_pol) else {"se_to_lf": False, "lf_to_ca": False, "lf_to_ew": True},
             "chain": chain_st() if callable(chain_st) else {"running": False, "last_chain": None},
             "scheduler": {
                 "daemon_running": bool(sched_st.get("daemon_running", False)),
@@ -548,8 +599,12 @@ class PasWebApp:
                 "ca_run_id": ca_id,
                 "ca_source_lf_run_id": ca_from_lf,
                 "ca_source_se_run_id": ca_from_se,
+                "ew_run_id": ew_id,
+                "ew_source_lf_run_id": ew_from_lf,
+                "ew_source_ca_run_id": ew_from_ca,
                 "se_lf_synced": se_lf_synced,
                 "lf_ca_synced": lf_ca_synced,
+                "lf_ew_synced": lf_ew_synced,
                 "all_synced": se_lf_synced and lf_ca_synced,
             },
             "se": {
@@ -565,6 +620,10 @@ class PasWebApp:
                 "latest": ca_lat,
                 "contingency_defs": ca_home.get("contingency_defs"),
                 "trend": (ca_home.get("trend_series") or [])[-30:],
+            },
+            "ew": {
+                "latest": ew_lat,
+                "forecast_alert": ew_forecast_alert,
             },
             "alerts": alerts[:20],
             "recent_runs": recent_runs[:20],
@@ -1723,10 +1782,15 @@ class PasWebApp:
             query = parse_qs(parsed.query)
             try:
                 if parsed.path == "/api/ew/home":
+                    from .ew_online import inspect_forecast_sources
                     summary = ew_repo.ew_home_summary()
                     if summary.get("latest") is None:
                         self._execute_ew_run(source="auto_init")
                         summary = ew_repo.ew_home_summary()
+                    ws_dir_cur = getattr(self.config, "workspace_directory", None)
+                    fc_info = inspect_forecast_sources(summary.get("params"), Path(ws_dir_cur) if ws_dir_cur else None)
+                    summary["forecast_sources"] = fc_info["sources"]
+                    summary["forecast_alert"] = fc_info["alert"]
                     return {"ok": True, "data": summary}
                 if parsed.path == "/api/ew/points":
                     rid_raw = query.get("ew_run_id", [""])[0].strip()
@@ -2261,7 +2325,7 @@ class PasWebApp:
                     }
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
                 return {"ok": False, "error": str(exc)}
-        # --- 全平台 SE → LF → CA 级联配置与一键串联写接口 ---
+        # --- 全平台 SE → LF → CA → EW 级联配置与一键串联写接口 ---
         if path == "/api/pipeline/cascade":
             updater = getattr(self.scheduler, "update_cascade_policy", None)
             if not callable(updater):
@@ -2270,6 +2334,7 @@ class PasWebApp:
                 res = updater(
                     se_to_lf=bool(payload["se_to_lf"]) if "se_to_lf" in payload else None,
                     lf_to_ca=bool(payload["lf_to_ca"]) if "lf_to_ca" in payload else None,
+                    lf_to_ew=bool(payload["lf_to_ew"]) if "lf_to_ew" in payload else None,
                 )
                 return {"ok": True, "data": res}
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
@@ -2277,9 +2342,10 @@ class PasWebApp:
         if path == "/api/actions/run-chain":
             raw_tasks = payload.get("tasks")
             if isinstance(raw_tasks, list) and raw_tasks:
-                tasks = tuple(str(t) for t in raw_tasks if str(t) in ("se", "lf", "ca"))
+                tasks = tuple(str(t) for t in raw_tasks if str(t) in ("se", "lf", "ca", "ew"))
             else:
-                tasks = ("se", "lf", "ca")
+                pol = self.scheduler.get_cascade_policy() if self.scheduler and callable(getattr(self.scheduler, "get_cascade_policy", None)) else {}
+                tasks = ("se", "lf", "ca", "ew") if pol.get("lf_to_ew", True) else ("se", "lf", "ca")
             if not tasks:
                 return {"ok": False, "error": "invalid_tasks"}
             if payload.get("async", False):

@@ -234,6 +234,7 @@
 
     if ($('#chk-se-lf')) $('#chk-se-lf').checked = Boolean(d.cascade_policy?.se_to_lf);
     if ($('#chk-lf-ca')) $('#chk-lf-ca').checked = Boolean(d.cascade_policy?.lf_to_ca);
+    if ($('#chk-lf-ew')) $('#chk-lf-ew').checked = Boolean(d.cascade_policy?.lf_to_ew ?? true);
     if ($('#arrow-se-lf')) $('#arrow-se-lf').title = lk.se_lf_synced ? 'SE → LF 已同步' : 'SE → LF 待同步';
     if ($('#arrow-lf-ca')) $('#arrow-lf-ca').title = lk.lf_ca_synced ? 'LF → CA 已同步' : 'LF → CA 待同步';
 
@@ -481,13 +482,20 @@
         notify(t('msg.cascade_saved'));
       } catch (err) { notify(err.message, true); e.target.checked = !e.target.checked; }
     });
+    $('#chk-lf-ew')?.addEventListener('change', async (e) => {
+      try {
+        await api('/api/pipeline/cascade', { lf_to_ew: e.target.checked });
+        notify(t('msg.cascade_saved'));
+      } catch (err) { notify(err.message, true); e.target.checked = !e.target.checked; }
+    });
 
     $('#btn-run-chain')?.addEventListener('click', async () => {
       const btn = $('#btn-run-chain');
       btn.disabled = true;
       notify(t('msg.running_chain'));
       try {
-        await api('/api/actions/run-chain', { tasks: ['se', 'lf', 'ca'], async: false });
+        const tasks = $('#chk-lf-ew')?.checked ? ['se', 'lf', 'ca', 'ew'] : ['se', 'lf', 'ca'];
+        await api('/api/actions/run-chain', { tasks, async: false });
         notify(t('msg.chain_ok'));
         await loadScreen();
       } catch (err) {

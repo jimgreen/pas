@@ -7657,6 +7657,34 @@ body.pas-wall-mode .ov-bot-table-wrap .se-table td {
   height: auto;
   border-radius: 6px;
 }
+/* EW 预测数据源缺失/部分缺失醒目报警横幅 */
+.ew-forecast-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 4px 10px 0;
+  border-radius: 8px;
+  border: 1px solid var(--sem-warn);
+  background: var(--warn-soft, rgba(245, 158, 11, 0.14));
+  color: var(--text-primary);
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+.ew-forecast-alert.is-error {
+  border-color: var(--sem-danger);
+  background: var(--danger-soft, rgba(239, 68, 68, 0.14));
+}
+.ew-forecast-alert .ew-fa-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ew-forecast-alert[hidden] {
+  display: none !important;
+}
 @media (max-width: 960px) {
   .manual-shell {
     grid-template-columns: 1fr;

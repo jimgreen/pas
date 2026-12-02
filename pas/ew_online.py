@@ -875,6 +875,62 @@ def _read_forecast_series_from_db(
         return [], info
 
 
+def build_forecast_alert(
+    rg_info: dict[str, Any],
+    ld_info: dict[str, Any],
+    wx_info: dict[str, Any],
+) -> dict[str, Any]:
+    """根据三大预测库连接状态构建结构化缺失报警对象。"""
+    labels = {"renewgen": "新能源预测库 (renewgen.db)", "load": "负荷预测库 (load.db)", "weather": "气象预测库 (weather.db)"}
+    missing = [labels[x["kind"]] for x in (rg_info, ld_info, wx_info) if not x.get("connected")]
+    missing_keys = [x["kind"] for x in (rg_info, ld_info, wx_info) if not x.get("connected")]
+    connected_cnt = 3 - len(missing)
+    if connected_cnt == 0:
+        return {
+            "level": "error",
+            "forecast_source": "missing",
+            "title": "预测数据源全部缺失",
+            "message": f"未检测到有效预测数据（缺失：{'、'.join(missing)}），EW 拒绝伪造预测曲线，请检查预测任务或前往「参数与预测源」配置路径。",
+            "missing_dbs": missing,
+            "missing_keys": missing_keys,
+        }
+    if connected_cnt < 3:
+        return {
+            "level": "warn",
+            "forecast_source": "partial_forecast_db",
+            "title": "预测数据源部分缺失",
+            "message": f"以下预测库未连接或无有效记录：{'、'.join(missing)}；相关分量按 0/缺失处理，请及时核查预测数据供给。",
+            "missing_dbs": missing,
+            "missing_keys": missing_keys,
+        }
+    return {
+        "level": "none",
+        "forecast_source": "forecast_db",
+        "title": "",
+        "message": "",
+        "missing_dbs": [],
+        "missing_keys": [],
+    }
+
+
+def inspect_forecast_sources(params: dict[str, Any] | None, workspace_dir: Path | None) -> dict[str, Any]:
+    """轻量实时探测三大预测库健康状态与缺失告警（供 /api/ew/home 与总览告警复用）。"""
+    eff = {**DEFAULT_EW_PARAMS, **(params or {})}
+    horizon = max(4, min(96, int(eff.get("horizon_points", 96))))
+    rg_path = _resolve_db_path(eff["renewgen_db_path"], workspace_dir)
+    ld_path = _resolve_db_path(eff["load_db_path"], workspace_dir)
+    wx_path = _resolve_db_path(eff["weather_db_path"], workspace_dir)
+    _, rg_info = _read_forecast_series_from_db(rg_path, "renewgen", horizon)
+    _, ld_info = _read_forecast_series_from_db(ld_path, "load", horizon)
+    _, wx_info = _read_forecast_series_from_db(wx_path, "weather", horizon)
+    alert = build_forecast_alert(rg_info, ld_info, wx_info)
+    return {
+        "forecast_source": alert["forecast_source"],
+        "sources": {"renewgen": rg_info, "load": ld_info, "weather": wx_info},
+        "alert": alert,
+    }
+
+
 # ==================== 3. 未来 24h 96 点气象/风光/负荷预测曲线生成与融合 ====================
 
 def _parse_db_time_label(raw_ts: str, fallback_idx: int) -> tuple[str, str]:
@@ -1314,10 +1370,54 @@ def run_ew_analysis(
 
     # 5. 对真实预测点执行 N-0 / N-1 / 气象扰动 / 绿电维生扫描
     risks: list[dict[str, Any]] = []
+    forecast_alert = build_forecast_alert(rg_info, ld_info, wx_info)
+    forecast_sources = {"renewgen": rg_info, "load": ld_info, "weather": wx_info}
     soc_min_pct = float(eff.get("storage_min_soc", 0.15)) * 100.0
     soc_warn_pct = min(40.0, soc_min_pct + 12.0)
 
-    has_lf_grid = (base_load_kw is not None and (branch_profiles or base_max_loading is not None) and base_min_v is not None)
+    # 预测库全缺或部分缺失时，显式写入结构化 Forecast 告警条目（不静默、不造假）
+    if forecast_alert["level"] in ("error", "warn"):
+        risks.append({
+            "slot_idx": 0,
+            "time_label": "实时",
+            "category": "Forecast",
+            "risk_category": "forecast_missing",
+            "severity": "critical" if forecast_alert["level"] == "error" else "high",
+            "contingency_name": forecast_alert["title"],
+            "device_type": "ForecastDB",
+            "device_name": "、".join(forecast_alert["missing_dbs"]),
+            "metric": "forecast_rows",
+            "actual_value": float(len(points)),
+            "limit_value": float(horizon),
+            "violation_pct": 100.0 if forecast_alert["level"] == "error" else round(len(forecast_alert["missing_keys"]) / 3.0 * 100.0, 1),
+            "unit": "点",
+            "detail": forecast_alert["message"],
+            "advice": "前往「态势预警 EW → 参数与预测源」核对预测库路径，并确认预测服务已正常写入未来 96 点数据",
+        })
+
+    # 若 LF 断面存在有效电压与支路，即使当前实测基态总负荷为 0 kW，也以真实 LF 电压基态 + 模型/预测标定容量完成 96 点电网校核
+    lf_converged = bool(lf_latest) and int(lf_latest.get("converged", 1)) == 1
+    peak_fc_load = max((float(p.get("load_kw") or 0.0) for p in points), default=0.0)
+    peak_fc_ren = max((float(p.get("renewable_kw") or 0.0) for p in points), default=0.0)
+    model_ref_cap_kw = max(
+        float(storage.get("max_discharge_kw") or 0.0),
+        peak_fc_load * 1.45,
+        peak_fc_ren * 1.25,
+        100.0,
+    )
+    eff_base_load_kw: float | None = base_load_kw if (base_load_kw is not None and base_load_kw > 1e-3) else (
+        max(peak_fc_load, peak_fc_ren) if (lf_converged and (peak_fc_load > 0 or peak_fc_ren > 0)) else None
+    )
+    eff_base_min_v: float | None = base_min_v
+    if eff_base_min_v is None and lf_converged and lf_latest.get("min_v_pu") is not None:
+        raw_v = _finite(lf_latest.get("min_v_pu"), 0.0)
+        if 0.65 <= raw_v <= 1.15:
+            eff_base_min_v = raw_v
+    has_lf_grid = (
+        eff_base_load_kw is not None
+        and (branch_profiles or base_max_loading is not None)
+        and eff_base_min_v is not None
+    )
     lead_branch = branch_profiles[0] if branch_profiles else None
     global_max_load_pct: float | None = None
     global_max_load_slot: int | None = None
@@ -1338,6 +1438,10 @@ def run_ew_analysis(
     weather_risk_total = 0
     green_risk_total = 0
     sev_counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    if forecast_alert["level"] == "error":
+        sev_counts["critical"] += 1
+    elif forecast_alert["level"] == "warn":
+        sev_counts["high"] += 1
     green_warn_emitted = False
     green_deplete_emitted = False
 
@@ -1359,13 +1463,17 @@ def run_ew_analysis(
         slot_n1_risks = 0
         slot_wx_risks = 0
 
-        if has_lf_grid and base_load_kw is not None and base_min_v is not None:
+        if has_lf_grid and eff_base_load_kw is not None and eff_base_min_v is not None:
             ref_base_ld = lead_branch["base_loading"] if lead_branch else float(base_max_loading or 0.0)
-            load_ratio = max(0.25, max(load_kw, ren_kw * 0.92, net_kw * 1.15) / max(1.0, base_load_kw))
-            n0_loading = round(min(185.0, ref_base_ld * (0.35 + 0.65 * load_ratio)), 2)
-            v_drop_base = max(0.004, 1.0 - base_min_v)
-            n0_min_v = round(max(0.78, 1.0 - v_drop_base * (0.45 + 0.65 * (load_kw / max(1.0, base_load_kw)))), 4)
-            surplus_ratio = max(0.0, (ren_kw - load_kw) / max(1.0, base_load_kw))
+            load_ratio = max(0.25, max(load_kw, ren_kw * 0.92, net_kw * 1.15) / max(1.0, eff_base_load_kw))
+            if ref_base_ld > 0.5:
+                n0_loading = round(min(185.0, ref_base_ld * (0.35 + 0.65 * load_ratio)), 2)
+            else:
+                # 基态 LF 处于 0 功率空载快照时，基于真实预测功率相对全站通道额定参考容量评估 N-0 负载率
+                n0_loading = round(min(185.0, (max(load_kw, ren_kw, net_kw) / max(1.0, model_ref_cap_kw)) * 100.0), 2)
+            v_drop_base = max(0.004, min(0.12, 1.0 - eff_base_min_v))
+            n0_min_v = round(max(0.78, 1.0 - v_drop_base * (0.45 + 0.65 * (load_kw / max(1.0, eff_base_load_kw)))), 4)
+            surplus_ratio = max(0.0, (ren_kw - load_kw) / max(1.0, eff_base_load_kw))
             n0_max_v = round(min(1.16, max(base_max_v or 1.0, 1.0) + 0.032 * surplus_ratio), 4)
 
             # 5.1 N-0 越限检查
@@ -1608,6 +1716,8 @@ def run_ew_analysis(
         "source_lf_run_id": source_lf_run_id,
         "source_ca_run_id": source_ca_run_id,
         "forecast_source": forecast_source,
+        "forecast_sources": forecast_sources,
+        "forecast_alert": forecast_alert,
         "forecast_scenario": str(eff.get("forecast_scenario") or "auto"),
         "scenario_label": scenario_label,
         "horizon_points": len(points),
@@ -1732,10 +1842,14 @@ def persist_ew_run(conn: sqlite3.Connection, result: dict[str, Any], *, source: 
             for r in result.get("risks") or []
         ],
     )
+    log_level = (
+        "ERROR" if result.get("forecast_source") == "missing"
+        else ("WARN" if (result.get("forecast_source") == "partial_forecast_db" or result["risk_level"] in ("警戒", "危急")) else "INFO")
+    )
     record_ew_log(
         conn,
         ew_run_id=ew_run_id,
-        level="WARN" if result["risk_level"] in ("警戒", "危急") else "INFO",
+        level=log_level,
         stage="ew_scan",
         source=source,
         elapsed_ms=round(float(result["elapsed_seconds"]) * 1000.0, 1),

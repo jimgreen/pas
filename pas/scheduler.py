@@ -91,6 +91,33 @@ class Scheduler:
         self._daemon_running = False
         self._daemon_stop = threading.Event()
         self._closed = False
+        self._ew_runner: Callable[..., Any] | None = None
+        self._ew_lock = threading.Lock()
+        self._ew_next_due: float = 0.0
+
+    def register_ew_runner(self, runner: Callable[..., Any] | None) -> None:
+        """注册 EW（态势预警）执行器，供 LF→EW 级联与后台周期调度调用。"""
+        self._ew_runner = runner
+
+    def trigger_ew_async(self, source: str = "cascade") -> bool:
+        """异步触发一次 EW 态势预警分析（防并发重入，不阻塞 SE/LF/CA 主计算池）。"""
+        runner = self._ew_runner
+        if not callable(runner) or self._closed:
+            return False
+        if not self._ew_lock.acquire(blocking=False):
+            return False
+
+        def _bg() -> None:
+            try:
+                runner(source=source)
+            except Exception:
+                logger.exception("EW background run failed source=%s", source)
+            finally:
+                self._ew_lock.release()
+
+        t = threading.Thread(target=_bg, name=f"pas-ew-{source}", daemon=True)
+        t.start()
+        return True
 
     def _record_log(self, level: str, message: str, **context: Any) -> None:
         control = getattr(self.repository, "control", None)
@@ -263,6 +290,11 @@ class Scheduler:
                     self._submit(next_cascade, "cascade")
                 except Exception:
                     logger.exception("failed to cascade task=%s -> %s", name, next_cascade)
+            elif source != "chain":
+                policy = self.get_cascade_policy()
+                if policy.get("lf_to_ew") and callable(self._ew_runner):
+                    if name == "ca" or (name == "lf" and bool(result.get("converged", False)) and not policy.get("lf_to_ca")):
+                        self.trigger_ew_async("cascade")
             return True
         except Exception as exc:
             logger.exception("analysis failed task=%s run_id=%s", name, run_id)
@@ -463,6 +495,18 @@ class Scheduler:
                             auto_purge()
                         except Exception:
                             logger.exception("failed to auto purge se run logs")
+                if callable(self._ew_runner):
+                    try:
+                        control = getattr(self.repository, "control", None) or self.repository
+                        ew_params = control.ew_params_get() if callable(getattr(control, "ew_params_get", None)) else {}
+                        ew_enabled = bool(int(ew_params.get("enabled", 1)))
+                        ew_period = max(30.0, float(ew_params.get("do_cycle", 300) or 300))
+                        now_ew = time.monotonic()
+                        if ew_enabled and now_ew >= self._ew_next_due:
+                            self._ew_next_due = now_ew + ew_period
+                            self.trigger_ew_async("schedule")
+                    except Exception:
+                        logger.exception("failed to schedule periodic EW run")
                 stop_event.wait(float(self.config.tick_seconds))
         finally:
             with self._lock:
@@ -474,7 +518,7 @@ class Scheduler:
                         updater(name, None)
 
     def get_cascade_policy(self) -> dict[str, bool]:
-        """读取 SE → LF → CA 自动级联触发策略。"""
+        """读取 SE → LF → CA → EW 自动级联触发策略。"""
         control = getattr(self.repository, "control", None) or self.repository
         getter = getattr(control, "get_config", None)
         raw = getter("cascade_policy", {}) if callable(getter) else {}
@@ -482,6 +526,7 @@ class Scheduler:
             raw = {}
         se_to_lf = bool(raw.get("se_to_lf", False))
         lf_to_ca = bool(raw.get("lf_to_ca", False))
+        lf_to_ew = bool(raw.get("lf_to_ew", True))
         # 同时兼容 lf_para.cascade_ca 参数开关
         lf_repo = self.repositories.get("lf")
         if not lf_to_ca and lf_repo is not None and callable(getattr(lf_repo, "lf_params_get", None)):
@@ -491,15 +536,23 @@ class Scheduler:
                     lf_to_ca = True
             except Exception:
                 pass
-        return {"se_to_lf": se_to_lf, "lf_to_ca": lf_to_ca}
+        return {"se_to_lf": se_to_lf, "lf_to_ca": lf_to_ca, "lf_to_ew": lf_to_ew}
 
-    def update_cascade_policy(self, *, se_to_lf: bool | None = None, lf_to_ca: bool | None = None) -> dict[str, bool]:
-        """更新 SE → LF → CA 自动级联触发策略（持久化到 pas_config 并同步 lf_para.cascade_ca）。"""
+    def update_cascade_policy(
+        self,
+        *,
+        se_to_lf: bool | None = None,
+        lf_to_ca: bool | None = None,
+        lf_to_ew: bool | None = None,
+    ) -> dict[str, bool]:
+        """更新 SE → LF → CA → EW 自动级联触发策略（持久化到 pas_config 并同步 lf_para.cascade_ca）。"""
         cur = self.get_cascade_policy()
         if se_to_lf is not None:
             cur["se_to_lf"] = bool(se_to_lf)
         if lf_to_ca is not None:
             cur["lf_to_ca"] = bool(lf_to_ca)
+        if lf_to_ew is not None:
+            cur["lf_to_ew"] = bool(lf_to_ew)
         control = getattr(self.repository, "control", None) or self.repository
         setter = getattr(control, "set_config", None)
         if callable(setter):
@@ -565,6 +618,31 @@ class Scheduler:
             if not (step_ok and converged):
                 ok_all = False
                 break
+        if ok_all and callable(self._ew_runner) and "ew" in tasks:
+            t_ew = time.perf_counter()
+            try:
+                ew_res = self._ew_runner(source="chain")
+                steps.append(
+                    {
+                        "task": "ew",
+                        "ok": True,
+                        "run_id": ew_res.get("ew_run_id") if isinstance(ew_res, dict) else None,
+                        "converged": True,
+                        "elapsed_seconds": round(time.perf_counter() - t_ew, 3),
+                        "reason": "",
+                    }
+                )
+            except Exception as exc:
+                steps.append(
+                    {
+                        "task": "ew",
+                        "ok": False,
+                        "run_id": None,
+                        "converged": False,
+                        "elapsed_seconds": round(time.perf_counter() - t_ew, 3),
+                        "reason": str(exc),
+                    }
+                )
         summary = {
             "ok": ok_all,
             "started_at": started_at,

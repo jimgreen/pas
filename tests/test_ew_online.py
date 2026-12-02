@@ -150,7 +150,7 @@ def test_ew_reads_three_forecast_dbs_and_persists(tmp_path: Path):
 
 
 def test_ew_missing_db_never_fabricates_data(tmp_path: Path):
-    """验证缺少三大预测库与模型储能库时，严格返回空数据，严禁伪造假曲线或假储能。"""
+    """验证缺少三大预测库与模型储能库时，严格返回空曲线且给出显性预测缺失告警，严禁伪造假曲线或假储能。"""
     res = run_ew_analysis(
         params=DEFAULT_EW_PARAMS,
         weather_state={},
@@ -164,11 +164,151 @@ def test_ew_missing_db_never_fabricates_data(tmp_path: Path):
     )
     assert res["forecast_source"] == "missing"
     assert res["points"] == []
-    assert res["risks"] == []
     assert res["storage_units"] == []
     assert res["green_survival_hours"] is None
     assert res["security_score"] is None
     assert res["risk_level"] == "无数据"
+    assert res["forecast_alert"]["level"] == "error"
+    assert len(res["risks"]) == 1
+    assert res["risks"][0]["category"] == "Forecast"
+    assert res["risks"][0]["risk_category"] == "forecast_missing"
+
+    repo = Repository(tmp_path / "ew_missing.db")
+    repo.initialize()
+    try:
+        repo.ew_persist_run(res, source="test")
+        logs = repo.ew_logs_list(limit=10)["rows"]
+        assert logs and logs[0]["level"] == "ERROR"
+    finally:
+        repo.close()
+
+
+def test_ew_partial_missing_db_raises_warn_alert(tmp_path: Path):
+    """验证仅缺失部分预测库（如缺失新能源预测库）时给出 WARN 级显性告警而非静默通过。"""
+    _seed_forecast_dbs(tmp_path / "sqldb" / "forecast")
+    partial_params = dict(DEFAULT_EW_PARAMS)
+    partial_params["renewgen_db_path"] = "sqldb/forecast/not_exists_renewgen.db"
+    res = run_ew_analysis(
+        params=partial_params,
+        weather_state={},
+        lf_snap=None,
+        ca_snap=None,
+        contingencies=[],
+        model_tables=None,
+        scada_db_path=None,
+        workspace_dir=tmp_path,
+        overrides=[],
+    )
+    assert res["forecast_source"] == "partial_forecast_db"
+    assert res["forecast_alert"]["level"] == "warn"
+    assert "renewgen" in res["forecast_alert"]["missing_keys"]
+    assert any(r.get("category") == "Forecast" and r.get("risk_category") == "forecast_missing" for r in res["risks"])
+
+    repo = Repository(tmp_path / "ew_partial.db")
+    repo.initialize()
+    try:
+        repo.ew_persist_run(res, source="test")
+        logs = repo.ew_logs_list(limit=10)["rows"]
+        assert logs and logs[0]["level"] == "WARN"
+    finally:
+        repo.close()
+
+
+def test_ew_zero_load_lf_snapshot_still_evaluates_96_slots(tmp_path: Path):
+    """验证当前 LF 断面已收敛但总负荷为 0 kW 时，EW 仍可基于真实母线电压与支路完成未来 96 点推演。"""
+    _seed_forecast_dbs(tmp_path / "sqldb" / "forecast")
+    lf_snap = {
+        "latest": {"run_id": 11063, "converged": 1, "total_load_p": 0.0, "min_v_pu": 1.0},
+        "buses": [
+            {"bus_id": "101", "bus_name": "秦岭站380V母线", "v_pu": 1.0},
+            {"bus_id": "102", "bus_name": "科研楼母线", "v_pu": 0.992},
+        ],
+        "branches": [
+            {
+                "branch_id": "L1",
+                "branch_name": "主馈线1",
+                "branch_type": "acline",
+                "from_bus_id": "101",
+                "to_bus_id": "102",
+                "p_from": 0.0,
+                "q_from": 0.0,
+                "loading_pct": 0.0,
+                "rate_limit": 0.4,
+            }
+        ],
+    }
+    res = run_ew_analysis(
+        params=DEFAULT_EW_PARAMS,
+        weather_state={},
+        lf_snap=lf_snap,
+        ca_snap={"latest": {"run_id": 8707}},
+        contingencies=[],
+        model_tables=None,
+        scada_db_path=None,
+        workspace_dir=tmp_path,
+        overrides=[],
+    )
+    assert res["source_lf_run_id"] == 11063
+    assert res["source_ca_run_id"] == 8707
+    assert res["max_loading_pct"] is not None and res["max_loading_pct"] > 0.0
+    assert res["min_v_pu"] is not None and 0.8 <= res["min_v_pu"] <= 1.05
+    assert all(p["n0_max_loading_pct"] is not None and p["n0_min_v_pu"] is not None for p in res["points"])
+
+
+def test_scheduler_lf_to_ew_cascade_and_4step_chain(tmp_path: Path):
+    """验证 LF→EW 自动级联开关以及 SE→LF→CA→EW 四步串联。"""
+    import time
+    from types import SimpleNamespace
+    from pas.scheduler import Scheduler
+
+    repo = Repository(tmp_path / "chain.db")
+    repo.initialize()
+    cfg = SimpleNamespace(
+        kernel_root="kernel",
+        retry_seconds=1,
+        tick_seconds=0.05,
+        tasks={name: SimpleNamespace(name=name, enabled=False, period_seconds=60) for name in ("se", "lf", "ca")},
+    )
+    order: list[str] = []
+
+    def _mk(name: str):
+        def _run():
+            order.append(name)
+            return {"converged": True, "summary": {}, "statistics": {}}
+        return _run
+
+    sched = Scheduler(
+        config=cfg,
+        repository=repo,
+        runners={"se": _mk("se"), "lf": _mk("lf"), "ca": _mk("ca")},
+    )
+    sched.register_ew_runner(lambda source="cascade": (order.append(f"ew:{source}"), {"ew_run_id": 7})[1])
+    try:
+        # 1. 显式 4 步串联
+        res4 = sched.run_chain(("se", "lf", "ca", "ew"))
+        assert res4["ok"] is True
+        assert [s["task"] for s in res4["steps"]] == ["se", "lf", "ca", "ew"]
+        assert order == ["se", "lf", "ca", "ew:chain"]
+
+        # 2. 单步触发 CA 时，lf_to_ew=True 应自动异步级联 EW
+        order.clear()
+        sched.update_cascade_policy(lf_to_ew=True)
+        assert sched._run_task("ca", "manual") is True
+        for _ in range(30):
+            if "ew:cascade" in order:
+                break
+            time.sleep(0.05)
+        assert "ew:cascade" in order
+
+        # 3. 关闭 lf_to_ew 后不再自动级联 EW
+        order.clear()
+        sched.update_cascade_policy(lf_to_ew=False)
+        assert sched._run_task("ca", "manual") is True
+        time.sleep(0.15)
+        assert "ew:cascade" not in order
+    finally:
+        sched.shutdown()
+        repo.close()
 
 
 def test_ew_web_api_and_static_pages(tmp_path: Path):

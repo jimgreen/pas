@@ -147,6 +147,7 @@
 
     $('#chk-se-lf').checked = Boolean(d.cascade_policy?.se_to_lf);
     $('#chk-lf-ca').checked = Boolean(d.cascade_policy?.lf_to_ca);
+    if ($('#chk-lf-ew')) $('#chk-lf-ew').checked = Boolean(d.cascade_policy?.lf_to_ew ?? true);
     $('#arrow-se-lf').className = `pas-chain-arrow ${lk.se_lf_synced ? 'synced' : 'stale'}`;
     $('#arrow-lf-ca').className = `pas-chain-arrow ${lk.lf_ca_synced ? 'synced' : 'stale'}`;
 
@@ -347,13 +348,20 @@
         notify(t('msg.cascade_saved'));
       } catch (err) { notify(err.message, true); e.target.checked = !e.target.checked; }
     });
+    $('#chk-lf-ew')?.addEventListener('change', async (e) => {
+      try {
+        await api('/api/pipeline/cascade', { lf_to_ew: e.target.checked });
+        notify(t('msg.cascade_saved'));
+      } catch (err) { notify(err.message, true); e.target.checked = !e.target.checked; }
+    });
 
     $('#btn-run-chain')?.addEventListener('click', async () => {
       const btn = $('#btn-run-chain');
       btn.disabled = true;
       notify(t('msg.running_chain'));
       try {
-        await api('/api/actions/run-chain', { tasks: ['se', 'lf', 'ca'], async: false });
+        const tasks = $('#chk-lf-ew')?.checked ? ['se', 'lf', 'ca', 'ew'] : ['se', 'lf', 'ca'];
+        await api('/api/actions/run-chain', { tasks, async: false });
         notify(t('msg.chain_ok'));
         await loadOverview();
       } catch (err) {

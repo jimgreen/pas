@@ -414,7 +414,7 @@ def test_ca_web_apis_pipeline_chain_and_pages(tmp_path: Path) -> None:
         # 3. 级联策略开关持久化
         cas = app.api_post("/api/pipeline/cascade", {"se_to_lf": True, "lf_to_ca": True})
         assert cas["ok"] is True
-        assert cas["data"] == {"se_to_lf": True, "lf_to_ca": True}
+        assert cas["data"] == {"se_to_lf": True, "lf_to_ca": True, "lf_to_ew": True}
 
         # 4. CA 全套只读与写 REST 接口
         ca_home = app.api_get("/api/ca/home")
