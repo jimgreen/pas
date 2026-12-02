@@ -395,6 +395,10 @@
   if (window.PAS_KIT?.createPoller) {
     window.PAS_KIT.createPoller(() => loadOverview().catch(() => {}), 15000, { useSSE: true });
   } else {
-    setInterval(() => { if (!document.hidden) loadOverview().catch(() => {}); }, 10000);
+    if (window.PAS_KIT?.createPoller) {
+      window.PAS_KIT.createPoller(() => loadOverview(), 10000);
+    } else {
+      setInterval(() => { if (!document.hidden) loadOverview().catch(() => {}); }, 10000);
+    }
   }
 })();

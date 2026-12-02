@@ -662,6 +662,7 @@
     if (fcBanner) {
       const isMissing = (fcAlert && fcAlert.level === 'error') || (latest && latest.forecast_source === 'missing');
       const isPartial = (fcAlert && fcAlert.level === 'warn') || (latest && latest.forecast_source === 'partial_forecast_db');
+      const isTplMode = latest && latest.forecast_source === 'typical_day_template';
       if (isMissing || isPartial) {
         const title = fcAlert?.title || (isMissing ? '预测数据源全部缺失' : '预测数据源部分缺失');
         const msg = fcAlert?.message || latest?.summary_text || '缺少有效预测库数据，请核查预测库路径。';
@@ -671,6 +672,14 @@
           <span class="ew-fa-msg">${esc(msg)}</span>
           <a class="se-btn mini primary" href="/ew-config.html">配置预测源 →</a>`;
         fcBanner.hidden = false;
+      } else if (isTplMode) {
+        fcBanner.className = 'ew-forecast-alert is-warn';
+        fcBanner.innerHTML = `
+          <span class="se-pill accent">离线典型日演练模式</span>
+          <span class="ew-fa-msg">${esc(latest.scenario_label || '历史典型日')} · 未影响在线预测源配置</span>
+          <button type="button" class="se-btn mini primary" id="btn-ew-restore-live">恢复实时在线</button>`;
+        fcBanner.hidden = false;
+        document.getElementById('btn-ew-restore-live')?.addEventListener('click', () => triggerRun('auto'));
       } else {
         fcBanner.hidden = true;
       }
@@ -747,8 +756,9 @@
         tone: gTone,
       },
     );
+    const hasChpHome = latest?.chp_survival_hours != null && Number.isFinite(Number(latest.chp_survival_hours));
     kit?.renderPieStats('ew-pie-green-stats', [
-      ['leaf', '绿电占比', latest ? `${fmt(latest.green_renewable_share_pct, 1)}%` : '—', 'ok'],
+      ['leaf', hasChpHome ? '电-氢-热 CHP' : '绿电占比', hasChpHome ? `${fmt(latest.chp_survival_hours, 1)}h` : (latest ? `${fmt(latest.green_renewable_share_pct, 1)}%` : '—'), 'ok'],
       ['battery', '最低 SOC', latest ? `${fmt(latest.storage_min_soc_24h_pct, 1)}%` : '—', Number(latest?.storage_min_soc_24h_pct || 0) <= 20 ? 'bad' : 'accent'],
       ['clock', '耗尽时刻', latest?.green_exhaust_time || '未耗尽', latest?.green_exhaust_time ? 'bad' : 'ok'],
     ]);
@@ -758,7 +768,8 @@
     if (ewRateHost) {
       ewRateHost.innerHTML = `
         <span class="se-home-rate-item"><span class="se-pill neutral tabular">${points.length} 点</span></span>
-        <span class="se-home-rate-item"><span>维生</span><strong class="tabular ${gTone}">${latest ? `${capped ? '≥' : ''}${fmt(survH, 1)}h` : '—'}</strong></span>
+        <span class="se-home-rate-item"><span>电储</span><strong class="tabular ${gTone}">${latest ? `${capped ? '≥' : ''}${fmt(survH, 1)}h` : '—'}</strong></span>
+        ${hasChpHome ? `<span class="se-home-rate-item"><span>CHP</span><strong class="tabular ok">${fmt(latest.chp_survival_hours, 1)}h</strong></span>` : ''}
         <span class="se-home-rate-item"><span>评分</span><strong class="tabular ${levelTone(latest?.risk_level)}">${latest ? fmt(latest.security_score, 1) : '—'}</strong></span>`;
     }
     renderMainCurve(points, latest);
@@ -844,7 +855,7 @@
     const rtb = document.getElementById('ew-risks-tbody');
     if (rtb) {
       const rows = risksData.rows || [];
-      rtb.innerHTML = rows.length ? rows.map((r) => `
+      rtb.innerHTML = rows.length ? rows.map((r, idx) => `
         <tr class="${r.severity === 'critical' ? 'row-bad' : ''}">
           <td class="tabular">${esc(r.time_label)} (#${r.slot_idx})</td>
           <td>${sevBadge(r.severity)}</td>
@@ -855,7 +866,50 @@
           <td class="tabular">${fmt(r.limit_value, 2)}${esc(r.unit)}</td>
           <td class="tabular">${fmt(r.violation_pct, 1)}%</td>
           <td title="${esc(r.advice)}">${esc(r.detail)} <span class="se-muted">→ ${esc(r.advice)}</span></td>
-        </tr>`).join('') : '<tr><td colspan="9" class="se-empty">无匹配预警记录</td></tr>';
+          <td>${r.category === 'Forecast'
+            ? '<a class="se-btn mini ghost" href="/ew-config.html">配置源</a>'
+            : `<button type="button" class="se-btn mini primary" data-ew-risk-dispatch="${idx}">推入审批</button>`}</td>
+        </tr>`).join('') : '<tr><td colspan="10" class="se-empty">无匹配预警记录</td></tr>';
+      rtb.querySelectorAll('[data-ew-risk-dispatch]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const r = rows[Number(btn.dataset.ewRiskDispatch)];
+          if (!r) return;
+          const isGreen = r.category === 'Green';
+          const payload = isGreen
+            ? {
+              source_module: 'EW',
+              source_run_id: latest?.ew_run_id,
+              action_type: 'start_diesel',
+              device_name: '交流柴油发电机-27',
+              target_kw: 85.0,
+              effective_window: `${r.time_label} 前 30 分钟`,
+              priority: r.severity === 'critical' ? 'critical' : 'high',
+              reason: `[${r.time_label}] ${r.contingency_name}：${r.detail}（${r.advice}）`,
+              status: 'pending_approval',
+            }
+            : {
+              source_module: 'EW',
+              source_run_id: latest?.ew_run_id,
+              action_type: 'shed_flexible_load',
+              device_name: '站区柔性电采暖负荷',
+              target_kw: 12.1,
+              effective_window: `${r.time_label} 时段`,
+              priority: r.severity === 'critical' ? 'critical' : 'high',
+              reason: `[${r.time_label}] ${r.contingency_name} (${r.device_name})：${r.detail}`,
+              status: 'pending_approval',
+            };
+          try {
+            const ord = await apiPost('/api/dispatch/orders', payload);
+            if (window.PAS_KIT?.showActionNotice) {
+              window.PAS_KIT.showActionNotice(`已推送至 AGC/调度审批队列（#${ord.order_id} · ${ord.device_name}）`, `/dispatch.html?highlight=${ord.order_id}`, '立即去审批 →');
+            } else {
+              showNotice(`已推送至 AGC/调度审批队列（#${ord.order_id} · ${ord.device_name}）`);
+            }
+          } catch (err) {
+            showNotice(err.message || '推送审批失败', true);
+          }
+        });
+      });
     }
     const ptb = document.getElementById('ew-points-tbody');
     if (ptb) {
@@ -1421,6 +1475,14 @@
         <div class="top"><span class="k" style="color:var(--text-secondary)">储能 SOC</span><strong class="tabular" style="color:${socCol}">${hasSoc ? `${fmt(soc, 1)}%` : '—'}</strong></div>
         <div class="ew-sim-soc-track"><i style="width:${hasSoc ? Math.max(0, Math.min(100, soc)).toFixed(1) : '0'}%;background:${socCol}"></i></div>
       </div>`;
+      const extraH2 = [];
+      if (pt.h2_level_kg != null) {
+        extraH2.push(mrow('储氢罐', `${fmt(pt.h2_level_kg, 1)} kg (${fmt(pt.h2_soc_pct, 0)}%)`, '#a855f7'));
+        extraH2.push(mrow('燃电 / 制氢', `${fmt(pt.fuel_cell_kw, 1)} / ${fmt(pt.electrolyzer_kw, 1)} kW`, '#38bdf8'));
+      }
+      if (pt.heat_demand_kw != null && Number(pt.heat_demand_kw) > 0) {
+        extraH2.push(mrow('采暖 / CHP热', `${fmt(pt.heat_demand_kw, 1)} / ${fmt(pt.chp_heat_kw, 1)} kW`, '#f97316'));
+      }
       leftPower.innerHTML = [
         mrow('风电 / 光伏', `${fmt(pt.wind_kw, 1)} / ${fmt(pt.pv_kw, 1)} kW`, 'var(--sem-ok)'),
         mrow('风+光合计', `${fmt(pt.renewable_kw, 1)} kW`, 'var(--sem-ok)'),
@@ -1428,6 +1490,7 @@
         mrow('净负荷', `${fmt(pt.net_load_kw, 1)} kW`),
         socBlock,
         mrow('储能充放', stPowerTxt),
+        ...extraH2,
       ].join('');
     }
 
@@ -1712,11 +1775,11 @@
           pct: hasNoRen ? Math.min(100, (Number(latest.green_survival_no_ren_hours) / 12) * 100) : 0,
         },
         {
-          tone: hasH2 ? 'ok' : 'neutral', lbl: '含储氢扩展维生',
-          badge: hasH2 ? '绿氢协同' : '无氢电容量字段',
+          tone: hasH2 ? 'ok' : 'neutral', lbl: '电-氢 / CHP 协同维生',
+          badge: latest.chp_survival_hours != null ? `CHP ${fmt(latest.chp_survival_hours, 1)}h` : (hasH2 ? '绿氢协同' : '未接入氢能'),
           val: hasH2 ? `${fmt(latest.green_survival_with_h2_hours, 1)}<small>h</small>` : '—',
-          sub: hasH2 ? '电化学储能 + 储氢燃料电池协同' : 'devices.db HydroStorage 未定义电容量',
-          pct: hasH2 ? Math.min(100, (Number(latest.green_survival_with_h2_hours) / 72) * 100) : 0,
+          sub: latest.h2_capacity_kg ? `储氢 ${fmt(latest.h2_init_kg, 1)}/${fmt(latest.h2_capacity_kg, 0)}kg · 余热 ${fmt(latest.chp_heat_recovered_kwh, 0)}kWh` : '需接入 schedule.db 氢能/热电参数',
+          pct: hasH2 ? Math.min(100, (Number(latest.green_survival_with_h2_hours) / 24) * 100) : 0,
         },
         {
           tone: !hasMinSoc ? 'neutral' : (Number(latest.storage_min_soc_24h_pct) <= 16 ? 'bad' : 'ok'), lbl: '24h 最低储能 SOC',
@@ -1801,7 +1864,9 @@
         const col = u.domain === 'H2' ? '#a78bfa' : ((soc ?? 0) < 25 ? 'var(--sem-danger)' : ((soc ?? 0) < 45 ? 'var(--sem-warn)' : 'var(--sem-ok)'));
         const srcBadge = u.soc_source === 'scada'
           ? '<span class="se-pill ok">scdfe_d.db 实时</span>'
-          : (u.soc_source === 'model' ? '<span class="se-pill neutral">devices.db 模型</span>' : '<span class="se-pill bad">无实时SOC</span>');
+          : (u.soc_source === 'model'
+            ? '<span class="se-pill neutral">devices.db 模型</span>'
+            : (u.source ? `<span class="se-pill accent">${esc(u.source)}</span>` : '<span class="se-pill bad">无实时SOC</span>'));
         const socCell = hasSoc
           ? `<div class="pas-bar-row" style="grid-template-columns:minmax(60px,1fr) 44px"><div class="track"><i style="width:${Math.min(100, soc).toFixed(1)}%;background:${col}"></i></div><span class="val tabular">${fmt(soc, 1)}%</span></div>`
           : '<span class="se-muted">—</span>';
@@ -1835,6 +1900,74 @@
         unit: 'kW',
         exhaustSlot,
         exhaustLabel: latest.green_exhaust_time ? `${latest.green_exhaust_time} 触底` : '',
+      });
+    }
+
+    // 渲染电-氢-热 CHP 耦合面板
+    const cpl = (latest.coupling && typeof latest.coupling === 'object') ? latest.coupling : {};
+    const cplSum = document.getElementById('ew-gr-coupling-summary');
+    if (cplSum) {
+      cplSum.innerHTML = `
+        <div class="pas-stat-chip"><span>储氢罐初始 / 末态</span><strong class="tabular">${cpl.h2_init_kg != null ? `${fmt(cpl.h2_init_kg, 1)} → ${fmt(cpl.h2_end_kg, 1)} kg` : '—'}</strong></div>
+        <div class="pas-stat-chip"><span>燃料电池发电 / 耗氢</span><strong class="tabular">${fmt(cpl.fc_elec_kwh, 1)} kWh / ${fmt(cpl.h2_consumed_kg, 2)} kg</strong></div>
+        <div class="pas-stat-chip"><span>CHP 余热回收</span><strong class="tabular">${fmt(cpl.chp_heat_recovered_kwh, 1)} kWh</strong></div>
+        <div class="pas-stat-chip"><span>柔性电采暖避峰节约</span><strong class="tabular">${fmt(cpl.flex_heat_saved_kwh, 1)} kWh</strong></div>`;
+    }
+    const cplChart = document.getElementById('ew-gr-coupling-chart');
+    if (cplChart && pts.length) {
+      renderMultiLineChart(cplChart, {
+        labels: pts.map((p) => p.time_label),
+        series: [
+          { name: '电采暖需求(kW)', color: '#f97316', data: pts.map((p) => Number(p.heat_demand_kw || 0)) },
+          { name: '燃料电池(kW)', color: '#38bdf8', data: pts.map((p) => Number(p.fuel_cell_kw || 0)), area: true },
+          { name: 'CHP余热(kW)', color: '#ef4444', data: pts.map((p) => Number(p.chp_heat_kw || 0)) },
+          { name: '电制氢(kW)', color: '#22c55e', data: pts.map((p) => Number(p.electrolyzer_kw || 0)) },
+          { name: '储氢罐SOC(%)', color: '#a855f7', data: pts.map((p) => Number(p.h2_soc_pct || 0)), rightAxis: true },
+        ],
+        unit: 'kW',
+      });
+    }
+    const cplAdv = document.getElementById('ew-gr-coupling-advices');
+    if (cplAdv) {
+      const advs = Array.isArray(cpl.advices) ? cpl.advices : [];
+      cplAdv.innerHTML = advs.length ? advs.map((a, idx) => {
+        const act = a.suggested_action;
+        const btnHtml = act
+          ? `<button type="button" class="se-btn mini primary" data-cpl-dispatch="${idx}">生成指令草案</button>`
+          : '<a class="se-btn mini ghost" href="/dispatch.html">查看联动</a>';
+        return `<tr>
+          <td class="tabular">${esc(a.window || '—')}</td>
+          <td><span class="se-pill ${a.priority === 'critical' ? 'bad' : (a.priority === 'high' ? 'warn' : 'accent')}">${esc(a.category || 'CHP')}</span></td>
+          <td><strong>${esc(a.title || '')}</strong></td>
+          <td>${esc(a.detail || '')}</td>
+          <td>${btnHtml}</td>
+        </tr>`;
+      }).join('') : '<tr><td colspan="5" class="se-empty">当前周期无额外氢能/热电联供干预需求</td></tr>';
+      cplAdv.querySelectorAll('[data-cpl-dispatch]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const item = advs[Number(btn.dataset.cplDispatch)];
+          if (!item?.suggested_action) return;
+          try {
+            const ord = await apiPost('/api/dispatch/orders', {
+              source_module: 'EW',
+              source_run_id: latest.ew_run_id,
+              action_type: item.suggested_action.action_type,
+              device_name: item.suggested_action.device_name,
+              target_kw: item.suggested_action.target_kw,
+              effective_window: item.window || '未来24h',
+              priority: item.priority || 'high',
+              reason: `${item.title}：${item.detail}`,
+              status: 'pending_approval',
+            });
+            if (window.PAS_KIT?.showActionNotice) {
+              window.PAS_KIT.showActionNotice(`已推送至 AGC/调度审批队列（#${ord.order_id} · ${ord.device_name}）`, `/dispatch.html?highlight=${ord.order_id}`, '立即去审批 →');
+            } else {
+              showNotice(`已推送至 AGC/调度审批队列（${item.suggested_action.device_name}）`);
+            }
+          } catch (err) {
+            showNotice(err.message || '生成指令草案失败', true);
+          }
+        });
       });
     }
 
@@ -1924,6 +2057,20 @@
         renderSimCurve();
       });
     });
+    document.getElementById('btn-ew-sc-capture')?.addEventListener('click', async () => {
+      try {
+        const scLabel = document.getElementById('ew-sc-scenario')?.selectedOptions?.[0]?.textContent?.trim() || '态势推演断面';
+        const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+        const tpl = await apiPost('/api/templates/capture', {
+          name: `${scLabel} · ${stamp}`,
+          tag: 'custom',
+          training_notes: `由 EW 态势推演页一键沉淀（${scLabel}），可用于离线复盘与培训演练。`,
+        });
+        showNotice(`已沉淀至典型日模板库：${tpl.name}`);
+      } catch (err) {
+        showNotice(err.message || '沉淀模板失败', true);
+      }
+    });
     document.getElementById('btn-ew-sc-config')?.addEventListener('click', async () => {
       await loadConfigPage();
       document.getElementById('ew-cfg-dialog')?.showModal();
@@ -1941,8 +2088,10 @@
           b.setAttribute('aria-selected', active ? 'true' : 'false');
         });
         const pc = document.getElementById('ew-gr-panel-curve');
+        const pk = document.getElementById('ew-gr-panel-coupling');
         const pt = document.getElementById('ew-gr-panel-table');
         if (pc) pc.hidden = tab !== 'curve';
+        if (pk) pk.hidden = tab !== 'coupling';
         if (pt) pt.hidden = tab !== 'table';
       });
     });

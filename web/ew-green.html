@@ -124,11 +124,26 @@
                 <div class="se-home-panel-head">
                   <div class="se-tab-strip" role="tablist">
                     <button type="button" class="se-tab active" role="tab" aria-selected="true" data-ew-gr-tab="curve">96 点绿电供需与 SOC 轨迹</button>
+                    <button type="button" class="se-tab" role="tab" aria-selected="false" data-ew-gr-tab="coupling">氢能与电热冷 CHP 耦合</button>
                     <button type="button" class="se-tab" role="tab" aria-selected="false" data-ew-gr-tab="table">96 点绿电收支明细</button>
                   </div>
                   <span id="ew-gr-exhaust-tag" class="se-pill ok tabular">—</span>
                 </div>
                 <div id="ew-gr-panel-curve" class="se-home-panel-body" style="flex:1;min-height:0"></div>
+                <div id="ew-gr-panel-coupling" class="se-home-panel-body" style="flex:1;min-height:0;overflow-y:auto" hidden>
+                  <div id="ew-gr-coupling-summary" class="pas-chip-grid" style="margin-bottom:8px"></div>
+                  <div id="ew-gr-coupling-chart" style="min-height:190px;margin-bottom:10px"></div>
+                  <div class="se-table-scroll" style="max-height:190px">
+                    <table class="se-table compact">
+                      <thead>
+                        <tr>
+                          <th>时段</th><th>类别</th><th>热电联供 / 氢能调度建议</th><th>详情</th><th>动作</th>
+                        </tr>
+                      </thead>
+                      <tbody id="ew-gr-coupling-advices"></tbody>
+                    </table>
+                  </div>
+                </div>
                 <div id="ew-gr-panel-table" class="se-table-scroll" style="flex:1;min-height:0" hidden>
                   <table class="se-table compact">
                     <thead>

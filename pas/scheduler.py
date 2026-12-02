@@ -100,10 +100,19 @@ class Scheduler:
         self._ew_runner = runner
 
     def trigger_ew_async(self, source: str = "cascade") -> bool:
-        """异步触发一次 EW 态势预警分析（防并发重入，不阻塞 SE/LF/CA 主计算池）。"""
+        """异步触发一次 EW 态势预警分析（防并发重入，离线典型日演练锁开启时自动跳过后台冲刷）。"""
         runner = self._ew_runner
         if not callable(runner) or self._closed:
             return False
+        if source in ("cascade", "schedule"):
+            lock_getter = getattr(self.repository, "ew_get_replay_lock", None)
+            if callable(lock_getter):
+                try:
+                    lk = lock_getter() or {}
+                    if lk.get("locked"):
+                        return False
+                except Exception:
+                    pass
         if not self._ew_lock.acquire(blocking=False):
             return False
 

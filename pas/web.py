@@ -220,8 +220,9 @@ class PasWebApp:
         *,
         source: str = "manual",
         scenario_override: str | None = None,
+        template_bundle: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """执行一次未来 24h 96 点 EW 安全预警与绿电维生时长计算并持久化。"""
+        """执行一次未来 24h 96 点 EW 安全预警与绿电维生时长计算并持久化（支持典型日模板演练）。"""
         from .ew_online import run_ew_analysis
 
         ew_repo = self._ew_repo()
@@ -244,13 +245,17 @@ class PasWebApp:
             ca_snap = None
             contingencies = []
 
-        weather_state = self._weather_repo().weather_state_get()
+        weather_state = (
+            dict(template_bundle["weather_state"])
+            if (template_bundle and isinstance(template_bundle.get("weather_state"), dict) and template_bundle["weather_state"])
+            else self._weather_repo().weather_state_get()
+        )
         model_tables = self._weather_model_tables()
         tasks = getattr(self.config, "tasks", {}) or {}
         se_task = tasks.get("se")
         scada_db = getattr(se_task, "measurement_file", None) if se_task else None
         ws_dir = getattr(self.config, "workspace_directory", None)
-        overrides = ew_repo.ew_overrides_list()
+        overrides = [] if template_bundle else ew_repo.ew_overrides_list()
 
         result = run_ew_analysis(
             params=params,
@@ -262,10 +267,23 @@ class PasWebApp:
             scada_db_path=Path(scada_db) if scada_db else None,
             workspace_dir=Path(ws_dir) if ws_dir else None,
             overrides=overrides,
+            template_bundle=template_bundle,
         )
         ew_run_id = ew_repo.ew_persist_run(result, source=source)
         result["ew_run_id"] = ew_run_id
+        # 演练模式自动置位保护锁，恢复实时/手动执行自动释放演练锁
+        try:
+            if template_bundle and template_bundle.get("template_id") is not None:
+                ew_repo.ew_set_replay_lock(int(template_bundle["template_id"]), str(template_bundle.get("name") or ""))
+            elif source in ("manual", "restore_live", "param_change", "chain"):
+                ew_repo.ew_set_replay_lock(None, "")
+        except Exception:
+            pass
+        self._invalidate_pipeline_cache()
         return result
+
+    def _invalidate_pipeline_cache(self) -> None:
+        self._pipeline_cache = None
 
     def _weather_model_tables(self) -> dict[str, dict[str, Any]] | None:
         ca_task = getattr(self.config, "tasks", {}).get("ca") or getattr(self.config, "tasks", {}).get("lf")
@@ -579,6 +597,31 @@ class PasWebApp:
         chain_st = getattr(self.scheduler, "chain_status", None)
         sched_st = self.scheduler.status() if callable(getattr(self.scheduler, "status", None)) else {}
 
+        # 聚合 AGC/调度审批队列与历史典型日模板库轻量摘要
+        dispatch_summary = {"pending_approval": 0, "approved": 0, "dispatched": 0, "total": 0, "agc_connected": False, "loop_mode": "unknown"}
+        templates_count = 0
+        try:
+            ws_dir_cur = getattr(self.config, "workspace_directory", None)
+            ws_p = Path(ws_dir_cur) if ws_dir_cur else None
+            dov = self.repository.dispatch_overview(workspace_dir=ws_p, limit=1)
+            cnts = dov.get("counts") or {}
+            agc_i = (dov.get("context") or {}).get("agc") or {}
+            dispatch_summary = {
+                "pending_approval": int(cnts.get("pending_approval") or 0),
+                "approved": int(cnts.get("approved") or 0),
+                "dispatched": int(cnts.get("dispatched") or 0) + int(cnts.get("dry_run_verified") or 0),
+                "total": int(cnts.get("total") or 0),
+                "agc_connected": bool(agc_i.get("connected")),
+                "loop_mode": str(agc_i.get("loop_mode") or "unknown"),
+                "control_mode": str((dov.get("config") or {}).get("control_mode") or "semi_auto"),
+            }
+        except Exception:
+            pass
+        try:
+            templates_count = len(self.repository.templates_list())
+        except Exception:
+            pass
+
         return {
             "workspace": {
                 "scenario": getattr(self.config, "scenario", ""),
@@ -624,7 +667,10 @@ class PasWebApp:
             "ew": {
                 "latest": ew_lat,
                 "forecast_alert": ew_forecast_alert,
+                "replay_lock": ew_repo.ew_get_replay_lock() if hasattr(ew_repo, "ew_get_replay_lock") else {"locked": False},
             },
+            "dispatch": dispatch_summary,
+            "templates_count": templates_count,
             "alerts": alerts[:20],
             "recent_runs": recent_runs[:20],
         }
@@ -1834,6 +1880,92 @@ class PasWebApp:
                             offset=_int_query(query, "offset", 0, 0, 1_000_000),
                         ),
                     }
+                if parsed.path == "/api/ew/coupling":
+                    from .ew_coupling import load_station_coupling_assets
+                    ws_dir_cur = getattr(self.config, "workspace_directory", None)
+                    snap = ew_repo.ew_snapshot()
+                    latest = snap.get("latest") or {}
+                    coupling = latest.get("coupling") if isinstance(latest.get("coupling"), dict) and latest.get("coupling") else None
+                    assets = load_station_coupling_assets(Path(ws_dir_cur) if ws_dir_cur else None)
+                    # 仅回传耦合绘图所需关键字段，大幅瘦身接口载荷
+                    slim_pts = [
+                        {
+                            "slot_idx": p.get("slot_idx"),
+                            "time_label": p.get("time_label"),
+                            "ambient_temp_c": p.get("ambient_temp_c"),
+                            "load_kw": p.get("load_kw"),
+                            "renewable_kw": p.get("renewable_kw"),
+                            "storage_soc_pct": p.get("storage_soc_pct"),
+                            "electrolyzer_kw": p.get("electrolyzer_kw"),
+                            "fuel_cell_kw": p.get("fuel_cell_kw"),
+                            "h2_level_kg": p.get("h2_level_kg"),
+                            "h2_soc_pct": p.get("h2_soc_pct"),
+                            "heat_demand_kw": p.get("heat_demand_kw"),
+                            "chp_heat_kw": p.get("chp_heat_kw"),
+                            "flex_heat_shed_kw": p.get("flex_heat_shed_kw"),
+                        }
+                        for p in (snap.get("points") or [])
+                    ]
+                    return {
+                        "ok": True,
+                        "data": {
+                            "ew_run_id": snap.get("ew_run_id"),
+                            "latest": latest,
+                            "coupling": coupling or {"enabled": False, "assets": assets, "advices": []},
+                            "assets": assets,
+                            "points": slim_pts,
+                        },
+                    }
+            except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
+                return {"ok": False, "error": str(exc)}
+        # --- 站内 AGC / 能量调度控制指令联动预留（只读查询与协议导出） ---
+        if parsed.path.startswith("/api/dispatch/"):
+            ws_dir_cur = getattr(self.config, "workspace_directory", None)
+            ws_p = Path(ws_dir_cur) if ws_dir_cur else None
+            parts = parsed.path.strip("/").split("/")
+            query = parse_qs(parsed.query)
+            try:
+                if parsed.path == "/api/dispatch/overview":
+                    st_f = query.get("status", ["all"])[0].strip() or "all"
+                    lim = _int_query(query, "limit", 80, 1, 300)
+                    return {"ok": True, "data": self.repository.dispatch_overview(workspace_dir=ws_p, status_filter=st_f, limit=lim)}
+                if len(parts) == 5 and parts[:3] == ["api", "dispatch", "orders"] and parts[4] == "export":
+                    oid = _int_path(parts[3])
+                    if oid is None:
+                        return {"ok": False, "error": "invalid_order_id"}
+                    return {"ok": True, "data": self.repository.dispatch_order_export(oid)}
+            except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
+                return {"ok": False, "error": str(exc)}
+        # --- 多历史典型日模板库（只读查询与导出） ---
+        if parsed.path == "/api/templates" or parsed.path.startswith("/api/templates/"):
+            ws_dir_cur = getattr(self.config, "workspace_directory", None)
+            ws_p = Path(ws_dir_cur) if ws_dir_cur else None
+            parts = parsed.path.strip("/").split("/")
+            query = parse_qs(parsed.query)
+            try:
+                if parsed.path == "/api/templates":
+                    tag_f = query.get("tag", ["all"])[0].strip() or "all"
+                    items = self.repository.templates_list(tag=tag_f)
+                    if not items and query.get("auto_discover", ["1"])[0] == "1" and ws_p is not None and tag_f == "all":
+                        self.repository.templates_discover(ws_p, force_refresh=False)
+                        items = self.repository.templates_list(tag=tag_f)
+                    return {"ok": True, "data": items}
+                if len(parts) == 3 and parts[:2] == ["api", "templates"]:
+                    tid = _int_path(parts[2])
+                    if tid is None:
+                        return {"ok": False, "error": "invalid_template_id"}
+                    tpl = self.repository.templates_get(tid, include_points=True)
+                    if tpl is None:
+                        return {"ok": False, "error": "template_not_found"}
+                    return {"ok": True, "data": tpl}
+                if len(parts) == 4 and parts[:2] == ["api", "templates"] and parts[3] == "export":
+                    tid = _int_path(parts[2])
+                    if tid is None:
+                        return {"ok": False, "error": "invalid_template_id"}
+                    tpl = self.repository.templates_get(tid, include_points=True)
+                    if tpl is None:
+                        return {"ok": False, "error": "template_not_found"}
+                    return {"ok": True, "data": {"schema": "PAS-TYPICAL-DAY-TEMPLATE-V1", **tpl}}
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
                 return {"ok": False, "error": str(exc)}
         # --- 南极气象条件与环境工况耦合只读 API ---
@@ -1852,12 +1984,17 @@ class PasWebApp:
                 return {"ok": True, "data": self._weather_repo().weather_history_list(limit=limit)}
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
                 return {"ok": False, "error": str(exc)}
-        # --- 全平台 SE → LF → CA 链路态势与深度洞察只读 API ---
+        # --- 全平台 SE → LF → CA 链路态势与深度洞察只读 API（2 秒写失效 TTL 缓存） ---
         if parsed.path == "/api/pipeline/status":
             try:
+                now_m = time.monotonic()
+                cached = getattr(self, "_pipeline_cache", None)
+                if cached and (now_m - cached[0]) < 2.0:
+                    return {"ok": True, "data": cached[1]}
                 overview = self._build_pipeline_overview()
                 enriched = platform_insights.enrich_pipeline_status(self, overview)
                 enriched["weather"] = self._weather_summary(include_presets=False)
+                self._pipeline_cache = (now_m, enriched)
                 return {"ok": True, "data": enriched}
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
                 return {"ok": False, "error": str(exc)}
@@ -2179,6 +2316,7 @@ class PasWebApp:
         return {"ok": False, "error": "not_found"}
 
     def api_post(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+        self._invalidate_pipeline_cache()
         if payload is None:
             payload = {}
         if not isinstance(payload, dict):
@@ -2384,6 +2522,101 @@ class PasWebApp:
                     if slot_val is None:
                         return {"ok": False, "error": "invalid_slot_idx"}
                     return {"ok": True, "data": {"deleted": ew_repo.ew_override_delete(slot_val)}}
+            except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
+                return {"ok": False, "error": str(exc)}
+        # --- 站内 AGC / 能量调度控制指令安全审批与下发写接口 ---
+        if path.startswith("/api/dispatch/"):
+            ws_dir_cur = getattr(self.config, "workspace_directory", None)
+            ws_p = Path(ws_dir_cur) if ws_dir_cur else None
+            parts = path.strip("/").split("/")
+            actor = str(payload.get("actor") or "值班调度员").strip() or "值班调度员"
+            try:
+                if path == "/api/dispatch/config":
+                    return {"ok": True, "data": self.repository.dispatch_config_save(payload)}
+                if path == "/api/dispatch/generate":
+                    ew_home = self._ew_repo().ew_home_summary()
+                    ca_ov = self._ca_repo().ca_home_summary() if hasattr(self._ca_repo(), "ca_home_summary") else self._ca_repo().ca_snapshot()
+                    created = self.repository.dispatch_generate_from_analysis(
+                        ew_home=ew_home, ca_overview=ca_ov, workspace_dir=ws_p, actor=actor
+                    )
+                    return {"ok": True, "data": {"created_count": len(created), "orders": created}}
+                if path == "/api/dispatch/orders":
+                    order = self.repository.dispatch_order_create(payload, workspace_dir=ws_p, actor=actor)
+                    self._invalidate_pipeline_cache()
+                    return {"ok": True, "data": order}
+                if path == "/api/dispatch/orders/batch":
+                    raw_ids = payload.get("order_ids") or []
+                    if not isinstance(raw_ids, list) or not raw_ids:
+                        return {"ok": False, "error": "order_ids_required"}
+                    res = self.repository.dispatch_orders_batch_transition(
+                        raw_ids,
+                        action=str(payload.get("action") or ""),
+                        actor=actor,
+                        note=str(payload.get("note") or ""),
+                        workspace_dir=ws_p,
+                    )
+                    self._invalidate_pipeline_cache()
+                    return {"ok": True, "data": res}
+                if len(parts) == 5 and parts[:3] == ["api", "dispatch", "orders"] and parts[4] == "transition":
+                    oid = _int_path(parts[3])
+                    if oid is None:
+                        return {"ok": False, "error": "invalid_order_id"}
+                    res = self.repository.dispatch_order_transition(
+                        oid,
+                        action=str(payload.get("action") or ""),
+                        actor=actor,
+                        note=str(payload.get("note") or ""),
+                        workspace_dir=ws_p,
+                    )
+                    self._invalidate_pipeline_cache()
+                    return {"ok": True, "data": res}
+            except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
+                return {"ok": False, "error": str(exc)}
+        # --- 多历史典型日模板库写接口（挖掘/沉淀/导入/演练/删除） ---
+        if path.startswith("/api/templates/"):
+            ws_dir_cur = getattr(self.config, "workspace_directory", None)
+            ws_p = Path(ws_dir_cur) if ws_dir_cur else None
+            parts = path.strip("/").split("/")
+            try:
+                if path == "/api/templates/discover":
+                    res = self.repository.templates_discover(ws_p, force_refresh=bool(payload.get("force", False)))
+                    return {"ok": True, "data": res}
+                if path == "/api/templates/capture":
+                    ew_home = self._ew_repo().ew_home_summary()
+                    wx_state = self._weather_repo().weather_state_get()
+                    tpl = self.repository.templates_capture(
+                        name=str(payload.get("name") or ""),
+                        tag=str(payload.get("tag") or "custom"),
+                        training_notes=str(payload.get("training_notes") or ""),
+                        ew_home=ew_home,
+                        weather_state=wx_state,
+                    )
+                    return {"ok": True, "data": tpl}
+                if path == "/api/templates/import":
+                    tpl = self.repository.templates_import(payload)
+                    return {"ok": True, "data": tpl}
+                if len(parts) == 4 and parts[:2] == ["api", "templates"] and parts[3] == "replay":
+                    tid = _int_path(parts[2])
+                    if tid is None:
+                        return {"ok": False, "error": "invalid_template_id"}
+                    tpl = self.repository.templates_get(tid, include_points=True)
+                    if tpl is None:
+                        return {"ok": False, "error": "template_not_found"}
+                    res = self._execute_ew_run(source=f"template:{tid}", template_bundle=tpl)
+                    return {
+                        "ok": True,
+                        "data": {
+                            "template": {k: v for k, v in tpl.items() if k != "points"},
+                            "ew_run_id": res.get("ew_run_id"),
+                            "home": self._ew_repo().ew_home_summary(),
+                        },
+                    }
+                if len(parts) == 4 and parts[:2] == ["api", "templates"] and parts[3] == "delete":
+                    tid = _int_path(parts[2])
+                    if tid is None:
+                        return {"ok": False, "error": "invalid_template_id"}
+                    ok_del = self.repository.templates_delete(tid)
+                    return {"ok": True, "data": {"deleted": ok_del}}
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
                 return {"ok": False, "error": str(exc)}
         # --- 在线静态安全分析（CA）写接口 ---

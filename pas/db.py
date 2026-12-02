@@ -3656,10 +3656,12 @@ class Repository:
 
         log_rows = self._rows("SELECT * FROM ca_run_log ORDER BY log_id DESC LIMIT 1")
         latest_log = log_rows[0] if log_rows else None
-        health_hist = self.ca_health_history(limit=120)
+        health_hist = self.ca_health_history(limit=60)
         latest_health = health_hist[-1] if health_hist else None
         if latest and latest_health:
             latest = dict(latest)
+            latest.pop("weather_snapshot_json", None)
+            latest.pop("health_dims_json", None)
             latest["health_score"] = latest_health["health_score"]
             latest["health_grade"] = latest_health["health_grade"]
             latest["health_label"] = latest_health["health_label"]
@@ -3852,9 +3854,11 @@ class Repository:
         for jcol, target_k, fallback in (
             ("weather_snapshot_json", "weather_snapshot", {}),
             ("storage_units_json", "storage_units", []),
+            ("coupling_json", "coupling", {}),
         ):
+            raw_j = latest.pop(jcol, None)
             try:
-                latest[target_k] = json.loads(latest.get(jcol) or "{}")
+                latest[target_k] = json.loads(raw_j or "{}")
             except (TypeError, json.JSONDecodeError):
                 latest[target_k] = fallback
         pts = [
@@ -4027,6 +4031,165 @@ class Repository:
         if counts:
             self.record_dbdef_run(run_id, task_type, record_time, counts)
         return counts
+
+    # ==================== AGC / 能量调度控制指令安全审批联动 ====================
+
+    @synchronized
+    def dispatch_overview(self, *, workspace_dir: Path | None = None, status_filter: str = "all", limit: int = 80) -> dict[str, Any]:
+        from .dispatch_bridge import dispatch_overview
+        conn = self._connection()
+        res = dispatch_overview(conn, workspace_dir=workspace_dir, status_filter=status_filter, limit=limit)
+        conn.commit()
+        return res
+
+    @synchronized
+    def dispatch_config_save(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from .dispatch_bridge import save_dispatch_config
+        conn = self._connection()
+        res = save_dispatch_config(conn, payload)
+        conn.commit()
+        return res
+
+    @synchronized
+    def dispatch_order_create(self, payload: dict[str, Any], *, workspace_dir: Path | None = None, actor: str = "值班调度员") -> dict[str, Any]:
+        from .dispatch_bridge import create_dispatch_order
+        conn = self._connection()
+        res = create_dispatch_order(conn, payload, workspace_dir=workspace_dir, actor=actor)
+        conn.commit()
+        return res
+
+    @synchronized
+    def dispatch_generate_from_analysis(
+        self,
+        *,
+        ew_home: dict[str, Any] | None,
+        ca_overview: dict[str, Any] | None,
+        workspace_dir: Path | None = None,
+        actor: str = "PAS-Engine",
+    ) -> list[dict[str, Any]]:
+        from .dispatch_bridge import generate_orders_from_analysis
+        conn = self._connection()
+        res = generate_orders_from_analysis(
+            conn, ew_home=ew_home, ca_overview=ca_overview, workspace_dir=workspace_dir, actor=actor
+        )
+        conn.commit()
+        return res
+
+    @synchronized
+    def dispatch_order_get(self, order_id: int) -> dict[str, Any] | None:
+        from .dispatch_bridge import get_dispatch_order
+        return get_dispatch_order(self._connection(), order_id)
+
+    @synchronized
+    def dispatch_order_export(self, order_id: int) -> dict[str, Any]:
+        from .dispatch_bridge import build_control_package, get_dispatch_config, get_dispatch_order
+        conn = self._connection()
+        order = get_dispatch_order(conn, order_id)
+        if order is None:
+            raise ValueError(f"未找到控制指令单 #{order_id}")
+        return build_control_package(order, get_dispatch_config(conn))
+
+    @synchronized
+    def dispatch_order_transition(
+        self,
+        order_id: int,
+        *,
+        action: str,
+        actor: str = "值班调度员",
+        note: str = "",
+        workspace_dir: Path | None = None,
+    ) -> dict[str, Any]:
+        from .dispatch_bridge import transition_dispatch_order
+        conn = self._connection()
+        res = transition_dispatch_order(conn, order_id, action=action, actor=actor, note=note, workspace_dir=workspace_dir)
+        conn.commit()
+        return res
+
+    @synchronized
+    def dispatch_orders_batch_transition(
+        self,
+        order_ids: list[int],
+        *,
+        action: str,
+        actor: str = "值班调度员",
+        note: str = "",
+        workspace_dir: Path | None = None,
+    ) -> dict[str, Any]:
+        from .dispatch_bridge import batch_transition_orders
+        conn = self._connection()
+        res = batch_transition_orders(conn, order_ids, action=action, actor=actor, note=note, workspace_dir=workspace_dir)
+        conn.commit()
+        return res
+
+    @synchronized
+    def ew_set_replay_lock(self, template_id: int | None, template_name: str = "") -> dict[str, Any]:
+        from .ew_online import set_ew_replay_lock
+        conn = self._connection()
+        res = set_ew_replay_lock(conn, template_id, template_name)
+        conn.commit()
+        return res
+
+    @synchronized
+    def ew_get_replay_lock(self) -> dict[str, Any]:
+        from .ew_online import get_ew_replay_lock
+        return get_ew_replay_lock(self._connection())
+
+    # ==================== 多历史典型日模板库 ====================
+
+    @synchronized
+    def templates_list(self, *, tag: str = "all") -> list[dict[str, Any]]:
+        from .typical_days import list_templates
+        conn = self._connection()
+        res = list_templates(conn, tag=tag)
+        conn.commit()
+        return res
+
+    @synchronized
+    def templates_get(self, template_id: int, *, include_points: bool = True) -> dict[str, Any] | None:
+        from .typical_days import get_template
+        return get_template(self._connection(), template_id, include_points=include_points)
+
+    @synchronized
+    def templates_discover(self, workspace_dir: Path | None, *, force_refresh: bool = False) -> dict[str, Any]:
+        from .typical_days import discover_typical_days_from_forecast_dbs
+        conn = self._connection()
+        res = discover_typical_days_from_forecast_dbs(conn, workspace_dir, force_refresh=force_refresh)
+        conn.commit()
+        return res
+
+    @synchronized
+    def templates_capture(
+        self,
+        *,
+        name: str,
+        tag: str = "custom",
+        training_notes: str = "",
+        ew_home: dict[str, Any] | None,
+        weather_state: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        from .typical_days import capture_live_snapshot_as_template
+        conn = self._connection()
+        res = capture_live_snapshot_as_template(
+            conn, name=name, tag=tag, training_notes=training_notes, ew_home=ew_home, weather_state=weather_state
+        )
+        conn.commit()
+        return res
+
+    @synchronized
+    def templates_import(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from .typical_days import import_template_json
+        conn = self._connection()
+        res = import_template_json(conn, payload)
+        conn.commit()
+        return res
+
+    @synchronized
+    def templates_delete(self, template_id: int) -> bool:
+        from .typical_days import delete_template
+        conn = self._connection()
+        ok = delete_template(conn, template_id)
+        conn.commit()
+        return ok
 
 
 class RepositoryHub:
@@ -4473,6 +4636,57 @@ class RepositoryHub:
 
     def ew_logs_list(self, **kwargs):
         return self._ew_target().ew_logs_list(**kwargs)
+
+    def _control_target(self) -> Repository:
+        return self.control if self.control is not None else self._ew_target()
+
+    def dispatch_overview(self, **kwargs):
+        return self._control_target().dispatch_overview(**kwargs)
+
+    def dispatch_config_save(self, payload):
+        return self._control_target().dispatch_config_save(payload)
+
+    def dispatch_order_create(self, payload, **kwargs):
+        return self._control_target().dispatch_order_create(payload, **kwargs)
+
+    def dispatch_generate_from_analysis(self, **kwargs):
+        return self._control_target().dispatch_generate_from_analysis(**kwargs)
+
+    def dispatch_order_get(self, order_id):
+        return self._control_target().dispatch_order_get(order_id)
+
+    def dispatch_order_export(self, order_id):
+        return self._control_target().dispatch_order_export(order_id)
+
+    def dispatch_order_transition(self, order_id, **kwargs):
+        return self._control_target().dispatch_order_transition(order_id, **kwargs)
+
+    def dispatch_orders_batch_transition(self, order_ids, **kwargs):
+        return self._control_target().dispatch_orders_batch_transition(order_ids, **kwargs)
+
+    def ew_set_replay_lock(self, template_id, template_name=""):
+        return self._ew_target().ew_set_replay_lock(template_id, template_name)
+
+    def ew_get_replay_lock(self):
+        return self._ew_target().ew_get_replay_lock()
+
+    def templates_list(self, **kwargs):
+        return self._control_target().templates_list(**kwargs)
+
+    def templates_get(self, template_id, **kwargs):
+        return self._control_target().templates_get(template_id, **kwargs)
+
+    def templates_discover(self, workspace_dir, **kwargs):
+        return self._control_target().templates_discover(workspace_dir, **kwargs)
+
+    def templates_capture(self, **kwargs):
+        return self._control_target().templates_capture(**kwargs)
+
+    def templates_import(self, payload):
+        return self._control_target().templates_import(payload)
+
+    def templates_delete(self, template_id):
+        return self._control_target().templates_delete(template_id)
 
     def close(self) -> None:
         if self.control is not None:

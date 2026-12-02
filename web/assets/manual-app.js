@@ -221,7 +221,7 @@
       const imgCnt = host.querySelectorAll('figure.doc-shot img').length;
       const tutCnt = host.querySelectorAll('.doc-tutorial').length;
       if ($('#manual-meta-stats')) {
-        $('#manual-meta-stats').textContent = `${secCnt} 章 · ${imgCnt} 张实景截图 · ${tutCnt} 个实战教学`;
+        $('#manual-meta-stats').textContent = `A4 打印版 · ${secCnt} 章 · ${imgCnt} 张实景截图 · ${tutCnt} 个实战教学`;
       }
       buildToc(host);
     } catch (err) {

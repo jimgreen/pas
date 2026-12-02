@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="ethereal-aurora">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AGC / 调度指令联动 · PAS</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/se-dashboard.css">
+  <link rel="icon" href="data:,">
+  <script src="/assets/theme-registry.js"></script>
+  <script src="/assets/pas-kit.js"></script>
+  <script src="/assets/se-common.js"></script>
+</head>
+<body data-page="/dispatch" class="se-main-body">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">P</span><div><strong>PAS</strong><small data-i18n="brand.sub">在线分析平台</small></div></div>
+      <nav>
+        <a href="/pas-screen.html" data-route="pas-screen">运行大屏</a>
+        <a href="/overview.html" data-route="overview">功能概要</a>
+        <div class="nav-group">
+          <span>分析功能</span>
+          <a href="/se-main.html" data-route="se-root">状态估计 SE</a>
+          <a href="/lf-main.html" data-route="lf-root">潮流分析 LF</a>
+          <a href="/ca-main.html" data-route="ca-root">静态安全 CA</a>
+          <a href="/ew-main.html" data-route="ew-root" class="nav-parent-active">态势预警 EW</a>
+        </div>
+        <div class="nav-group">
+          <span>运行管理</span>
+          <a href="/runs.html" data-route="runs">运行历史</a>
+          <a href="/settings.html" data-route="settings">系统设置</a>
+          <a href="/manual.html" data-route="manual">软件说明书</a>
+        </div>
+      </nav>
+      <div class="sidebar-foot"><span class="status-dot" id="service-dot"></span><span id="service-state">服务检查中</span></div>
+    </aside>
+
+    <main class="main se-main">
+      <header class="se-topbar">
+        <div class="se-title-group">
+          <div class="se-title-row">
+            <h1 data-i18n="title.dispatch">AGC / 调度指令联动</h1>
+            <span id="disp-mode-pill" class="se-pill accent tabular">—</span>
+            <span id="disp-ctx-meta" class="se-run-meta tabular">—</span>
+          </div>
+        </div>
+        <div class="se-top-actions">
+          <button type="button" class="se-btn primary" id="btn-disp-generate" data-i18n="action.generate">从 CA/EW 生成草案</button>
+          <button type="button" class="se-btn ghost" id="btn-disp-new" data-i18n="action.new_order">新建指令</button>
+          <select id="disp-status-filter" class="se-select compact" aria-label="Status Filter">
+            <option value="all" data-i18n="filter.all">全部状态</option>
+            <option value="pending_approval" data-i18n="status.pending_approval">待审批</option>
+            <option value="approved" data-i18n="status.approved">已批准</option>
+            <option value="dispatched" data-i18n="status.dispatched">已签发</option>
+            <option value="dry_run_verified" data-i18n="status.dry_run_verified">仿真校核</option>
+            <option value="draft" data-i18n="status.draft">草案</option>
+            <option value="rejected" data-i18n="status.rejected">已驳回</option>
+            <option value="revoked" data-i18n="status.revoked">已撤销</option>
+          </select>
+          <button type="button" class="se-btn ghost" id="btn-refresh" data-i18n="action.refresh">刷新</button>
+          <select id="theme-select" class="se-select compact" aria-label="Theme"></select>
+          <select id="lang-select" class="se-select compact" aria-label="Language">
+            <option value="zh-CN">中文</option><option value="en-US">EN</option><option value="ru-RU">RU</option>
+          </select>
+        </div>
+      </header>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <div class="se-workspace">
+        <div class="pas-screen-shell disp-shell">
+          <section class="pas-kpi-strip-6" id="disp-kpi-strip"></section>
+
+          <div class="disp-layout">
+            <section class="se-home-panel accent-ctrl">
+              <div class="se-home-panel-head">
+                <h2 data-i18n="panel.orders">安全审批与控制指令队列</h2>
+                <span id="disp-orders-count" class="se-pill neutral tabular">0</span>
+              </div>
+              <div class="disp-batch-bar" id="disp-batch-bar" hidden>
+                <span id="disp-batch-label">已选 0 条指令</span>
+                <div class="se-tool-group">
+                  <button type="button" class="se-btn mini primary" id="btn-batch-approve">批量批准</button>
+                  <button type="button" class="se-btn mini primary" id="btn-batch-dispatch">批量签发/校核</button>
+                  <button type="button" class="se-btn mini danger" id="btn-batch-revoke">批量撤销</button>
+                  <button type="button" class="se-btn mini ghost" id="btn-batch-clear">取消勾选</button>
+                </div>
+              </div>
+              <div class="se-home-panel-body" style="padding:0;min-height:0">
+                <div class="se-table-scroll" style="flex:1;min-height:0">
+                  <table class="se-table compact">
+                    <thead>
+                      <tr>
+                        <th style="width:28px"><input type="checkbox" id="disp-chk-all" aria-label="全选"></th>
+                        <th>#</th>
+                        <th data-i18n="col.source">来源</th>
+                        <th data-i18n="col.device">目标设备</th>
+                        <th data-i18n="col.action">调控动作</th>
+                        <th data-i18n="col.power">现值 → 目标 (kW)</th>
+                        <th data-i18n="col.window">时机</th>
+                        <th data-i18n="col.safety">安全门禁</th>
+                        <th data-i18n="col.status">状态</th>
+                        <th data-i18n="col.ops">审批与联动操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="disp-orders-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <div class="disp-right-col">
+              <section class="se-home-panel accent-stat">
+                <div class="se-home-panel-head">
+                  <h2 data-i18n="panel.policy">联动模式与闭环接口预留</h2>
+                  <button type="button" class="se-btn mini primary" id="btn-disp-save-cfg" data-i18n="action.save">保存策略</button>
+                </div>
+                <div class="se-home-panel-body">
+                  <form id="disp-cfg-form" class="disp-cfg-grid">
+                    <label class="se-field">
+                      <span data-i18n="cfg.mode">控制联动模式</span>
+                      <select name="control_mode">
+                        <option value="dry_run">仿真校核 (Dry-Run)</option>
+                        <option value="semi_auto">人工审批半自动</option>
+                        <option value="closed_loop_reserved">闭环控制接口预留</option>
+                      </select>
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.approval">强制审批门禁</span>
+                      <select name="require_approval">
+                        <option value="1">启用（必经审批）</option>
+                        <option value="0">关闭</option>
+                      </select>
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.dual_review">双人复核门禁</span>
+                      <select name="dual_person_review">
+                        <option value="0">关闭（单人可审批）</option>
+                        <option value="1">启用（发起/批准人分离）</option>
+                      </select>
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.agc_guard">AGC 闭锁硬拦截</span>
+                      <select name="enforce_agc_lock_guard">
+                        <option value="1">启用 (Fail-Closed)</option>
+                        <option value="0">仅警告提示</option>
+                      </select>
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.bounds">物理边界强校核</span>
+                      <select name="enforce_power_bounds">
+                        <option value="1">启用 [p_min, p_max]</option>
+                        <option value="0">关闭</option>
+                      </select>
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.max_shed">单次减载上限(kW)</span>
+                      <input type="number" name="max_load_shed_kw" min="5" max="500" step="1">
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.operator">审批操作员</span>
+                      <input type="text" name="operator_default" placeholder="值班调度员">
+                    </label>
+                    <label class="se-field">
+                      <span data-i18n="cfg.webhook">Webhook 地址（可选）</span>
+                      <input type="url" name="webhook_url" placeholder="http://127.0.0.1:9000/api/agc/command">
+                    </label>
+                  </form>
+                </div>
+              </section>
+
+              <section class="se-home-panel accent-meas" style="flex:1;min-height:130px">
+                <div class="se-home-panel-head">
+                  <div class="se-tab-strip" role="tablist">
+                    <button type="button" class="se-tab active" data-disp-tab="devices" data-i18n="tab.devices">AGC/Schedule 可控台账</button>
+                    <button type="button" class="se-tab" data-disp-tab="audits" data-i18n="tab.audits">安全审计留痕</button>
+                  </div>
+                  <span id="disp-right-meta" class="se-muted tabular">—</span>
+                </div>
+                <div id="disp-panel-devices" class="se-table-scroll" style="flex:1;min-height:0">
+                  <table class="se-table compact">
+                    <thead>
+                      <tr><th>设备</th><th>系统</th><th>边界 (kW)</th><th>现值</th><th>门禁态</th></tr>
+                    </thead>
+                    <tbody id="disp-devices-tbody"></tbody>
+                  </table>
+                </div>
+                <div id="disp-panel-audits" class="se-table-scroll" style="flex:1;min-height:0" hidden>
+                  <table class="se-table compact">
+                    <thead>
+                      <tr><th>时间</th><th>单号</th><th>操作员</th><th>动作</th><th>记录</th></tr>
+                    </thead>
+                    <tbody id="disp-audits-tbody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 新建调控指令弹窗 -->
+  <div class="pas-modal" id="disp-create-modal" hidden role="dialog" aria-modal="true" aria-label="新建调控指令">
+    <div class="pas-modal-card">
+      <div class="pas-modal-head">
+        <span data-i18n="modal.new_title">新建控制指令草案</span>
+        <button type="button" class="se-btn mini ghost" id="disp-create-close">关闭</button>
+      </div>
+      <form id="disp-create-form" class="disp-cfg-grid">
+        <label class="se-field span-full">
+          <span>目标设备</span>
+          <select name="device_name" id="disp-new-device" required></select>
+          <span class="disp-bounds-hint" id="disp-new-bounds-hint">—</span>
+        </label>
+        <label class="se-field">
+          <span>调控动作类型</span>
+          <select name="action_type" id="disp-new-action">
+            <option value="shed_flexible_load">柔性负荷削峰/减载</option>
+            <option value="start_diesel">柴发提前并网/增出力</option>
+            <option value="start_fuel_cell">燃料电池 CHP 启机补能</option>
+            <option value="start_electrolyzer">电制氢装置消纳制氢</option>
+            <option value="adjust_storage">储能充放电策略微调</option>
+          </select>
+        </label>
+        <label class="se-field">
+          <span>目标功率 (kW)</span>
+          <input type="number" name="target_kw" id="disp-new-target" step="0.1" required>
+        </label>
+        <label class="se-field">
+          <span>执行时机</span>
+          <input type="text" name="effective_window" value="立即">
+        </label>
+        <label class="se-field">
+          <span>优先级</span>
+          <select name="priority">
+            <option value="critical">危急</option>
+            <option value="high" selected>高</option>
+            <option value="medium">中</option>
+          </select>
+        </label>
+        <label class="se-field span-full">
+          <span>调度原因</span>
+          <input type="text" name="reason" placeholder="例如：EW 预测储能 18:30 触底，提前启动柴发接续">
+        </label>
+        <div class="pas-modal-foot span-full">
+          <button type="button" class="se-btn ghost" id="disp-create-cancel">取消</button>
+          <button type="submit" class="se-btn primary" id="disp-create-submit">提交至审批队列</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 高危操作二次确认模态框 -->
+  <div class="pas-modal" id="disp-confirm-modal" hidden role="dialog" aria-modal="true" aria-label="安全确认">
+    <div class="pas-modal-card danger">
+      <div class="pas-modal-head"><span id="disp-confirm-title">安全操作确认</span></div>
+      <div id="disp-confirm-body" class="pas-modal-body"></div>
+      <label class="se-field">
+        <span>审批/执行备注</span>
+        <input type="text" id="disp-confirm-note" placeholder="可选填写操作说明">
+      </label>
+      <div class="pas-modal-foot">
+        <button type="button" class="se-btn ghost" id="disp-confirm-cancel">取消</button>
+        <button type="button" class="se-btn danger" id="disp-confirm-ok">确认执行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 标准控制协议报文在线预览抽屉 -->
+  <div class="pas-modal" id="disp-pkg-modal" hidden role="dialog" aria-modal="true" aria-label="控制报文预览">
+    <div class="pas-modal-card wide">
+      <div class="pas-modal-head">
+        <span id="disp-pkg-title">标准控制协议报文 (PAS-AGC-SCHEDULE-CTRL-V1)</span>
+        <button type="button" class="se-btn mini ghost" id="disp-pkg-close">关闭</button>
+      </div>
+      <pre class="pas-json-pre" id="disp-pkg-pre"></pre>
+      <div class="pas-modal-foot">
+        <button type="button" class="se-btn ghost" id="disp-pkg-copy">复制 JSON</button>
+        <button type="button" class="se-btn primary" id="disp-pkg-download">下载 .json</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/dispatch-app.js"></script>
+</body>
+</html>

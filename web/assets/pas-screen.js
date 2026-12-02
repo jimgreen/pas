@@ -300,25 +300,43 @@
     /* ===== 上层卡 4：极地气象与态势预警 EW ===== */
     const w = d.weather || {};
     const c = w.coupling || {};
-    const ew = st.lastEw;
+    const ew = (d.ew && d.ew.latest) || st.lastEw;
     const wCls = w.alert_level === 'extreme' ? 'bad' : (w.alert_level === 'warning' ? 'warn' : (w.alert_level === 'advisory' ? 'neutral' : 'ok'));
     const hasSurv = ew?.green_survival_hours != null && Number.isFinite(Number(ew.green_survival_hours));
+    const hasChp = ew?.chp_survival_hours != null && Number.isFinite(Number(ew.chp_survival_hours));
     const survTxt = hasSurv
-      ? (Number(ew.green_survival_capped) === 1 ? `≥${num(ew.green_survival_hours, 1)} h` : `${num(ew.green_survival_hours, 2)} h`)
+      ? (hasChp
+        ? `${num(ew.green_survival_hours, 1)} / ${num(ew.chp_survival_hours, 1)} h`
+        : (Number(ew.green_survival_capped) === 1 ? `≥${num(ew.green_survival_hours, 1)} h` : `${num(ew.green_survival_hours, 2)} h`))
       : `${num(c.storage_avail_pct, 0)}% 电池`;
     const survCls = hasSurv
-      ? (Number(ew.green_survival_capped) === 1 || Number(ew.green_survival_hours) >= 24 ? 'ok' : (Number(ew.green_survival_hours) >= 12 ? 'accent' : 'warn'))
+      ? ((hasChp && Number(ew.chp_survival_hours) >= 24) || Number(ew.green_survival_capped) === 1 || Number(ew.green_survival_hours) >= 24 ? 'ok' : (Number(ew.green_survival_hours) >= 12 ? 'accent' : 'warn'))
       : 'accent';
 
+    // 更新顶栏调度审批角标与典型日计数
+    const dispBtn = $('#btn-ov-dispatch');
+    if (dispBtn && d.dispatch) {
+      const pend = Number(d.dispatch.pending_approval || 0);
+      dispBtn.textContent = pend > 0 ? `调度审批 (${pend})` : '调度审批';
+      dispBtn.className = `se-btn ${pend > 0 ? 'primary' : 'ghost'}`;
+    }
+    const tplBtn = $('#btn-ov-templates');
+    if (tplBtn && d.templates_count != null) {
+      tplBtn.textContent = d.templates_count > 0 ? `典型日 (${d.templates_count})` : '典型日';
+    }
+
     if ($('#ov-wx-pill')) {
-      $('#ov-wx-pill').textContent = w.polar_regime_label ? `${w.polar_regime_label} · ${w.alert_label || '适宜'}` : '南极工况';
-      $('#ov-wx-pill').className = `se-pill ${wCls}`;
+      const isTplMode = ew?.forecast_source === 'typical_day_template';
+      $('#ov-wx-pill').textContent = isTplMode
+        ? `离线演练 · ${ew.scenario_label || '典型日'}`
+        : (w.polar_regime_label ? `${w.polar_regime_label} · ${w.alert_label || '适宜'}` : '南极工况');
+      $('#ov-wx-pill').className = `se-pill ${isTplMode ? 'accent' : wCls}`;
     }
     kit?.renderStageKv('ov-wx-kv', [
       ['sun', '辐照 / 风速', w.irradiance_wm2 != null ? `${num(w.irradiance_wm2, 0)} / ${num(w.wind_speed_ms, 1)}m/s` : '—', 'accent'],
       ['temp', '气温 / 吹雪', w.ambient_temp_c != null ? `${num(w.ambient_temp_c, 1)}℃ · ${w.snow_icing_label || '晴'}` : '—', wCls === 'bad' ? 'bad' : (wCls === 'warn' ? 'warn' : '')],
       ['wind', '风 / 光可发', c.wind_avail_kw != null ? `${num(c.wind_avail_kw, 0)} / ${num(c.pv_avail_kw, 0)} kW` : '—', 'ok'],
-      ['leaf', hasSurv ? '绿电维生时长' : '电池可用率', survTxt, survCls],
+      ['leaf', hasChp ? '电储 / CHP维生' : (hasSurv ? '绿电维生时长' : '电池可用率'), survTxt, survCls],
     ]);
 
     /* ===== 中层左饼图：SE 量测补齐率 ===== */
@@ -535,6 +553,10 @@
   if (window.PAS_KIT?.createPoller) {
     window.PAS_KIT.createPoller(() => loadScreen().catch(() => {}), 15000, { useSSE: true });
   } else {
-    setInterval(() => { if (!document.hidden) loadScreen().catch(() => {}); }, 10000);
+    if (window.PAS_KIT?.createPoller) {
+      window.PAS_KIT.createPoller(() => loadScreen(), 10000);
+    } else {
+      setInterval(() => { if (!document.hidden) loadScreen().catch(() => {}); }, 10000);
+    }
   }
 })();

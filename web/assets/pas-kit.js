@@ -30,7 +30,9 @@
     { path: '/ew-main.html', title: '态势预警 EW · 主画面', en: 'EW Dashboard', ru: 'EW Главная', cat: '页面' },
     { path: '/ew-scenario.html', title: '态势预警 EW · 态势推演', en: 'EW Scenario Evolution', ru: 'EW Эволюция режимов', cat: '页面' },
     { path: '/ew-risks.html', title: '态势预警 EW · 风险预警', en: 'EW Risk Alerts', ru: 'EW Риски', cat: '页面' },
-    { path: '/ew-green.html', title: '态势预警 EW · 绿电维生', en: 'EW Green Autonomy', ru: 'EW Зелёная автономность', cat: '页面' },
+    { path: '/ew-green.html', title: '态势预警 EW · 绿电维生与氢能热电耦合', en: 'EW Green & H2-CHP Autonomy', ru: 'EW Автономность и H2-ТЭЦ', cat: '页面' },
+    { path: '/dispatch.html', title: '态势预警 EW · AGC / 能量调度指令联动', en: 'AGC & Dispatch Bridge', ru: 'Шлюз АРЧМ / Диспетчер', cat: '页面' },
+    { path: '/templates.html', title: '态势预警 EW · 多历史典型日模板库', en: 'Typical-Day Template Library', ru: 'Типовые сутки (тренажёр)', cat: '页面' },
     { path: '/ew-config.html', title: '态势预警 EW · 参数与预测源配置', en: 'EW Params & Forecast Sources', ru: 'EW Параметры и прогнозы', cat: '页面' },
     { path: '/ew-logs.html', title: '态势预警 EW · 运行日志', en: 'EW Logs & History', ru: 'EW Журнал и история', cat: '页面' },
     { path: '/runs.html', title: '运行管理 · 运行历史', en: 'Run History', ru: 'История запусков', cat: '运行管理' },
@@ -1921,6 +1923,8 @@
         { id: 'ew-scenario', href: '/ew-scenario.html', label: { 'zh-CN': '态势推演', 'en-US': 'Scenario Sim', 'ru-RU': 'Моделирование' } },
         { id: 'ew-risks', href: '/ew-risks.html', label: { 'zh-CN': '风险预警', 'en-US': 'Risk Alerts', 'ru-RU': 'Риски' } },
         { id: 'ew-green', href: '/ew-green.html', label: { 'zh-CN': '绿电维生', 'en-US': 'Green Autonomy', 'ru-RU': 'Автономность' } },
+        { id: 'dispatch', href: '/dispatch.html', label: { 'zh-CN': '调度联动', 'en-US': 'AGC Dispatch', 'ru-RU': 'Шлюз АРЧМ' } },
+        { id: 'templates', href: '/templates.html', label: { 'zh-CN': '典型日演练', 'en-US': 'Typical Days', 'ru-RU': 'Типовые сутки' } },
         { id: 'ew-config', href: '/ew-config.html', label: { 'zh-CN': '参数与预测源', 'en-US': 'Params & Forecast', 'ru-RU': 'Параметры' } },
         { id: 'ew-logs', href: '/ew-logs.html', label: { 'zh-CN': '运行日志', 'en-US': 'Logs', 'ru-RU': 'Журнал' } },
       ],
@@ -3612,12 +3616,53 @@
     });
   }
 
+  function createPoller(fn, intervalMs = 10000) {
+    let inFlight = false;
+    let timer = null;
+    const run = async () => {
+      if (inFlight || document.hidden) return;
+      inFlight = true;
+      try {
+        await fn();
+      } catch {
+        /* 后台轮询静默忽略瞬时网络错误 */
+      } finally {
+        inFlight = false;
+      }
+    };
+    timer = setInterval(run, Math.max(1000, Number(intervalMs) || 10000));
+    const onVis = () => { if (!document.hidden) run(); };
+    document.addEventListener('visibilitychange', onVis);
+    return {
+      trigger: run,
+      stop: () => {
+        if (timer) { clearInterval(timer); timer = null; }
+        document.removeEventListener('visibilitychange', onVis);
+      },
+    };
+  }
+
+  let _actionNoticeTimer = null;
+  function showActionNotice(text, href = '', linkLabel = '立即查看 →', isErr = false) {
+    const el = document.getElementById('notice');
+    if (!el) return;
+    el.className = isErr ? 'notice error' : 'notice ok';
+    el.innerHTML = href
+      ? `<span>${esc(text)}</span> <a class="se-btn mini primary" style="margin-left:8px" href="${esc(href)}">${esc(linkLabel)}</a>`
+      : esc(text);
+    el.hidden = false;
+    clearTimeout(_actionNoticeTimer);
+    _actionNoticeTimer = setTimeout(() => { el.hidden = true; }, href ? 6500 : 3800);
+  }
+
   window.PAS_KIT = {
     tmbIcons: TMB_ICONS,
     renderStageKv,
     renderCoreRingPie,
     renderPieStats,
     renderDualAxisCurve,
+    createPoller,
+    showActionNotice,
     openCommandPalette,
     openDeviceDrawer,
     openDiffModal,

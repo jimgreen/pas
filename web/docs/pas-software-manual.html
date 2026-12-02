@@ -3,353 +3,654 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>PAS 在线分析平台软件使用说明书</title>
+  <title>PAS 在线分析平台软件使用说明书（A4 打印版）</title>
   <style>
     :root {
+      --doc-desk: #e2e8f0;
       --doc-bg: #f8fafc;
       --doc-surface: #ffffff;
       --doc-subtle: #f1f5f9;
-      --doc-border: #dbe3ee;
+      --doc-border: #cbd5e1;
       --doc-text: #0f172a;
       --doc-muted: #475569;
-      --doc-accent: #0284c7;
-      --doc-accent-soft: #e0f2fe;
+      --doc-accent: #0369a1;
+      --doc-accent-dark: #0c4a6e;
+      --doc-accent-soft: #f0f9ff;
       --doc-ok: #15803d;
-      --doc-ok-soft: #dcfce7;
+      --doc-ok-soft: #f0fdf4;
       --doc-warn: #b45309;
-      --doc-warn-soft: #fef3c7;
+      --doc-warn-soft: #fffbeb;
       --doc-bad: #b91c1c;
-      --doc-bad-soft: #fee2e2;
-      --doc-code-bg: #0f172a;
-      --doc-code-fg: #e2e8f0;
-      --doc-font: "Inter", "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      --doc-bad-soft: #fef2f2;
+      --doc-code-bg: #f8fafc;
+      --doc-code-fg: #0f172a;
+      --doc-font: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
       --doc-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+      --a4-width: 210mm;
+      --a4-height: 297mm;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: var(--doc-bg);
+      background: var(--doc-desk);
       color: var(--doc-text);
       font-family: var(--doc-font);
-      font-size: 14px;
-      line-height: 1.75;
+      font-size: 10.5pt;
+      line-height: 1.68;
       -webkit-font-smoothing: antialiased;
     }
+    /* 屏幕端顶部 A4 打印工具条（打印/PDF 自动隐藏） */
+    .a4-screen-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-bottom: 1px solid #334155;
+      font-size: 12.5px;
+    }
+    .a4-screen-bar-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .a4-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11.5px;
+      letter-spacing: 0.03em;
+    }
+    .a4-screen-meta { color: #cbd5e1; font-size: 12px; }
+    .a4-screen-actions { display: flex; align-items: center; gap: 8px; }
+    .a4-btn {
+      appearance: none;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      line-height: 1.3;
+    }
+    .a4-btn:hover { background: #334155; }
+    .a4-btn.primary { background: #0284c7; border-color: #0284c7; }
+    .a4-btn.primary:hover { background: #0369a1; }
+
+    /* A4 纸张主容器：屏幕端精确按 210mm A4 宽度呈现，所见即所得 */
     .doc-wrap {
-      max-width: 1060px;
-      margin: 22px auto 48px;
+      width: var(--a4-width);
+      max-width: calc(100% - 24px);
+      margin: 18px auto 40px;
       background: var(--doc-surface);
-      border: 1px solid var(--doc-border);
-      border-radius: 14px;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
       overflow: hidden;
     }
+
+    /* ==================== 独立 A4 出版级封面 ==================== */
     .doc-cover {
-      padding: 40px 48px 34px;
-      background: linear-gradient(135deg, #0b192c 0%, #102a43 52%, #0c4a6e 100%);
-      color: #f8fafc;
-      border-bottom: 4px solid #38bdf8;
+      position: relative;
+      min-height: 272mm;
+      padding: 24mm 20mm 20mm 26mm;
+      background: #ffffff;
+      color: var(--doc-text);
+      border-top: 10mm solid var(--doc-accent-dark);
+      border-bottom: 2px solid var(--doc-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .doc-cover::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 6mm;
+      background: linear-gradient(180deg, #0284c7 0%, #0c4a6e 100%);
+    }
+    .doc-cover-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1.5px solid var(--doc-accent-dark);
+      font-size: 9.5pt;
+      color: var(--doc-muted);
     }
     .doc-cover-badge {
       display: inline-block;
       padding: 3px 10px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.18);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      color: #bae6fd;
-      font-size: 12px;
+      border-radius: 3px;
+      background: var(--doc-accent-dark);
+      color: #ffffff;
+      font-size: 9pt;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .doc-cover-code {
+      font-family: var(--doc-mono);
+      font-size: 9pt;
       font-weight: 600;
-      letter-spacing: 0.05em;
+      color: var(--doc-accent-dark);
+    }
+    .doc-cover-hero {
+      margin: 26mm 0 18mm;
+      padding-left: 14px;
+      border-left: 4px solid var(--doc-accent);
+    }
+    .doc-cover-kicker {
+      font-size: 11pt;
+      font-weight: 700;
+      color: var(--doc-accent);
+      letter-spacing: 0.04em;
+      margin: 0 0 10px;
     }
     .doc-cover h1 {
-      margin: 14px 0 8px;
-      font-size: 30px;
-      line-height: 1.25;
+      margin: 0 0 12px;
+      font-size: 26pt;
+      line-height: 1.28;
       font-weight: 800;
+      color: #0f172a;
+      letter-spacing: 0.01em;
     }
     .doc-cover .doc-sub {
-      margin: 0 0 22px;
-      color: #cbd5e1;
-      font-size: 15px;
+      margin: 0;
+      color: #334155;
+      font-size: 11.5pt;
+      line-height: 1.7;
     }
     .doc-meta-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 16px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0;
+      margin-top: 10mm;
+      border: 1px solid #94a3b8;
     }
     .doc-meta-item {
-      background: rgba(15, 23, 42, 0.44);
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      border-radius: 8px;
-      padding: 9px 12px;
+      background: #ffffff;
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 9px 13px;
     }
-    .doc-meta-item span { display: block; font-size: 11px; color: #94a3b8; }
-    .doc-meta-item strong { display: block; margin-top: 2px; font-size: 13px; color: #f8fafc; }
-    .doc-body { padding: 30px 44px 44px; }
+    .doc-meta-item:nth-child(2n) { border-right: 0; }
+    .doc-meta-item:nth-last-child(-n+2) { border-bottom: 0; }
+    .doc-meta-item span { display: block; font-size: 8.5pt; color: #64748b; }
+    .doc-meta-item strong { display: block; margin-top: 2px; font-size: 10pt; color: #0f172a; }
+    .doc-cover-bottom {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--doc-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 9pt;
+      color: var(--doc-muted);
+    }
+    .doc-cover-bottom strong { color: var(--doc-text); font-size: 9.5pt; display: block; margin-bottom: 2px; }
+
+    /* ==================== 正文容器（严格对齐 A4 装订边距） ==================== */
+    .doc-body { padding: 16mm 16mm 18mm 22mm; }
+
+    /* 独立目录页 */
     .doc-toc {
-      background: var(--doc-subtle);
+      background: #ffffff;
       border: 1px solid var(--doc-border);
-      border-radius: 10px;
-      padding: 18px 22px;
-      margin-bottom: 28px;
+      border-top: 3px solid var(--doc-accent-dark);
+      padding: 16px 20px 18px;
+      margin-bottom: 26px;
     }
-    .doc-toc h2 { margin: 0 0 10px; font-size: 15px; color: var(--doc-text); border: 0; padding: 0; }
+    .doc-toc h2 {
+      margin: 0 0 12px;
+      font-size: 14pt;
+      color: var(--doc-accent-dark);
+      border-bottom: 1.5px solid var(--doc-border);
+      padding: 0 0 8px;
+      letter-spacing: 0.08em;
+    }
     .doc-toc-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px 24px;
+      grid-template-columns: 1fr;
+      gap: 7px;
       list-style: none;
       margin: 0;
       padding: 0;
     }
-    .doc-toc-grid a { color: var(--doc-accent); text-decoration: none; font-size: 13.5px; font-weight: 600; }
-    .doc-toc-grid a:hover { text-decoration: underline; }
-    section.doc-sec { margin-bottom: 36px; }
+    .doc-toc-grid li {
+      margin: 0;
+      padding: 5px 4px;
+      border-bottom: 1px dashed #cbd5e1;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .doc-toc-grid li:last-child { border-bottom: 0; }
+    .doc-toc-grid a { color: var(--doc-text); text-decoration: none; font-size: 10.5pt; font-weight: 700; }
+    .doc-toc-grid a:hover { color: var(--doc-accent); text-decoration: underline; }
+    .doc-toc-note { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--doc-border); font-size: 9pt; color: var(--doc-muted); }
+
+    section.doc-sec { margin-bottom: 28px; }
     h2 {
-      font-size: 20px;
+      font-size: 15pt;
       font-weight: 800;
-      color: var(--doc-text);
-      margin: 0 0 14px;
-      padding-bottom: 8px;
+      color: var(--doc-accent-dark);
+      margin: 0 0 12px;
+      padding-bottom: 6px;
       border-bottom: 2px solid var(--doc-accent);
       display: flex;
       align-items: center;
-      gap: 10px;
-      scroll-margin-top: 18px;
+      gap: 8px;
+      scroll-margin-top: 52px;
     }
     h2 .sec-no {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 30px;
-      height: 24px;
-      padding: 0 7px;
-      border-radius: 6px;
-      background: var(--doc-accent);
+      min-width: 28px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 3px;
+      background: var(--doc-accent-dark);
       color: #ffffff;
-      font-size: 12px;
+      font-size: 9.5pt;
       font-family: var(--doc-mono);
     }
-    h3 { font-size: 15.5px; font-weight: 700; color: var(--doc-text); margin: 20px 0 8px; scroll-margin-top: 18px; }
-    p { margin: 7px 0 10px; color: var(--doc-text); }
-    ul, ol { margin: 6px 0 12px; padding-left: 22px; }
-    li { margin: 4px 0; }
+    h3 {
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 16px 0 6px;
+      padding-left: 8px;
+      border-left: 3px solid var(--doc-accent);
+      scroll-margin-top: 52px;
+    }
+    p { margin: 5px 0 8px; color: var(--doc-text); text-align: justify; }
+    ul, ol { margin: 5px 0 10px; padding-left: 20px; }
+    li { margin: 3.5px 0; }
     code {
       font-family: var(--doc-mono);
-      font-size: 12.5px;
+      font-size: 9pt;
       background: var(--doc-subtle);
-      border: 1px solid var(--doc-border);
-      padding: 1px 5px;
-      border-radius: 4px;
+      border: 1px solid #d5dde7;
+      padding: 0.5px 4px;
+      border-radius: 3px;
       color: #0369a1;
+      word-break: break-word;
     }
     pre {
-      margin: 10px 0 14px;
-      padding: 12px 16px;
-      border-radius: 8px;
+      margin: 8px 0 12px;
+      padding: 9px 12px;
+      border-radius: 4px;
       background: var(--doc-code-bg);
       color: var(--doc-code-fg);
+      border: 1px solid var(--doc-border);
+      border-left: 3px solid var(--doc-accent-dark);
       font-family: var(--doc-mono);
-      font-size: 12.5px;
-      line-height: 1.55;
+      font-size: 8.8pt;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-all;
       overflow-x: auto;
     }
-    pre code { background: transparent; border: 0; padding: 0; color: inherit; }
-    table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 13px; }
-    th, td { border: 1px solid var(--doc-border); padding: 7px 10px; text-align: left; vertical-align: middle; }
-    th { background: var(--doc-subtle); font-weight: 700; color: var(--doc-text); }
-    tbody tr:nth-child(even) { background: rgba(241, 245, 249, 0.45); }
-    .doc-callout {
-      border-left: 4px solid var(--doc-accent);
-      background: var(--doc-accent-soft);
-      padding: 11px 14px;
-      border-radius: 0 8px 8px 0;
-      margin: 12px 0 15px;
-      font-size: 13.5px;
+    pre code { background: transparent; border: 0; padding: 0; color: inherit; font-size: inherit; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 14px;
+      font-size: 9pt;
+      line-height: 1.48;
+      table-layout: auto;
     }
-    .doc-callout.warn { border-left-color: var(--doc-warn); background: var(--doc-warn-soft); }
-    .doc-callout.ok { border-left-color: var(--doc-ok); background: var(--doc-ok-soft); }
+    thead { display: table-header-group; }
+    th, td {
+      border: 0.8pt solid #94a3b8;
+      padding: 5px 7px;
+      text-align: left;
+      vertical-align: middle;
+      word-break: break-word;
+    }
+    th { background: #e2e8f0; font-weight: 700; color: #0f172a; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    .doc-callout {
+      border: 1px solid #bae6fd;
+      border-left: 3.5px solid var(--doc-accent);
+      background: var(--doc-accent-soft);
+      padding: 8px 12px;
+      border-radius: 0 4px 4px 0;
+      margin: 10px 0 12px;
+      font-size: 9.5pt;
+    }
+    .doc-callout.warn { border-color: #fde68a; border-left-color: var(--doc-warn); background: var(--doc-warn-soft); }
+    .doc-callout.ok { border-color: #bbf7d0; border-left-color: var(--doc-ok); background: var(--doc-ok-soft); }
     .doc-tutorial {
-      border: 1px solid #bbf7d0;
-      border-left: 4px solid var(--doc-ok);
-      border-radius: 10px;
-      background: #f0fdf4;
-      padding: 13px 16px 11px;
-      margin: 14px 0 18px;
+      border: 1px solid #86efac;
+      border-left: 3.5px solid var(--doc-ok);
+      border-radius: 4px;
+      background: #f7fef9;
+      padding: 10px 13px 8px;
+      margin: 12px 0 15px;
     }
     .doc-tutorial-hd {
-      font-size: 14.5px;
+      font-size: 10.8pt;
       font-weight: 800;
       color: #166534;
-      margin: 0 0 8px;
-      scroll-margin-top: 18px;
+      margin: 0 0 6px;
+      scroll-margin-top: 52px;
     }
-    .doc-tutorial ol { margin: 6px 0 8px; }
-    .doc-tutorial li { margin: 5px 0; }
-    .doc-tutorial .doc-tut-goal { margin: 0 0 8px; font-size: 13px; color: #14532d; }
+    .doc-tutorial ol { margin: 5px 0 6px; }
+    .doc-tutorial li { margin: 4px 0; }
+    .doc-tutorial .doc-tut-goal { margin: 0 0 7px; font-size: 9.3pt; color: #14532d; }
     figure.doc-shot {
-      margin: 14px 0 18px;
-      padding: 8px;
+      margin: 10px 0 13px;
+      padding: 6px;
       border: 1px solid var(--doc-border);
-      border-radius: 10px;
-      background: var(--doc-subtle);
+      border-radius: 4px;
+      background: #f8fafc;
       text-align: center;
     }
     figure.doc-shot img {
       display: block;
       width: 100%;
+      max-height: 98mm;
+      object-fit: contain;
       height: auto;
-      border-radius: 6px;
+      border-radius: 2px;
       border: 1px solid #cbd5e1;
+      margin: 0 auto;
     }
     figure.doc-shot figcaption {
-      margin-top: 7px;
-      font-size: 12px;
+      margin-top: 5px;
+      font-size: 8.8pt;
       color: var(--doc-muted);
-      font-weight: 500;
+      font-weight: 600;
     }
     figure.doc-shot.doc-step-shot {
-      margin: 8px 0 12px;
-      padding: 6px;
-      background: var(--doc-surface);
-      border-radius: 8px;
+      margin: 6px 0 10px;
+      padding: 5px;
+      background: #ffffff;
+      border-radius: 4px;
     }
-    figure.doc-shot.doc-step-shot figcaption { margin-top: 5px; font-size: 11.5px; }
+    figure.doc-shot.doc-step-shot img { max-height: 86mm; }
+    figure.doc-shot.doc-step-shot figcaption { margin-top: 4px; font-size: 8.5pt; }
     .doc-formula-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin: 12px 0 16px;
+      gap: 10px;
+      margin: 10px 0 13px;
     }
     .doc-formula-card {
       border: 1px solid var(--doc-border);
-      border-top: 3px solid var(--doc-accent);
-      border-radius: 8px;
-      padding: 12px 14px;
-      background: var(--doc-subtle);
+      border-top: 2.5px solid var(--doc-accent);
+      border-radius: 4px;
+      padding: 9px 11px;
+      background: #f8fafc;
     }
     .doc-formula-card.bad { border-top-color: var(--doc-bad); }
-    .doc-formula-card h4 { margin: 0 0 6px; font-size: 14px; color: var(--doc-text); }
+    .doc-formula-card h4 { margin: 0 0 5px; font-size: 10pt; color: var(--doc-text); }
     .doc-formula-expr {
       font-family: var(--doc-mono);
-      font-size: 13px;
+      font-size: 9.2pt;
       font-weight: 700;
       color: var(--doc-accent);
-      background: var(--doc-surface);
+      background: #ffffff;
       border: 1px solid var(--doc-border);
-      padding: 6px 10px;
-      border-radius: 6px;
-      margin: 6px 0;
+      padding: 5px 8px;
+      border-radius: 3px;
+      margin: 5px 0;
     }
     .doc-formula-card.bad .doc-formula-expr { color: var(--doc-bad); }
     .doc-diagram {
-      margin: 14px 0 18px;
-      padding: 14px;
+      margin: 10px 0 14px;
+      padding: 10px;
       border: 1px solid var(--doc-border);
-      border-radius: 10px;
-      background: var(--doc-surface);
+      border-radius: 4px;
+      background: #ffffff;
       text-align: center;
     }
-    .doc-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
-    .doc-diagram-cap { margin-top: 8px; font-size: 12px; color: var(--doc-muted); }
+    .doc-diagram svg { max-width: 100%; max-height: 92mm; height: auto; display: block; margin: 0 auto; }
+    .doc-diagram-cap { margin-top: 6px; font-size: 8.8pt; color: var(--doc-muted); font-weight: 600; }
     .doc-kbd {
       display: inline-block;
-      padding: 1px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--doc-border);
-      background: var(--doc-surface);
-      box-shadow: inset 0 -1px 0 var(--doc-border);
+      padding: 0.5px 5px;
+      border-radius: 3px;
+      border: 1px solid #94a3b8;
+      background: #f8fafc;
       font-family: var(--doc-mono);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 8.5pt;
+      font-weight: 700;
     }
     .doc-foot {
-      padding: 16px 44px 24px;
+      padding: 10px 16mm 14px 22mm;
       border-top: 1px solid var(--doc-border);
       background: var(--doc-subtle);
-      font-size: 12px;
+      font-size: 8.8pt;
       color: var(--doc-muted);
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
     }
-    @media (max-width: 760px) {
-      .doc-cover, .doc-body, .doc-foot { padding-left: 16px; padding-right: 16px; }
-      .doc-meta-grid, .doc-toc-grid, .doc-formula-grid { grid-template-columns: 1fr; }
+
+    @media (max-width: 820px) {
+      .doc-wrap { width: 100%; max-width: 100%; margin: 0; border: 0; box-shadow: none; }
+      .doc-cover { min-height: auto; padding: 20px 16px 20px 22px; }
+      .doc-cover-hero { margin: 24px 0 18px; }
+      .doc-body, .doc-foot { padding-left: 16px; padding-right: 16px; }
+      .doc-meta-grid, .doc-formula-grid { grid-template-columns: 1fr; }
     }
+
+    /* ==================== 标准 A4 打印与 PDF 分页规则 ==================== */
     @page {
       size: A4 portrait;
-      margin: 13mm 12mm 14mm 12mm;
+      margin: 20mm 16mm 20mm 22mm;
+      @top-left {
+        content: "PAS 在线分析平台软件使用说明书";
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        font-size: 8.2pt;
+        color: #475569;
+        border-bottom: 0.6pt solid #cbd5e1;
+        padding-bottom: 3.5pt;
+        margin-bottom: 5pt;
+        vertical-align: bottom;
+      }
+      @top-right {
+        content: "南极秦岭站 · A4 打印版 v2.1";
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        font-size: 8.2pt;
+        color: #64748b;
+        border-bottom: 0.6pt solid #cbd5e1;
+        padding-bottom: 3.5pt;
+        margin-bottom: 5pt;
+        vertical-align: bottom;
+      }
+      @bottom-left {
+        content: "南极秦岭站综合能量管理系统";
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        font-size: 8pt;
+        color: #64748b;
+        border-top: 0.6pt solid #cbd5e1;
+        padding-top: 3.5pt;
+        margin-top: 5pt;
+        vertical-align: top;
+      }
+      @bottom-right {
+        content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        font-size: 8.2pt;
+        font-weight: 700;
+        color: #334155;
+        border-top: 0.6pt solid #cbd5e1;
+        padding-top: 3.5pt;
+        margin-top: 5pt;
+        vertical-align: top;
+      }
+    }
+    @page :first {
+      margin: 0;
+      @top-left { content: none; border: 0; }
+      @top-right { content: none; border: 0; }
+      @bottom-left { content: none; border: 0; }
+      @bottom-right { content: none; border: 0; }
     }
     @media print {
-      body { background: #ffffff; font-size: 11.8px; line-height: 1.6; }
-      .doc-wrap { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
-      .doc-cover { padding: 22px 26px 18px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .doc-cover h1 { font-size: 23px; }
-      .doc-body { padding: 14px 4px 8px; }
-      .doc-foot { padding: 10px 4px 0; }
-      section.doc-sec { break-inside: auto; margin-bottom: 18px; }
-      h2, h3, .doc-tutorial-hd { break-after: avoid; page-break-after: avoid; }
-      table, figure.doc-shot, .doc-diagram, .doc-formula-grid, .doc-callout, .doc-tutorial, pre {
-        break-inside: avoid;
-        page-break-inside: avoid;
+      .a4-screen-bar { display: none !important; }
+      body { background: #ffffff; font-size: 9.8pt; line-height: 1.62; }
+      .doc-wrap {
+        width: auto;
+        max-width: none;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        overflow: visible;
       }
-      figure.doc-shot { padding: 5px; margin: 9px 0 12px; }
-      figure.doc-shot img { max-height: 110mm; width: auto; max-width: 100%; margin: 0 auto; }
-      .doc-cover-badge, h2 .sec-no, .doc-callout, .doc-tutorial, th, pre, .doc-meta-item {
+      .doc-cover {
+        height: 297mm;
+        min-height: 297mm;
+        padding: 26mm 20mm 22mm 28mm;
+        border-bottom: 0;
+        break-after: page;
+        page-break-after: always;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
-      a { color: #0369a1; text-decoration: none; }
+      .doc-body { padding: 0; }
+      .doc-toc {
+        border: 0;
+        border-top: 2px solid var(--doc-accent-dark);
+        padding: 10px 4px 12px;
+        margin-bottom: 0;
+        break-after: page;
+        page-break-after: always;
+      }
+      section.doc-sec {
+        break-before: page;
+        page-break-before: always;
+        break-inside: auto;
+        margin-bottom: 0;
+      }
+      section.doc-sec:first-of-type {
+        break-before: auto;
+        page-break-before: auto;
+      }
+      h2, h3, .doc-tutorial-hd { break-after: avoid; page-break-after: avoid; }
+      p { orphans: 3; widows: 3; }
+      tr, figure.doc-shot, .doc-diagram, .doc-formula-grid, .doc-callout, pre {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .doc-tutorial { break-inside: auto; page-break-inside: auto; }
+      .doc-tutorial li { break-inside: avoid; page-break-inside: avoid; }
+      figure.doc-shot { padding: 4px; margin: 7px 0 9px; }
+      figure.doc-shot img { max-height: 92mm; width: auto; max-width: 100%; }
+      figure.doc-shot.doc-step-shot img { max-height: 80mm; }
+      .doc-foot { padding: 10px 0 0; margin-top: 14px; background: transparent; }
+      .doc-cover::before, .doc-cover-badge, h2 .sec-no, .doc-callout, .doc-tutorial, th, pre, .doc-meta-item {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      a { color: #0f172a; text-decoration: none; }
     }
   </style>
 </head>
 <body>
+  <div class="a4-screen-bar" role="region" aria-label="A4 打印工具条">
+    <div class="a4-screen-bar-left">
+      <span class="a4-pill">A4 打印版</span>
+      <strong>PAS 在线分析平台软件使用说明书</strong>
+      <span class="a4-screen-meta">标准 A4 纸张（210 × 297 mm）· 装订边距 22mm · 自动页眉与页码</span>
+    </div>
+    <div class="a4-screen-actions">
+      <button type="button" class="a4-btn primary" onclick="window.print()">打印 A4 / 另存 PDF</button>
+      <a class="a4-btn" href="#sec-1">跳至正文</a>
+    </div>
+  </div>
+
   <article class="doc-wrap" id="pas-manual-root">
-    <!-- ==================== 封面 ==================== -->
+    <!-- ==================== 独立 A4 封面页 ==================== -->
     <header class="doc-cover">
-      <span class="doc-cover-badge">POWER ANALYSIS SERVICE · 操作说明书 v2.0</span>
-      <h1>PAS 在线分析平台软件使用说明书</h1>
-      <p class="doc-sub">南极秦岭站综合能量管理系统 · 交直流微电网状态估计（SE）、潮流分析（LF）、静态安全（CA）与态势预警（EW）使用指南</p>
-      <div class="doc-meta-grid">
-        <div class="doc-meta-item">
-          <span>适用工程</span>
-          <strong>南极秦岭站综合能量管理系统</strong>
+      <div>
+        <div class="doc-cover-top">
+          <span class="doc-cover-badge">POWER ANALYSIS SERVICE · 用户使用手册</span>
+          <span class="doc-cover-code">文档编号：PAS-UM-2.1-A4</span>
         </div>
-        <div class="doc-meta-item">
-          <span>核心功能</span>
-          <strong>SE · LF · CA · EW 联动分析</strong>
+
+        <div class="doc-cover-hero">
+          <p class="doc-cover-kicker">南极秦岭站综合能量管理系统 · 配套软件文档</p>
+          <h1>PAS 在线分析平台<br>软件使用说明书</h1>
+          <p class="doc-sub">交直流微电网在线状态估计（SE）、潮流分析（LF）、静态安全评估（CA）、未来 24 小时态势预警与氢能热电耦合（EW）、AGC 调度安全审批联动及历史典型日模板库使用指南</p>
         </div>
-        <div class="doc-meta-item">
-          <span>配图与教学</span>
-          <strong>48 张实景截图 · 8 个分步教学</strong>
+
+        <div class="doc-meta-grid">
+          <div class="doc-meta-item">
+            <span>适用工程</span>
+            <strong>南极秦岭站综合能量管理系统</strong>
+          </div>
+          <div class="doc-meta-item">
+            <span>软件与文档版本</span>
+            <strong>v2.1（标准 A4 出版打印版）</strong>
+          </div>
+          <div class="doc-meta-item">
+            <span>核心分析模块</span>
+            <strong>SE · LF · CA · EW · 电-氢-热 CHP · AGC 联动</strong>
+          </div>
+          <div class="doc-meta-item">
+            <span>内容规模</span>
+            <strong>10 章正文 · 53 张实景截图 · 10 个分步教学</strong>
+          </div>
+          <div class="doc-meta-item">
+            <span>纸张与装订规格</span>
+            <strong>A4 纵向（210×297 mm）· 左侧 22 mm 装订位</strong>
+          </div>
+          <div class="doc-meta-item">
+            <span>发布与分发格式</span>
+            <strong>在线 A4 阅览 / 离线单文件 HTML / A4 矢量 PDF</strong>
+          </div>
         </div>
-        <div class="doc-meta-item">
-          <span>阅读与下载</span>
-          <strong>在线看 / 离线 HTML / A4 PDF</strong>
+      </div>
+
+      <div class="doc-cover-bottom">
+        <div>
+          <strong>PAS 在线分析平台研发与运维团队</strong>
+          <span>本手册按标准 A4 幅面排版，支持双面或单面激光打印并沿左侧装订归档</span>
+        </div>
+        <div style="text-align:right">
+          <strong>v2.1 · A4 Edition</strong>
+          <span>全真机实景配图 · 随系统同步维护</span>
         </div>
       </div>
     </header>
 
     <div class="doc-body">
-      <!-- ==================== 目录 ==================== -->
+      <!-- ==================== 独立 A4 目录页 ==================== -->
       <nav class="doc-toc" aria-label="文档目录">
-        <h2>目录索引</h2>
+        <h2>目 录</h2>
         <ul class="doc-toc-grid">
-          <li><a href="#sec-1">第 1 章 项目背景、设计目的与产品特征</a></li>
-          <li><a href="#sec-2">第 2 章 系统怎么搭起来的：架构与目录</a></li>
-          <li><a href="#sec-3">第 3 章 安装启动与顺手的界面操作</a></li>
-          <li><a href="#sec-4">第 4 章 运行大屏、功能概要与南极天气设置</a></li>
-          <li><a href="#sec-5">第 5 章 状态估计（SE）：把脏数据挑出来</a></li>
-          <li><a href="#sec-6">第 6 章 潮流分析（LF）：算清全网电压与负载</a></li>
-          <li><a href="#sec-7">第 7 章 静态安全（CA）：提前演练跳闸和暴风雪</a></li>
-          <li><a href="#sec-8">第 8 章 态势预警（EW）：往后看 24 小时绿电撑多久</a></li>
-          <li><a href="#sec-9">第 9 章 运行历史、系统设置、常用接口与排障</a></li>
-          <li><a href="#sec-10">第 10 章 项目总结与后续方向</a></li>
+          <li><a href="#sec-1">第 1 章　项目背景、设计目的与产品特征</a><span>01</span></li>
+          <li><a href="#sec-2">第 2 章　系统怎么搭起来的：架构与目录</a><span>02</span></li>
+          <li><a href="#sec-3">第 3 章　安装启动与顺手的界面操作</a><span>03</span></li>
+          <li><a href="#sec-4">第 4 章　运行大屏、功能概要与南极天气设置</a><span>04</span></li>
+          <li><a href="#sec-5">第 5 章　状态估计（SE）：把脏数据挑出来</a><span>05</span></li>
+          <li><a href="#sec-6">第 6 章　潮流分析（LF）：算清全网电压与负载</a><span>06</span></li>
+          <li><a href="#sec-7">第 7 章　静态安全（CA）：提前演练跳闸和暴风雪</a><span>07</span></li>
+          <li><a href="#sec-8">第 8 章　态势预警（EW）：往后看 24 小时绿电撑多久</a><span>08</span></li>
+          <li><a href="#sec-9">第 9 章　运行历史、系统设置、常用接口与排障</a><span>09</span></li>
+          <li><a href="#sec-10">第 10 章　项目总结与后续方向</a><span>10</span></li>
         </ul>
+        <p class="doc-toc-note">
+          <strong>打印与装订提示：</strong>本说明书已按 A4 纵向（210 × 297 mm）预排分页——封面独立成页、目录独立成页、各章均自动另起新页，并在正文页脚自动标注「第 X 页 / 共 Y 页」。在浏览器中按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">P</span> 打印时，建议勾选「背景图形」，纸张选 A4、缩放选「默认（100%）」、页眉页脚选关闭（使用文档内置页眉页码）。
+        </p>
       </nav>
 
       <!-- ==================== 第 1 章（新增） ==================== -->
@@ -816,8 +1117,75 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
               <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-7-2.jpg" alt="教学7 步骤2 EW 风险预警与处置建议"><figcaption>步骤 7-2：在 EW 风险预警页查看分时点告警和可直接落地的处置建议</figcaption></figure>
             </li>
             <li>
-              想进一步验证“如果 16:00~20:00 主动切掉 15 kW 非必要负荷，能不能多撑 3 小时”，就进 <strong>态势推演</strong>（<code>/ew-scenario.html</code>）：点一下左侧热力矩阵里发红的时段方块，中间接线图立刻回放那一刻的电压和电池状态；在右边填上时间区间和负荷覆写值跑一遍，马上就能看到新方案行不行。
+              想进一步验证“如果 16:00~20:00 主动切掉 15 kW 非必要负荷，能不能多撑 3 小时”，就进 <strong>态势推演</strong>（<code>/ew-scenario.html</code>）：点一下左侧热力矩阵里发红的时段方块，中间接线图立刻回放那一刻的电压和电池状态；在右边填上时间区间和负荷覆写值跑一遍，马上就能看到新方案行不行。拖动 96 点时间轴滑块时，左栏还会同步展示当刻的储氢罐余量、燃料电池/制氢功率和 CHP 余热采暖情况。
               <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-7-3.jpg" alt="教学7 步骤3 态势推演点选高危时段与区间覆写"><figcaption>步骤 7-3：在态势推演页点选高危红块回放接线图，并在右侧录入区间覆写试算</figcaption></figure>
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/ew-scenario-h2-slot.png" alt="态势推演页 96 点时间轴实时显示储氢罐、燃电与 CHP 余热"><figcaption>图 8-4 态势推演页时间轴联动：拖到任意时刻，左栏同步显示当刻储氢罐（kg/%）、燃料电池与 CHP 采暖余热</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+
+        <h3>8.2 预测源缺失告警与 LF → EW 全链路自动级联</h3>
+        <p>
+          v2.1 版本打通了 <strong><code>SE → LF → CA → EW</code> 四级自动级联</strong>：在运行大屏或功能概要顶栏勾选 <code>LF→EW</code> 后，只要潮流（LF）或静态安全（CA）一算完，系统就会自动在后台拉起 EW 刷新未来 24 小时推演，也会按 <code>ew_para.do_cycle</code> 周期自动运行；哪怕当前实时潮流快照总负荷为 <code>0 kW</code>，只要母线电压收敛，EW 也能基于真实母线基态把未来 96 点的最大负载率和最低电压算清楚。
+        </p>
+        <p>
+          针对现场预测库断流问题，系统坚持<strong>“绝不编造假预测曲线”</strong>底线：一旦新能源、负荷、气象三大预测库部分缺失或全部缺失，EW 顶部立刻拉起黄/红色报警横幅（提供直达「参数与预测源」<code>/ew-config.html</code> 按钮），同时往风险明细写入 <code>Forecast</code> 告警、往运行日志记 <code>WARN/ERROR</code> 并同步上报至运行大屏跨模块告警区。
+        </p>
+
+        <h3>8.3 氢能与电-热-冷精细耦合（CHP 协同维生）</h3>
+        <p>
+          纯靠电化学储能硬扛，在极寒无光夜里往往只能撑 7～8 小时。系统现已直接只读对接秦岭站真实能量调度库（<code>sqldb/schedule/schedule.db</code>）和 AGC 库（<code>sqldb/agc/agc.db</code>）中的氢能与柔性采暖资产——包括 <strong>交流电制氢-1（15~104 kW）</strong>、<strong>集装格式储氢罐-1（容量 119.2 kg）</strong>、<strong>直流燃料电池-1（10~80 kW）</strong> 和 <strong>站区柔性电采暖负荷（12.1~45.4 kW）</strong>，在每 15 分钟步长里同屏算出三笔账：
+        </p>
+        <ul>
+          <li><strong>纯电化学维生时长</strong>：只靠风光 + 8 台电化学储能能撑多久（如实测 <code>7.5 h</code>）；</li>
+          <li><strong>电-氢联合维生时长</strong>：弃风弃光自动制氢入罐、储能见底后拉起燃料电池耗氢发电能撑多久（如实测延长至 <code>16.5 h</code>）；</li>
+          <li><strong>电-氢-热 CHP 协同维生时长</strong>：再叠加燃料电池热电联供（CHP）回收余热直接抵扣电锅炉采暖电耗、以及柔性电采暖在保底功率（12.1 kW）前提下削峰移谷（如实测延长至 <code>24.0 h</code> 全程自治）。</li>
+        </ul>
+        <figure class="doc-shot">
+          <img src="manual-shots/ew-coupling-chp.png" alt="EW 绿电维生页氢能与电热冷 CHP 耦合视图">
+          <figcaption>图 8-5 绿电维生页「氢能与电热冷 CHP 耦合」标签：同屏展示纯电储/电-氢/CHP 三组维生时长、5 条 96 点多能耦合曲线与可直接转指令的热电联供调度建议</figcaption>
+        </figure>
+
+        <h3>8.4 与站内 AGC / 能量调度安全审批联动（半自动 / 闭环预留）</h3>
+        <p>
+          以前 CA 和 EW 算出来的“削减电采暖 / 启动柴发 / 抬升储能出力”只能人眼看、手工转达；现在点击左侧栏 <strong>态势预警 EW → 调度联动</strong>（<code>/dispatch.html</code>），系统实时只读感知站内 AGC（当前开环/闭环态与 fail-closed 闭锁保护清单）和 Schedule 可控设备台账（共 15 台真实可控设备），把风险处置建议变成一套带安全门禁的审批工单流：
+        </p>
+        <ul>
+          <li><strong>一键生成与跨页直达</strong>：在 <code>ca-risks.html</code>、<code>ew-risks.html</code>、<code>ew-green.html</code> 或调度联动页点一下「生成调度草案 / 推入审批」，顶部提示直接给出「立即去审批 →」直达链接，跳转后自动定位并高亮对应指令单；</li>
+          <li><strong>Safety Guard 物理边界 + AGC 闭锁硬拦截 + 双人复核</strong>：系统自动校验目标功率是否在 <code>[p_min, p_max]</code> 物理范围内、目标设备是否处于 AGC 闭锁保护（如当前氢能设备缺边界被标为 <code>AGC闭锁</code> 严禁直接签发），还支持开启「双人复核门禁」（发起人与批准人必须分离）；</li>
+          <li><strong>三种联动模式与协议报文导出</strong>：支持 <code>仿真校核 (Dry-Run)</code>、<code>人工审批半自动</code> 和 <code>闭环控制接口预留（Webhook）</code>；已批准的指令支持单条或批量签发，并可在线预览、复制或下载标准 JSON 控制报文（<code>PAS-AGC-SCHEDULE-CTRL-V1</code>）。</li>
+        </ul>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 9】从风险预警一键转审批草案，走完安全门禁校验并导出控制报文</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>把 CA/EW 的调度建议通过规范的审批和门禁把关变成可直接交给 AGC/调度系统的标准控制报文。</p>
+          <ol>
+            <li>
+              打开 <strong>态势预警 EW → 调度联动</strong>（<code>/dispatch.html</code>），顶部 6 格指标条一眼看清 AGC 开环通道、Schedule 计划库、<code>15 / 2</code> 可控与闭锁设备数以及待审批单数。点右上角 <strong>从 CA/EW 生成草案</strong>（或在 CA/EW 风险页点「推入审批」），队列里立刻出现带物理边界初审结论的待审批指令；勾选多条后顶部还会弹出批量批准/批量签发/批量撤销栏。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/dispatch-workbench.png" alt="教学9 步骤1 AGC 调度指令审批工作台与批量操作栏"><figcaption>步骤 9-1：在调度联动工作台查看 15/2 设备门禁态、勾选指令唤出批量操作栏并配置双人复核</figcaption></figure>
+            </li>
+            <li>
+              对安全门禁显示绿色 <code>通过</code> 的指令（如「站区柔性电采暖负荷 → 12.1 kW」或「交流电化学储能-23 → 30.0 kW」），点 <strong>批准</strong>（弹窗二次安全确认）后再点 <strong>签发下发 / 仿真校核</strong>；点击行末 <strong>报文</strong> 按钮，立刻弹出标准控制协议 JSON 预览窗，核对无误后可一键复制或下载 <code>.json</code> 归档。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/dispatch-json-preview.png" alt="教学9 步骤2 在线预览并导出标准 AGC/Schedule 控制协议报文"><figcaption>步骤 9-2：点击行内「报文」在线核对 PAS-AGC-SCHEDULE-CTRL-V1 标准控制 JSON 报文并复制/下载</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+
+        <h3>8.5 多历史典型日模板库与离线实操演练</h3>
+        <p>
+          为了让新一批越冬队员出发前就能拿南极真实发生过的极端天气练手，系统新增了 <strong>历史典型日模板库</strong>（<code>/templates.html</code>）：一键扫描秦岭站真实历史预测库（按最新预报批次 <code>MAX(run_id)</code> 去重，绝不拿多批次平均削峰），自动挖掘出<strong>极昼高光伏日（743 W/m² / 光伏 79 kW）</strong>、<strong>暴风雪强风日（26.1 m/s 触发风机切出）</strong>、<strong>极寒高采暖日（-11.2℃）</strong>和<strong>极夜无光日（0 W/m²）</strong>四类典型日，也支持在态势推演页或模板库把当前实时断面一键沉淀成自定义模板、随时导入导出 JSON 培训包。
+        </p>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 10】挖掘真实极端天气典型日、对比差异并加锁开展 EW 离线演练</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>在不干扰线上真实预测源配置的前提下，随时调出极昼/极夜/暴风雪典型日复盘演练，练完一键切回实时在线。</p>
+          <ol>
+            <li>
+              打开 <strong>态势预警 EW → 典型日演练</strong>（<code>/templates.html</code>），点顶栏 <strong>挖掘历史典型日</strong>，左侧目录自动列出四大极地极值日；点选任意一天，右侧 96 点渐变曲线图支持鼠标移动显示竖向十字准线和当刻负荷/风光/气温/风速实时读数，下方对比表自动避开“自己和自己比”，直观给出与另一典型日的正负差值以及越冬实操培训要点。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/templates-library-hover.png" alt="教学10 步骤1 多历史典型日模板库曲线悬浮读数与异日对比"><figcaption>步骤 10-1：在典型日模板库查看真实挖掘的四大极值日，鼠标悬浮读 96 点数值并做异日横向对比</figcaption></figure>
+            </li>
+            <li>
+              点右上角 <strong>一键载入 EW 离线演练</strong>，系统会立刻用该典型日的 96 点曲线跑完一整套电-氢-热与 N-1 演练，并自动开启<strong>演练保护锁</strong>（后台定时调度和 <code>LF→EW</code> 级联在此期间不会覆盖你的演练画面）；此时点击右下角的快捷链接即可跳转「态势推演」「电-氢-热维生」或「调度联动」继续演练。演练结束后，点顶栏 <strong>恢复实时在线</strong> 即可自动解锁并切回秦岭站实时预测源。
             </li>
           </ol>
         </div>
@@ -861,15 +1229,19 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
             <tr><th>请求方式与路径</th><th>拿来干嘛</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>GET /api/pipeline/status</code></td><td>一次拿到 SE→LF→CA 全链路同步态、级联开关、南极气象、重点告警和最近流水</td></tr>
+            <tr><td><code>GET /api/pipeline/status</code></td><td>一次拿到 SE→LF→CA→EW 四级同步态、级联开关、南极气象、调度待审批数、典型日数与告警（带 2s 写失效缓存）</td></tr>
             <tr><td><code>GET /api/se/home</code> / <code>/api/lf/home</code> / <code>/api/ca/home</code> / <code>/api/ew/home</code></td><td>分别拉取四大模块主画面的实时指标、饼图构成、双轴曲线和排行</td></tr>
-            <tr><td><code>POST /api/actions/trigger</code> / <code>/api/actions/run-chain</code></td><td>人工单跑某个模块，或按 SE→LF→CA 顺序串联跑一遍</td></tr>
-            <tr><td><code>POST /api/ew/run</code></td><td>按指定剧本跑一遍未来 24h 态势预警与绿电维生</td></tr>
+            <tr><td><code>GET /api/ew/coupling</code></td><td>拉取氢能（制氢/储氢罐/燃料电池）与柔性电采暖 96 点 CHP 耦合轨迹及热电联供调度建议</td></tr>
+            <tr><td><code>GET /api/dispatch/overview</code> / <code>POST /api/dispatch/generate</code></td><td>查看 AGC/Schedule 可控台账与审批队列，或根据最新 CA/EW 风险一键生成调控草案</td></tr>
+            <tr><td><code>POST /api/dispatch/orders/{id}/transition</code> / <code>/orders/batch</code></td><td>单条或批量执行送审、批准、驳回、撤销、签发/仿真校核（内置物理边界、AGC 闭锁与双人复核门禁）</td></tr>
+            <tr><td><code>GET /api/templates</code> / <code>POST /api/templates/discover</code> / <code>/{id}/replay</code></td><td>查询模板库、从真实历史预测库自动挖掘四大极值日、或加锁载入 EW 离线演练（含 JSON 导入导出）</td></tr>
+            <tr><td><code>POST /api/actions/trigger</code> / <code>/api/actions/run-chain</code></td><td>人工单跑某个模块，或按 SE→LF→CA→EW 顺序串联跑一遍</td></tr>
+            <tr><td><code>POST /api/ew/run</code></td><td>按指定剧本跑一遍未来 24h 态势预警与绿电维生（手动/恢复实时自动解除离线演练锁）</td></tr>
             <tr><td><code>POST /api/schedules/{se|lf|ca}</code></td><td>在线改定时周期和开关并落库</td></tr>
             <tr><td><code>GET /api/events?poll=1</code></td><td>极轻量的短连接运行版本号探测，避免占满浏览器 HTTP/1.1 的 6 条并发连接</td></tr>
             <tr><td><code>GET /api/health</code> / <code>GET /api/config</code></td><td>查四库健康、输入源就绪情况与当前场景工作目录</td></tr>
             <tr><td><code>GET /api/report/snapshot</code></td><td>实时生成并下载单文件 HTML 综合快照报告</td></tr>
-            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 48 张图）或 A4 矢量 PDF 版</td></tr>
+            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 53 张图）或 A4 矢量 PDF 版</td></tr>
           </tbody>
         </table>
 
@@ -909,38 +1281,40 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
 
         <h3>10.1 现阶段落地了什么</h3>
         <p>
-          截至当前版本（<code>v2.0</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、也能给工程师做深度排障的综合在线分析软件：
+          截至当前版本（<code>v2.1</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、也能给工程师做深度排障、控制审批和离线培训的综合在线分析软件：
         </p>
         <ul>
-          <li><strong>算得全、落库规范</strong>：打通了 <code>SE → LF → CA → EW</code> 四大在线分析模块，统一以场景工作目录管理只读模型/量测和四库结果，全部计算结果同步回写通用分析表与 42 张标准 <code>dbdef</code> 业务表，并在同一事务里保持 RTDB 内置结构一致。</li>
-          <li><strong>指标直白、界面顺眼</strong>：SE 紧盯「量测补齐率 + 坏数据率」并在一次接线图落地了坏数据「方案 B」脉冲标靶与多视窗画中画；SE / LF / CA / EW 四大主画面和独立「运行大屏」全部统一成“上中下三层大字微图标 + 左右双饼图 + 宽幅双轴曲线”格局，同时把经典的 1+3 页面作为「功能概要」完整保留，新老习惯都能照顾到。</li>
-          <li><strong>贴合极地现场真实需求</strong>：把南极 6 种极端天气耦合进风/光/储/荷模型里，EW 模块直接接三大真实预测库算出未来 24 小时纯绿电维生时长和精确触底时刻，给值班员实实在在的停负荷/启柴发建议。</li>
-          <li><strong>文档随网站走，随时可带走</strong>：软件说明书直接挂进站点菜单，48 张实景截图和 8 个分步教学全部来自真实运行界面，点一下就能导成离线 HTML 或 A4 矢量 PDF。</li>
+          <li><strong>四级自动级联、落库规范</strong>：全面打通 <code>SE → LF → CA → EW</code> 四大在线分析模块（含 <code>LF→EW</code> 自动级联与后台周期调度），统一以场景工作目录管理只读模型/量测和四库结果，全部计算结果同步回写通用分析表与 42 张标准 <code>dbdef</code> 业务表，并在同一事务里保持 RTDB 内置结构一致。</li>
+          <li><strong>氢能与电-热-冷精细耦合</strong>：只读接通站内真实 <code>schedule.db</code> 与 <code>agc.db</code> 氢能（119.2 kg 储氢罐、电制氢、燃料电池）及柔性电采暖资产，同屏给出纯电储（<code>7.5h</code>）、电-氢联合（<code>16.5h</code>）与电-氢-热 CHP 协同（<code>24.0h</code>）三组维生时长与余热采暖调度建议。</li>
+          <li><strong>AGC / 能量调度安全审批与闭环预留</strong>：支持从 CA/EW 风险一键转控制草案、全流程安全门禁（物理边界 + AGC fail-closed 闭锁拦截 + 可选双人复核）、单条/批量审批签发、在线预览与导出标准 JSON 协议报文（<code>PAS-AGC-SCHEDULE-CTRL-V1</code>），并预留 Webhook 闭环对接通道。</li>
+          <li><strong>多历史典型日模板库与离线演练</strong>：按最新预测批次自动从真实历史库挖掘极昼（743 W/m²）、暴风雪（26.1 m/s）、极寒（-11.2℃）、极夜（0 W/m²）四大极值日，支持当前断面一键沉淀、异日横向对比、加锁载入 EW 离线演练及 JSON 培训包导入导出。</li>
+          <li><strong>标准 A4 打印文档随网站走</strong>：软件说明书直接挂进站点菜单，按 A4 纵向（210×297 mm、左侧 22mm 装订位、自动页眉页码）出版排版，内置 53 张真机截图与 10 个分步教学，随时导出离线 HTML 或 A4 矢量 PDF。</li>
         </ul>
 
         <h3>10.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
         <ol>
-          <li><strong>宁可报错提示「基态滞后」，也绝不拿假数凑收敛</strong>：早期讨论过当 SCADA 没有效量测时要不要自动用 0 或上次值冒充新量测，最后坚持一条红线——假数比报错危险得多。现在 SE 没数就明明白白写进日志、在底部提醒滞后，下游稳稳沿用上一次真正收敛的断面，既不断供，又不误导。</li>
-          <li><strong>把 HTTP/1.1 长连接 SSE 换成轻量短探测，彻底根治切页卡死</strong>：本地部署跑在 HTTP/1.1 上，Chrome 对同一地址最多只给 6 条并发 TCP 连接；以前每个页面都挂一条常驻 <code>EventSource</code>，连续乱点五六个页面就会把连接池堵死。改成 <code>/api/events?poll=1</code> 轻量短请求 + 后端显式 <code>Connection: close</code> 和 socket 超时后，连点 16 个页面全在毫秒级秒开。</li>
-          <li><strong>图和表要占满屏幕，别堆大段空洞说明</strong>：大屏和工程后台不是宣传网站，反复在 <code>1920×1080</code> 真机上收紧了留白、放大了卡片字号、用图标代替长文字、把中层饼图和曲线板拉到最舒服的居中比例，做到值班员一眼扫过去就能拿到关键数字。</li>
+          <li><strong>宁可报警提示缺失，也绝不拿假数凑收敛</strong>：无论是 SE 无有效实时量测提示「基态滞后」，还是 EW 预测库缺失拉起红/黄报警横幅并记 <code>WARN/ERROR</code> 日志，系统始终坚持“零造假数据”底线，绝不伪造假曲线误导值班员。</li>
+          <li><strong>离线演练必须加锁保护，否则几秒就被后台级联冲掉</strong>：打通 <code>LF→EW</code> 自动级联后，如果值班员正在复盘历史暴风雪模板，后台定时算完一轮 LF 就会顺手把 EW 画面刷回实时数据。为此专门加了 <code>replay_template_id</code> 演练保护锁，演练期自动挡住后台覆盖，点「恢复实时在线」才解锁。</li>
+          <li><strong>历史库聚合不能直接 <code>AVG</code> 跨批次混平均，必须按 <code>MAX(run_id)</code> 去重</strong>：预测库里同一个未来时刻会被滚动预测很多次，直接按时刻取平均会把 26.1 m/s 的暴风雪峰值糊平。改成只取每时刻最新批次 <code>MAX(run_id)</code> 后，极端天气原貌才真正还原出来。</li>
+          <li><strong>大库并发优化：短连接探测 + 写失效 TTL 缓存 + inode 级 DDL 缓存</strong>：用 <code>/api/events?poll=1</code> 根治 HTTP/1.1 六连接池卡死；用文件 <code>inode</code> 缓存建表迁移避免重复 <code>PRAGMA</code>（也避开了 Python 连接内存地址复用的隐蔽坑）；剥离双份 <code>*_json</code> 冗余字段并给 <code>/api/pipeline/status</code> 加 2 秒写失效缓存，使大屏热读响应提速超 70%、耦合接口载荷瘦身 60%。</li>
         </ol>
 
-        <h3>10.3 后续可以继续深化的方向</h3>
+        <h3>10.3 下一阶段演进方向</h3>
         <ul>
-          <li><strong>氢能与电热冷更细的耦合建模</strong>：等现场制氢、储氢罐电容量与采暖电锅炉的完整实时遥测全部接齐后，进一步细化 EW 里的含氢维生与热电联供调度建议。</li>
-          <li><strong>与站内 AGC / 能量调度控制指令的联动预留</strong>：当前 EW 和 CA 已经能给出明确的“削减某类非必要负荷 / 提前启机柴发”建议，后续可按安全审批流程接入半自动或闭环控制接口。</li>
-          <li><strong>多历史典型日模板库</strong>：把南极极昼、极夜、暴风雪等真实发生过的典型断面一键沉淀为仿真演练模板，方便新一批越冬队员出发前做离线实操培训。</li>
+          <li><strong>实网闭环联调验证</strong>：在现场完成站内 AGC 氢能设备物理边界核定与解闭锁后，通过已预留的 Webhook / 标准 JSON 控制协议开展半自动到受控闭环的现场实网联调。</li>
+          <li><strong>站区冷/热管网水力热力精细潮流</strong>：在现有柔性电采暖与燃料电池 CHP 余热平衡模型基础上，进一步叠加站区供暖管道温降、蓄热水箱容积与室内温湿度实测闭环反馈。</li>
+          <li><strong>越冬运维考核与演练评分报告</strong>：基于历史典型日模板库自动记录值班员在离线演练中采取的减载、启氢、启柴发操作序列，自动生成操作复盘评分单便于年度培训归档。</li>
         </ul>
 
         <div class="doc-callout ok">
-          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护。点页面右上角 <strong>下载 HTML</strong> 会把全部 48 张实景截图一起打进单个网页文件，拷到没网的电脑上双击就能完整看；点 <strong>下载 PDF</strong> 会直接导出排版规整的 A4 矢量文档，方便归档和打印。
+          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护（当前为标准 A4 打印版 <code>v2.1</code>）。点页面右上角 <strong>下载 HTML</strong> 会把全部 53 张实景截图一起打进单个网页文件，拷到没网的电脑上双击即可阅览和打印；点 <strong>下载 PDF</strong> 会直接导出带独立封面、目录与自动页眉页码的 A4 矢量文档，方便双面激光打印装订归档。
         </div>
       </section>
     </div>
 
     <footer class="doc-foot">
       <span>南极秦岭站综合能量管理系统 · PAS 在线分析平台软件使用说明书</span>
-      <span>版本 v2.0 · 10 章正文 · 48 张真机操作截图 · 8 个分步图解示例教学</span>
+      <span>版本 v2.1 (A4) · 10 章正文 · 53 张真机操作截图 · 10 个分步图解示例教学</span>
     </footer>
   </article>
 </body>

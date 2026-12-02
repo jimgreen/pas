@@ -99,8 +99,25 @@ def _finite(v: Any, default: float = 0.0) -> float:
         return default
 
 
+_EW_SCHEMA_CHECKED_FILES: set[tuple[str, int]] = set()
+
+
+def _conn_file_key(conn: sqlite3.Connection) -> tuple[str, int] | None:
+    try:
+        row = conn.execute("PRAGMA database_list").fetchone()
+        fpath = str(row[2] or "") if row else ""
+        if not fpath:
+            return None
+        return (fpath, Path(fpath).stat().st_ino)
+    except (sqlite3.Error, OSError):
+        return None
+
+
 def _ensure_ew_columns(conn: sqlite3.Connection) -> None:
-    """平滑迁移已存在旧库，确保 ew_para 新字段存在且 ew_run / ew_forecast_point 允许可空指标存 NULL。"""
+    """平滑迁移已存在旧库，确保 ew_para 新字段、演练锁与电-氢-热耦合列存在（按文件 inode 缓存，避免重复 PRAGMA）。"""
+    fkey = _conn_file_key(conn)
+    if fkey is not None and fkey in _EW_SCHEMA_CHECKED_FILES:
+        return
     try:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(ew_para)").fetchall()}
         if cols:
@@ -108,6 +125,8 @@ def _ensure_ew_columns(conn: sqlite3.Connection) -> None:
                 ("renewgen_db_path", "TEXT NOT NULL DEFAULT 'sqldb/forecast/renewgen.db'"),
                 ("load_db_path", "TEXT NOT NULL DEFAULT 'sqldb/forecast/load.db'"),
                 ("weather_db_path", "TEXT NOT NULL DEFAULT 'sqldb/forecast/weather.db'"),
+                ("replay_template_id", "INTEGER"),
+                ("replay_template_name", "TEXT NOT NULL DEFAULT ''"),
             ):
                 if col not in cols:
                     conn.execute(f"ALTER TABLE ew_para ADD COLUMN {col} {ddl}")
@@ -233,6 +252,35 @@ def _ensure_ew_columns(conn: sqlite3.Connection) -> None:
                 CREATE INDEX IF NOT EXISTS idx_ew_risk_run ON ew_risk_detail(ew_run_id, severity, slot_idx);
                 """
             )
+        # 幂等补充氢能与电热冷耦合字段
+        run_cols = {r[1] for r in conn.execute("PRAGMA table_info(ew_run)").fetchall()}
+        if run_cols:
+            for col, ddl in (
+                ("chp_survival_hours", "REAL"),
+                ("h2_init_kg", "REAL"),
+                ("h2_end_kg", "REAL"),
+                ("h2_capacity_kg", "REAL"),
+                ("chp_heat_recovered_kwh", "REAL"),
+                ("flex_heat_saved_kwh", "REAL"),
+                ("coupling_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ):
+                if col not in run_cols:
+                    conn.execute(f"ALTER TABLE ew_run ADD COLUMN {col} {ddl}")
+        pt_cols = {r[1] for r in conn.execute("PRAGMA table_info(ew_forecast_point)").fetchall()}
+        if pt_cols:
+            for col, ddl in (
+                ("electrolyzer_kw", "REAL"),
+                ("fuel_cell_kw", "REAL"),
+                ("h2_level_kg", "REAL"),
+                ("h2_soc_pct", "REAL"),
+                ("heat_demand_kw", "REAL"),
+                ("chp_heat_kw", "REAL"),
+                ("flex_heat_shed_kw", "REAL"),
+            ):
+                if col not in pt_cols:
+                    conn.execute(f"ALTER TABLE ew_forecast_point ADD COLUMN {col} {ddl}")
+        if cols and run_cols and pt_cols and fkey is not None:
+            _EW_SCHEMA_CHECKED_FILES.add(fkey)
     except sqlite3.Error:
         pass
 
@@ -263,6 +311,27 @@ def ensure_ew_params(conn: sqlite3.Connection, *, do_cycle: int | float = 300) -
         ),
     )
     return dict(conn.execute("SELECT * FROM ew_para WHERE id = 1").fetchone())
+
+
+def set_ew_replay_lock(conn: sqlite3.Connection, template_id: int | None, template_name: str = "") -> dict[str, Any]:
+    """设置或解除 EW 离线典型日演练保护锁，防止后台周期/级联任务冲刷正在演练的结果。"""
+    ensure_ew_params(conn)
+    conn.execute(
+        "UPDATE ew_para SET replay_template_id = ?, replay_template_name = ?, updated_at = ? WHERE id = 1",
+        (int(template_id) if template_id is not None else None, str(template_name or ""), utc_now()),
+    )
+    return get_ew_replay_lock(conn)
+
+
+def get_ew_replay_lock(conn: sqlite3.Connection) -> dict[str, Any]:
+    """读取当前 EW 离线典型日演练锁状态。"""
+    row = ensure_ew_params(conn)
+    tid = row.get("replay_template_id")
+    return {
+        "locked": tid is not None,
+        "template_id": int(tid) if tid is not None else None,
+        "template_name": str(row.get("replay_template_name") or ""),
+    }
 
 
 def _validate_ew_params(payload: dict[str, Any], base: dict[str, Any]) -> dict[str, Any]:
@@ -1265,6 +1334,7 @@ def run_ew_analysis(
     scada_db_path: Path | None,
     workspace_dir: Path | None,
     overrides: list[dict[str, Any]] | None = None,
+    template_bundle: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """执行未来 1 天 96 点预警计算：多源预测融合 + 绿电维生仿真 + 全时段 N-0/N-1/扰动扫描。"""
     t0 = time.perf_counter()
@@ -1335,21 +1405,46 @@ def run_ew_analysis(
     # 2. 采集全站真实储能容量与实时 SOC（devices.db + scdfe_d.db）
     storage = collect_storage_inventory(model_tables, scada_db_path)
 
-    # 3. 严格直连三大预测数据库（renewgen.db / load.db / weather.db）
-    rg_path = _resolve_db_path(eff["renewgen_db_path"], workspace_dir)
-    ld_path = _resolve_db_path(eff["load_db_path"], workspace_dir)
-    wx_path = _resolve_db_path(eff["weather_db_path"], workspace_dir)
-    rg_series, rg_info = _read_forecast_series_from_db(rg_path, "renewgen", horizon)
-    ld_series, ld_info = _read_forecast_series_from_db(ld_path, "load", horizon)
-    wx_series, wx_info = _read_forecast_series_from_db(wx_path, "weather", horizon)
-
-    connected_cnt = sum(1 for x in (rg_info, ld_info, wx_info) if x["connected"])
-    if connected_cnt == 3:
-        forecast_source = "forecast_db"
-    elif connected_cnt > 0:
-        forecast_source = "partial_forecast_db"
+    # 3. 严格直连三大预测数据库（或使用显式传入的历史典型日模板离线演练序列）
+    if template_bundle and isinstance(template_bundle.get("points"), list) and template_bundle["points"]:
+        tpl_pts = list(template_bundle["points"])[:horizon]
+        rg_series = [
+            {"timestamp": str(p.get("timestamp") or ""), "wind_kw": _finite(p.get("wind_kw"), 0.0), "pv_kw": _finite(p.get("pv_kw"), 0.0)}
+            for p in tpl_pts
+        ]
+        ld_series = [
+            {"timestamp": str(p.get("timestamp") or ""), "load_kw": _finite(p.get("load_kw"), 0.0)}
+            for p in tpl_pts
+        ]
+        wx_series = [
+            {
+                "timestamp": str(p.get("timestamp") or ""),
+                "irradiance_wm2": _finite(p.get("irradiance_wm2"), 0.0),
+                "wind_speed_ms": _finite(p.get("wind_speed_ms"), 5.0),
+                "ambient_temp_c": _finite(p.get("ambient_temp_c", p.get("temperature_c")), -18.5),
+            }
+            for p in tpl_pts
+        ]
+        tpl_name = str(template_bundle.get("name") or template_bundle.get("template_id") or "历史典型日")
+        rg_info = {"connected": True, "rows": len(rg_series), "path": f"template:{tpl_name}", "source_table": "typical_day_template", "point_id": tpl_name}
+        ld_info = {"connected": True, "rows": len(ld_series), "path": f"template:{tpl_name}", "source_table": "typical_day_template", "point_id": tpl_name}
+        wx_info = {"connected": True, "rows": len(wx_series), "path": f"template:{tpl_name}", "source_table": "typical_day_template", "point_id": tpl_name}
+        forecast_source = "typical_day_template"
     else:
-        forecast_source = "missing"
+        rg_path = _resolve_db_path(eff["renewgen_db_path"], workspace_dir)
+        ld_path = _resolve_db_path(eff["load_db_path"], workspace_dir)
+        wx_path = _resolve_db_path(eff["weather_db_path"], workspace_dir)
+        rg_series, rg_info = _read_forecast_series_from_db(rg_path, "renewgen", horizon)
+        ld_series, ld_info = _read_forecast_series_from_db(ld_path, "load", horizon)
+        wx_series, wx_info = _read_forecast_series_from_db(wx_path, "weather", horizon)
+
+        connected_cnt = sum(1 for x in (rg_info, ld_info, wx_info) if x["connected"])
+        if connected_cnt == 3:
+            forecast_source = "forecast_db"
+        elif connected_cnt > 0:
+            forecast_source = "partial_forecast_db"
+        else:
+            forecast_source = "missing"
 
     overrides_map = {int(o["slot_idx"]): o for o in (overrides or [])}
     points, scenario_label = _build_96_forecast_series(
@@ -1364,9 +1459,36 @@ def run_ew_analysis(
         load_series=ld_series,
         weather_series=wx_series,
     )
+    if template_bundle and template_bundle.get("name"):
+        scenario_label = f"典型日演练 · {template_bundle['name']}"
 
     # 4. 逐点纯绿电维生时长精确物理仿真（无真实预测点或无真实储能时返回 None，不伪造）
     green_stats = simulate_green_survival(points, storage, eff)
+
+    # 4.5 氢能与电-热-冷精细耦合推演（只读接入秦岭站 schedule.db 与 agc.db）
+    from .ew_coupling import load_station_coupling_assets, run_h2_thermal_coupling
+
+    coupling_assets = load_station_coupling_assets(workspace_dir)
+    bat_total = float(green_stats.get("storage_total_kwh") or 0.0)
+    bat_usable = float(green_stats.get("storage_usable_kwh") or 0.0)
+    bat_max_soc = float(eff.get("storage_max_soc", 0.95))
+    bat_init_soc = float(green_stats.get("storage_init_soc_pct") or 50.0) / 100.0
+    bat_headroom = max(0.0, bat_total * max(0.0, bat_max_soc - bat_init_soc))
+    init_h2_override = None
+    if template_bundle and isinstance(template_bundle.get("initial_state"), dict):
+        if template_bundle["initial_state"].get("h2_init_kg") is not None:
+            init_h2_override = _finite(template_bundle["initial_state"]["h2_init_kg"], 0.0)
+    coupling_res = run_h2_thermal_coupling(
+        points=points,
+        assets=coupling_assets,
+        battery_usable_kwh=bat_usable,
+        battery_headroom_kwh=bat_headroom,
+        battery_max_discharge_kw=float(green_stats.get("storage_max_discharge_kw") or 0.0),
+        battery_eff=float(eff.get("storage_eff", 0.92)),
+        initial_h2_kg_override=init_h2_override,
+    )
+    if coupling_res.get("h2_survival_hours") is not None:
+        green_stats["green_survival_with_h2_hours"] = coupling_res["h2_survival_hours"]
 
     # 5. 对真实预测点执行 N-0 / N-1 / 气象扰动 / 绿电维生扫描
     risks: list[dict[str, Any]] = []
@@ -1710,6 +1832,26 @@ def run_ew_analysis(
             f"检出风险时段 {risk_slots_count}/{len(points)}，综合预警评分 {ew_score:.1f}（{grade}级·{ew_risk_level}）"
         )
 
+    all_storage_units = list(storage["units"]) + list(storage["h2_units"])
+    if not storage["h2_units"] and coupling_res.get("hydrogen_connected"):
+        h2_a = (coupling_res.get("assets") or {}).get("hydrogen") or {}
+        tank_a = h2_a.get("tank") or {}
+        fc_a = h2_a.get("fuel_cell") or {}
+        all_storage_units.append(
+            {
+                "name": str(tank_a.get("name") or "集装格式储氢罐-1"),
+                "domain": "H2",
+                "type": "HydrogenTank",
+                "capacity_kwh": round(float(tank_a.get("capacity_kg", 0.0)) / max(0.01, float(fc_a.get("kg_h2_per_kwh", 0.06))), 1),
+                "max_discharge_kw": float(fc_a.get("max_power_kw", 80.0)),
+                "soc_pct": float(tank_a.get("init_soc_pct", 0.0)),
+                "usable_kwh": float(tank_a.get("usable_elec_kwh", 0.0)),
+                "h2_kg": float(tank_a.get("init_kg", 0.0)),
+                "h2_capacity_kg": float(tank_a.get("capacity_kg", 0.0)),
+                "source": str(h2_a.get("soc_source") or "schedule.db"),
+            }
+        )
+
     elapsed = round(time.perf_counter() - t0, 3)
     return {
         "calc_time": utc_now(),
@@ -1746,6 +1888,13 @@ def run_ew_analysis(
         "worst_time": worst_time,
         "worst_event": worst_event,
         **green_stats,
+        "chp_survival_hours": coupling_res.get("chp_survival_hours"),
+        "h2_init_kg": coupling_res.get("h2_init_kg"),
+        "h2_end_kg": coupling_res.get("h2_end_kg"),
+        "h2_capacity_kg": coupling_res.get("h2_capacity_kg"),
+        "chp_heat_recovered_kwh": coupling_res.get("chp_heat_recovered_kwh"),
+        "flex_heat_saved_kwh": coupling_res.get("flex_heat_saved_kwh"),
+        "coupling": coupling_res,
         "forecast_load_peak_kw": round(max((float(p["load_kw"]) for p in points), default=0.0), 2) if points else None,
         "forecast_ren_peak_kw": round(max((float(p["renewable_kw"]) for p in points), default=0.0), 2) if points else None,
         "elapsed_seconds": elapsed,
@@ -1753,7 +1902,7 @@ def run_ew_analysis(
             **(weather_state or {}),
             "data_sources": {"renewgen": rg_info, "load": ld_info, "weather": wx_info},
         },
-        "storage_units": storage["units"] + storage["h2_units"],
+        "storage_units": all_storage_units,
         "summary_text": summary_text,
         "points": points,
         "risks": risks,
@@ -1779,8 +1928,10 @@ def persist_ew_run(conn: sqlite3.Connection, result: dict[str, Any], *, source: 
                storage_init_soc_pct, storage_min_soc_24h_pct, storage_total_kwh,
                storage_usable_kwh, storage_max_discharge_kw, storage_cold_factor,
                deficit_total_kwh, max_deficit_kw, forecast_load_peak_kw, forecast_ren_peak_kw,
-               elapsed_seconds, weather_snapshot_json, storage_units_json, summary_text
-           ) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?,?, ?,?,?,?)""",
+               elapsed_seconds, weather_snapshot_json, storage_units_json, summary_text,
+               chp_survival_hours, h2_init_kg, h2_end_kg, h2_capacity_kg,
+               chp_heat_recovered_kwh, flex_heat_saved_kwh, coupling_json
+           ) VALUES (?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?)""",
         (
             result["calc_time"], result.get("source_lf_run_id"), result.get("source_ca_run_id"),
             result["forecast_source"], result["forecast_scenario"], result["scenario_label"],
@@ -1801,6 +1952,13 @@ def persist_ew_run(conn: sqlite3.Connection, result: dict[str, Any], *, source: 
             json.dumps(result.get("weather_snapshot") or {}, ensure_ascii=False, default=str),
             json.dumps(result.get("storage_units") or [], ensure_ascii=False, default=str),
             result["summary_text"],
+            result.get("chp_survival_hours"),
+            result.get("h2_init_kg"),
+            result.get("h2_end_kg"),
+            result.get("h2_capacity_kg"),
+            result.get("chp_heat_recovered_kwh"),
+            result.get("flex_heat_saved_kwh"),
+            json.dumps(result.get("coupling") or {}, ensure_ascii=False, default=str),
         ),
     )
     ew_run_id = int(cur.lastrowid or 0)
@@ -1812,8 +1970,10 @@ def persist_ew_run(conn: sqlite3.Connection, result: dict[str, Any], *, source: 
                storage_soc_pct, storage_power_kw, storage_usable_kwh, green_deficit_kw, green_alive,
                n0_max_loading_pct, n0_min_v_pu, n0_max_v_pu,
                n1_max_loading_pct, n1_min_v_pu, n1_risk_count, weather_risk_count,
-               risk_count, risk_level, security_score, worst_event, ac_verified
-           ) VALUES (?,?,?,?, ?,?,?,?, ?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?,?,?)""",
+               risk_count, risk_level, security_score, worst_event, ac_verified,
+               electrolyzer_kw, fuel_cell_kw, h2_level_kg, h2_soc_pct,
+               heat_demand_kw, chp_heat_kw, flex_heat_shed_kw
+           ) VALUES (?,?,?,?, ?,?,?,?, ?,?,?,?,?, ?,?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?,?,?, ?,?,?,?, ?,?,?)""",
         [
             (
                 ew_run_id, p["slot_idx"], p["time_label"], p["timestamp"],
@@ -1823,6 +1983,8 @@ def persist_ew_run(conn: sqlite3.Connection, result: dict[str, Any], *, source: 
                 p.get("n0_max_loading_pct"), p.get("n0_min_v_pu"), p.get("n0_max_v_pu"),
                 p.get("n1_max_loading_pct"), p.get("n1_min_v_pu"), p.get("n1_risk_count", 0), p.get("weather_risk_count", 0),
                 p.get("risk_count", 0), p.get("risk_level", "normal"), p.get("security_score"), p.get("worst_event", ""), p.get("ac_verified", 0),
+                p.get("electrolyzer_kw"), p.get("fuel_cell_kw"), p.get("h2_level_kg"), p.get("h2_soc_pct"),
+                p.get("heat_demand_kw"), p.get("chp_heat_kw"), p.get("flex_heat_shed_kw"),
             )
             for p in result.get("points") or []
         ],

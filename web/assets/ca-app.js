@@ -1242,6 +1242,23 @@
     $('#lang-select')?.addEventListener('change', (e) => { applyLang(e.target.value); refreshCurrentPage(); });
     $('#btn-refresh')?.addEventListener('click', () => refreshCurrentPage());
     $('#btn-run-ca')?.addEventListener('click', () => runCaNow());
+    $('#btn-ca-dispatch')?.addEventListener('click', async () => {
+      const btn = $('#btn-ca-dispatch');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api('/api/dispatch/generate', { actor: '值班调度员' });
+        const cnt = res?.created_count || 0;
+        const firstId = res?.orders?.[0]?.order_id;
+        const href = firstId ? `/dispatch.html?highlight=${firstId}` : '/dispatch.html';
+        const msg = cnt > 0 ? `已根据最新 CA/EW 风险生成 ${cnt} 条待审批调控草案` : '待审批队列已有同设备处置草案';
+        if (window.PAS_KIT?.showActionNotice) window.PAS_KIT.showActionNotice(msg, href, '前往审批 →');
+        else notify(msg);
+      } catch (err) {
+        notify(err.message || '生成调度草案失败', true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
 
     if (st.page === '/ca-main') {
       $$('[data-trend-metric]').forEach((b) => b.addEventListener('click', () => {
@@ -1491,7 +1508,11 @@
     if (window.PAS_KIT?.createPoller) {
       window.PAS_KIT.createPoller(() => loadMainView().catch(() => {}), 15000, { useSSE: true });
     } else {
-      setInterval(() => { if (!document.hidden) loadMainView().catch(() => {}); }, 10000);
+      if (window.PAS_KIT?.createPoller) {
+        window.PAS_KIT.createPoller(() => loadMainView(), 10000);
+      } else {
+        setInterval(() => { if (!document.hidden) loadMainView().catch(() => {}); }, 10000);
+      }
     }
   }
 })();
