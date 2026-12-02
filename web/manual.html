@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="minimalist-light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>软件说明书 · PAS 在线分析平台</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/se-dashboard.css">
+  <link rel="icon" href="data:,">
+  <script src="/assets/theme-registry.js"></script>
+  <script src="/assets/pas-kit.js"></script>
+</head>
+<body data-page="/manual" class="se-main-body">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">P</span>
+        <div><strong>PAS</strong><small data-i18n="brand.subtitle">在线分析平台</small></div>
+      </div>
+      <nav>
+        <a href="/pas-screen.html" data-route="pas-screen" data-i18n="nav.screen">运行大屏</a>
+        <a href="/overview.html" data-route="overview" data-i18n="nav.summary">功能概要</a>
+        <div class="nav-group">
+          <span data-i18n="nav.analysis">分析功能</span>
+          <a href="/se-main.html" data-route="se-root" data-i18n="nav.se">状态估计 SE</a>
+          <a href="/lf-main.html" data-route="lf" data-i18n="nav.lf">潮流分析 LF</a>
+          <a href="/ca-main.html" data-route="ca" data-i18n="nav.ca">静态安全 CA</a>
+          <a href="/ew-main.html" data-route="ew" data-i18n="nav.ew">态势预警 EW</a>
+        </div>
+        <div class="nav-group">
+          <span data-i18n="nav.ops">运行管理</span>
+          <a href="/runs.html" data-route="runs" data-i18n="nav.runs">运行历史</a>
+          <a href="/settings.html" data-route="settings" data-i18n="nav.settings">系统设置</a>
+          <a href="/manual.html" data-route="manual" class="active" data-i18n="nav.manual">软件说明书</a>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="status-dot" id="service-dot"></span>
+        <span id="service-state" data-i18n="service.online">Web 在线</span>
+      </div>
+    </aside>
+
+    <main class="main se-main">
+      <header class="se-topbar">
+        <div class="se-title-group">
+          <div class="se-title-row">
+            <h1 data-i18n="title.manual">软件说明书</h1>
+            <span class="se-pill ok tabular">v2.0</span>
+            <span class="se-run-meta" id="manual-meta-stats">—</span>
+          </div>
+        </div>
+        <div class="se-top-actions">
+          <input type="search" id="manual-search" class="se-input compact manual-search-inp" placeholder="搜索功能、公式或示例…" data-i18n-placeholder="ph.search" aria-label="Search Manual">
+          <a class="se-btn primary" id="btn-dl-pdf" href="/api/manual/download?format=pdf" download data-i18n="action.dl_pdf">下载 PDF</a>
+          <a class="se-btn ghost" id="btn-dl-html" href="/api/manual/download?format=html" download data-i18n="action.dl_html">下载 HTML</a>
+          <a class="se-btn ghost" href="/docs/pas-software-manual.html" target="_blank" rel="noopener" data-i18n="action.open_raw">独立阅览</a>
+          <button type="button" class="se-btn ghost" id="btn-print-manual" data-i18n="action.print">打印</button>
+          <select id="theme-select" class="se-select compact" aria-label="Theme"></select>
+          <select id="lang-select" class="se-select compact" aria-label="Language">
+            <option value="zh-CN">中文</option>
+            <option value="en-US">English</option>
+            <option value="ru-RU">Русский</option>
+          </select>
+        </div>
+      </header>
+
+      <div id="notice" class="notice" role="status" hidden></div>
+
+      <div class="se-workspace manual-shell">
+        <aside class="manual-toc-pane" aria-label="Manual TOC">
+          <div class="manual-toc-head">
+            <span data-i18n="toc.title">目录与示例导航</span>
+            <span class="se-pill neutral tabular" id="manual-toc-count">0</span>
+          </div>
+          <nav class="manual-toc-list" id="manual-toc-list"></nav>
+          <div class="manual-toc-foot">
+            <a class="se-btn mini primary" href="/api/manual/download?format=pdf" download data-i18n="action.dl_pdf">下载 PDF</a>
+            <a class="se-btn mini" href="/api/manual/download?format=html" download data-i18n="action.dl_html">下载 HTML</a>
+          </div>
+        </aside>
+
+        <section class="manual-reader-pane" id="manual-reader-pane">
+          <div class="manual-content-host" id="manual-content-host">
+            <div class="se-empty">加载中…</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 截图高清放大灯箱 -->
+  <div class="manual-lightbox" id="manual-lightbox" hidden role="dialog" aria-modal="true" aria-label="操作截图预览">
+    <div class="manual-lightbox-inner">
+      <div class="manual-lightbox-bar">
+        <span id="manual-lb-cap"></span>
+        <button type="button" class="se-btn mini ghost" id="manual-lb-close">关闭 (Esc)</button>
+      </div>
+      <img id="manual-lb-img" alt="">
+    </div>
+  </div>
+
+  <script src="/assets/manual-app.js"></script>
+</body>
+</html>

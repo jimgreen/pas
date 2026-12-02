@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PAS 在线分析平台软件使用说明书</title>
+  <style>
+    :root {
+      --doc-bg: #f8fafc;
+      --doc-surface: #ffffff;
+      --doc-subtle: #f1f5f9;
+      --doc-border: #dbe3ee;
+      --doc-text: #0f172a;
+      --doc-muted: #475569;
+      --doc-accent: #0284c7;
+      --doc-accent-soft: #e0f2fe;
+      --doc-ok: #15803d;
+      --doc-ok-soft: #dcfce7;
+      --doc-warn: #b45309;
+      --doc-warn-soft: #fef3c7;
+      --doc-bad: #b91c1c;
+      --doc-bad-soft: #fee2e2;
+      --doc-code-bg: #0f172a;
+      --doc-code-fg: #e2e8f0;
+      --doc-font: "Inter", "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      --doc-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--doc-bg);
+      color: var(--doc-text);
+      font-family: var(--doc-font);
+      font-size: 14px;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+    }
+    .doc-wrap {
+      max-width: 1060px;
+      margin: 22px auto 48px;
+      background: var(--doc-surface);
+      border: 1px solid var(--doc-border);
+      border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+    .doc-cover {
+      padding: 40px 48px 34px;
+      background: linear-gradient(135deg, #0b192c 0%, #102a43 52%, #0c4a6e 100%);
+      color: #f8fafc;
+      border-bottom: 4px solid #38bdf8;
+    }
+    .doc-cover-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+    .doc-cover h1 {
+      margin: 14px 0 8px;
+      font-size: 30px;
+      line-height: 1.25;
+      font-weight: 800;
+    }
+    .doc-cover .doc-sub {
+      margin: 0 0 22px;
+      color: #cbd5e1;
+      font-size: 15px;
+    }
+    .doc-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .doc-meta-item {
+      background: rgba(15, 23, 42, 0.44);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 8px;
+      padding: 9px 12px;
+    }
+    .doc-meta-item span { display: block; font-size: 11px; color: #94a3b8; }
+    .doc-meta-item strong { display: block; margin-top: 2px; font-size: 13px; color: #f8fafc; }
+    .doc-body { padding: 30px 44px 44px; }
+    .doc-toc {
+      background: var(--doc-subtle);
+      border: 1px solid var(--doc-border);
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 28px;
+    }
+    .doc-toc h2 { margin: 0 0 10px; font-size: 15px; color: var(--doc-text); border: 0; padding: 0; }
+    .doc-toc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 24px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .doc-toc-grid a { color: var(--doc-accent); text-decoration: none; font-size: 13.5px; font-weight: 600; }
+    .doc-toc-grid a:hover { text-decoration: underline; }
+    section.doc-sec { margin-bottom: 36px; }
+    h2 {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--doc-text);
+      margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--doc-accent);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      scroll-margin-top: 18px;
+    }
+    h2 .sec-no {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      background: var(--doc-accent);
+      color: #ffffff;
+      font-size: 12px;
+      font-family: var(--doc-mono);
+    }
+    h3 { font-size: 15.5px; font-weight: 700; color: var(--doc-text); margin: 20px 0 8px; scroll-margin-top: 18px; }
+    p { margin: 7px 0 10px; color: var(--doc-text); }
+    ul, ol { margin: 6px 0 12px; padding-left: 22px; }
+    li { margin: 4px 0; }
+    code {
+      font-family: var(--doc-mono);
+      font-size: 12.5px;
+      background: var(--doc-subtle);
+      border: 1px solid var(--doc-border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0369a1;
+    }
+    pre {
+      margin: 10px 0 14px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: var(--doc-code-bg);
+      color: var(--doc-code-fg);
+      font-family: var(--doc-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    pre code { background: transparent; border: 0; padding: 0; color: inherit; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 13px; }
+    th, td { border: 1px solid var(--doc-border); padding: 7px 10px; text-align: left; vertical-align: middle; }
+    th { background: var(--doc-subtle); font-weight: 700; color: var(--doc-text); }
+    tbody tr:nth-child(even) { background: rgba(241, 245, 249, 0.45); }
+    .doc-callout {
+      border-left: 4px solid var(--doc-accent);
+      background: var(--doc-accent-soft);
+      padding: 11px 14px;
+      border-radius: 0 8px 8px 0;
+      margin: 12px 0 15px;
+      font-size: 13.5px;
+    }
+    .doc-callout.warn { border-left-color: var(--doc-warn); background: var(--doc-warn-soft); }
+    .doc-callout.ok { border-left-color: var(--doc-ok); background: var(--doc-ok-soft); }
+    .doc-tutorial {
+      border: 1px solid #bbf7d0;
+      border-left: 4px solid var(--doc-ok);
+      border-radius: 10px;
+      background: #f0fdf4;
+      padding: 13px 16px 11px;
+      margin: 14px 0 18px;
+    }
+    .doc-tutorial-hd {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #166534;
+      margin: 0 0 8px;
+      scroll-margin-top: 18px;
+    }
+    .doc-tutorial ol { margin: 6px 0 8px; }
+    .doc-tutorial li { margin: 5px 0; }
+    .doc-tutorial .doc-tut-goal { margin: 0 0 8px; font-size: 13px; color: #14532d; }
+    figure.doc-shot {
+      margin: 14px 0 18px;
+      padding: 8px;
+      border: 1px solid var(--doc-border);
+      border-radius: 10px;
+      background: var(--doc-subtle);
+      text-align: center;
+    }
+    figure.doc-shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
+    figure.doc-shot figcaption {
+      margin-top: 7px;
+      font-size: 12px;
+      color: var(--doc-muted);
+      font-weight: 500;
+    }
+    figure.doc-shot.doc-step-shot {
+      margin: 8px 0 12px;
+      padding: 6px;
+      background: var(--doc-surface);
+      border-radius: 8px;
+    }
+    figure.doc-shot.doc-step-shot figcaption { margin-top: 5px; font-size: 11.5px; }
+    .doc-formula-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 12px 0 16px;
+    }
+    .doc-formula-card {
+      border: 1px solid var(--doc-border);
+      border-top: 3px solid var(--doc-accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--doc-subtle);
+    }
+    .doc-formula-card.bad { border-top-color: var(--doc-bad); }
+    .doc-formula-card h4 { margin: 0 0 6px; font-size: 14px; color: var(--doc-text); }
+    .doc-formula-expr {
+      font-family: var(--doc-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--doc-accent);
+      background: var(--doc-surface);
+      border: 1px solid var(--doc-border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin: 6px 0;
+    }
+    .doc-formula-card.bad .doc-formula-expr { color: var(--doc-bad); }
+    .doc-diagram {
+      margin: 14px 0 18px;
+      padding: 14px;
+      border: 1px solid var(--doc-border);
+      border-radius: 10px;
+      background: var(--doc-surface);
+      text-align: center;
+    }
+    .doc-diagram svg { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+    .doc-diagram-cap { margin-top: 8px; font-size: 12px; color: var(--doc-muted); }
+    .doc-kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--doc-border);
+      background: var(--doc-surface);
+      box-shadow: inset 0 -1px 0 var(--doc-border);
+      font-family: var(--doc-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .doc-foot {
+      padding: 16px 44px 24px;
+      border-top: 1px solid var(--doc-border);
+      background: var(--doc-subtle);
+      font-size: 12px;
+      color: var(--doc-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    @media (max-width: 760px) {
+      .doc-cover, .doc-body, .doc-foot { padding-left: 16px; padding-right: 16px; }
+      .doc-meta-grid, .doc-toc-grid, .doc-formula-grid { grid-template-columns: 1fr; }
+    }
+    @page {
+      size: A4 portrait;
+      margin: 13mm 12mm 14mm 12mm;
+    }
+    @media print {
+      body { background: #ffffff; font-size: 11.8px; line-height: 1.6; }
+      .doc-wrap { max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+      .doc-cover { padding: 22px 26px 18px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .doc-cover h1 { font-size: 23px; }
+      .doc-body { padding: 14px 4px 8px; }
+      .doc-foot { padding: 10px 4px 0; }
+      section.doc-sec { break-inside: auto; margin-bottom: 18px; }
+      h2, h3, .doc-tutorial-hd { break-after: avoid; page-break-after: avoid; }
+      table, figure.doc-shot, .doc-diagram, .doc-formula-grid, .doc-callout, .doc-tutorial, pre {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      figure.doc-shot { padding: 5px; margin: 9px 0 12px; }
+      figure.doc-shot img { max-height: 110mm; width: auto; max-width: 100%; margin: 0 auto; }
+      .doc-cover-badge, h2 .sec-no, .doc-callout, .doc-tutorial, th, pre, .doc-meta-item {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      a { color: #0369a1; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <article class="doc-wrap" id="pas-manual-root">
+    <!-- ==================== 封面 ==================== -->
+    <header class="doc-cover">
+      <span class="doc-cover-badge">POWER ANALYSIS SERVICE · 操作说明书 v2.0</span>
+      <h1>PAS 在线分析平台软件使用说明书</h1>
+      <p class="doc-sub">南极秦岭站综合能量管理系统 · 交直流微电网状态估计（SE）、潮流分析（LF）、静态安全（CA）与态势预警（EW）使用指南</p>
+      <div class="doc-meta-grid">
+        <div class="doc-meta-item">
+          <span>适用工程</span>
+          <strong>南极秦岭站综合能量管理系统</strong>
+        </div>
+        <div class="doc-meta-item">
+          <span>核心功能</span>
+          <strong>SE · LF · CA · EW 联动分析</strong>
+        </div>
+        <div class="doc-meta-item">
+          <span>配图与教学</span>
+          <strong>48 张实景截图 · 8 个分步教学</strong>
+        </div>
+        <div class="doc-meta-item">
+          <span>阅读与下载</span>
+          <strong>在线看 / 离线 HTML / A4 PDF</strong>
+        </div>
+      </div>
+    </header>
+
+    <div class="doc-body">
+      <!-- ==================== 目录 ==================== -->
+      <nav class="doc-toc" aria-label="文档目录">
+        <h2>目录索引</h2>
+        <ul class="doc-toc-grid">
+          <li><a href="#sec-1">第 1 章 项目背景、设计目的与产品特征</a></li>
+          <li><a href="#sec-2">第 2 章 系统怎么搭起来的：架构与目录</a></li>
+          <li><a href="#sec-3">第 3 章 安装启动与顺手的界面操作</a></li>
+          <li><a href="#sec-4">第 4 章 运行大屏、功能概要与南极天气设置</a></li>
+          <li><a href="#sec-5">第 5 章 状态估计（SE）：把脏数据挑出来</a></li>
+          <li><a href="#sec-6">第 6 章 潮流分析（LF）：算清全网电压与负载</a></li>
+          <li><a href="#sec-7">第 7 章 静态安全（CA）：提前演练跳闸和暴风雪</a></li>
+          <li><a href="#sec-8">第 8 章 态势预警（EW）：往后看 24 小时绿电撑多久</a></li>
+          <li><a href="#sec-9">第 9 章 运行历史、系统设置、常用接口与排障</a></li>
+          <li><a href="#sec-10">第 10 章 项目总结与后续方向</a></li>
+        </ul>
+      </nav>
+
+      <!-- ==================== 第 1 章（新增） ==================== -->
+      <section class="doc-sec" id="sec-1">
+        <h2><span class="sec-no">01</span>项目背景、设计目的与产品特征</h2>
+
+        <h3>1.1 项目背景：为什么在南极秦岭站要做这套软件？</h3>
+        <p>
+          南极秦岭站是一座典型的<strong>极地孤岛型交直流混合微电网</strong>，周围没有大电网可以依托，全站科考、供暖和生活用电全靠站内的风力发电、光伏发电、电化学储能、氢能系统以及柴油发电机共同扛着。运行环境比国内常规配电网苛刻得多：
+        </p>
+        <ul>
+          <li><strong>天气说变就变，出力波动极剧烈</strong>：南极夏天极昼光伏猛发，冬天极夜太阳彻底消失；强下降风一刮，风速超过切出风速风机得保护停机；气温一掉到 -40℃ 以下，电池可用容量打折、采暖负荷反而暴涨。</li>
+          <li><strong>交直流混在一起，靠人工盯表看不过来</strong>：站里既有交流母线、交流线路，又有直流母线、变流器、直流储能和制氢负荷，一共 74 条交直流母线、179 个设备、上千个遥测遥信点。只看 SCADA 列表，很难一眼看出整张网安不安全。</li>
+          <li><strong>现场表计难免漂移、掉线或传回错数</strong>：极寒环境下传感器和通信链路偶尔会报坏质量码、数据卡死或偏差过大。如果拿错数直接做调度判断，很容易误报甚至漏掉真正的低电压、过载隐患。</li>
+        </ul>
+        <p>
+          因此，项目研发了这套 <strong>PAS（Power Analysis Service）在线分析平台</strong>，把“清洗现场量测 → 算准全网潮流 → 模拟故障和极端天气 → 预判未来 24 小时绿电够不够用”这四件事串成一条自动流水线，让值班人员心里有底、提前有准备。
+        </p>
+
+        <h3>1.2 设计目的：到底解决哪四个实际问题？</h3>
+        <p>不绕弯子，这套软件就是围绕值班调度员每天最关心的 4 个问题来设计的：</p>
+        <table>
+          <thead>
+            <tr><th>现场最关心的问题</th><th>对应模块</th><th>软件给出来的直接答案</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 现场传上来的数靠谱吗？漏没漏？</strong></td>
+              <td>状态估计（SE）</td>
+              <td>算出<strong>量测补齐率</strong>和<strong>坏数据率</strong>，把跳变/失真的测点挑出来，并在一次接线图上用红圈闪烁和画中画标出来。</td>
+            </tr>
+            <tr>
+              <td><strong>2. 现在全网哪儿电压偏低、哪条线重了？</strong></td>
+              <td>潮流分析（LF）</td>
+              <td>在靠谱的 SE 基态上算完交直流全网潮流，直接给出电压合格率、负载安全率、全网网损，还能做不改现场库的方式预演。</td>
+            </tr>
+            <tr>
+              <td><strong>3. 万一某条线跳了，或者突然刮暴风雪扛得住吗？</strong></td>
+              <td>静态安全（CA）</td>
+              <td>自动把几十个 N-1 设备故障和 6 种南极极端天气轮番试演一遍，打出一个 0~100 的安全分，并点名最扛不住的薄弱设备。</td>
+            </tr>
+            <tr>
+              <td><strong>4. 不烧柴油的话，光靠风光和电池还能顶多久？</strong></td>
+              <td>态势预警（EW）</td>
+              <td>接上未来 24 小时（96 个 15 分钟点）的风光荷预测，直接告诉你纯绿电还能撑几小时、几点见底、几点该停非必要负荷或启柴发。</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>1.3 产品特征：跟普通后台不一样的地方</h3>
+        <ul>
+          <li><strong>交直流混合一块儿算，不拆两张皮</strong>：底层直接调用混合电网内核，交流母线、直流母线、DC/AC 换流器放在同一套模型里联解，数据全写进标准 SQLite + RTDB 表结构，跟站内其他系统对接省心。</li>
+          <li><strong>死守“不造假数”的底线</strong>：SCADA 源库要是没有效量测（比如全部质量码异常或超时），SE 会直接报错提示「基态滞后」，同时让下游先稳妥沿用上一次有效收敛断面，绝不用 0 或者拼凑假数糊弄人。</li>
+          <li><strong>把南极天气真正算进了电网里</strong>：不是摆个天气预报装饰，而是内置了 6 种南极典型气象工况，调一下风速、辐照或气温，风电/光伏可发功率、极寒电池折减系数和 CA 气象扰动都会跟着真实重算。</li>
+          <li><strong>既能投大屏值守，也能当工具细查</strong>：顶部专门保留了<strong>「运行大屏」</strong>（上中下三层对称，大字微图标，按 <code>F</code> 键直接全屏上墙）和<strong>「功能概要」</strong>（原汁原味 1+3 流程视图）两套入口，点任意设备名还能从右边拉出 360° 档案把三个模块的数据摆在一起看。</li>
+          <li><strong>切页面不卡死，开一天都稳</strong>：针对本地 HTTP/1.1 浏览器只有 6 条并发连接的坑，把页面状态更新改成了零驻留的轻量短探测（<code>/api/events?poll=1</code>），哪怕连续狂点十几个页面也秒开不卡顿。</li>
+          <li><strong>开箱即用，零重型中间件依赖</strong>：后端纯 Python 标准库 + SQLite WAL，不用装数据库服务器也不用配 Redis/Nginx；前端自带 16 套深浅/科幻主题和中/英/俄三语切换，说明书还能随时一键导出成离线 HTML 或 A4 PDF。</li>
+        </ul>
+      </section>
+
+      <!-- ==================== 第 2 章 ==================== -->
+      <section class="doc-sec" id="sec-2">
+        <h2><span class="sec-no">02</span>系统怎么搭起来的：架构与目录</h2>
+        <p>
+          整个平台的逻辑很直白：最左边是只读的电网模型和实时/预测库，中间是 SE → LF → CA → EW 四个按顺序接力的计算模块，每个模块算完把结果写进自己专属的 SQLite 库，最下面一层是统一 Web 界面把所有数字、曲线、接线图和告警呈现出来。
+        </p>
+
+        <div class="doc-diagram">
+          <svg viewBox="0 0 880 220" width="880" height="220" role="img" aria-label="PAS 平台全链路系统架构图">
+            <defs>
+              <marker id="docArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
+              </marker>
+            </defs>
+            <rect x="8" y="14" width="168" height="110" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.6"/>
+            <text x="92" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#0c4a6e">只读输入数据源</text>
+            <text x="92" y="59" text-anchor="middle" font-size="11.5" fill="#334155">电网模型 devices.db</text>
+            <text x="92" y="79" text-anchor="middle" font-size="11.5" fill="#334155">SCADA 实时库 scdfe_d/c.db</text>
+            <text x="92" y="99" text-anchor="middle" font-size="11.5" fill="#334155">风光荷三大预测库</text>
+
+            <line x1="176" y1="69" x2="206" y2="69" stroke="#0284c7" stroke-width="2" marker-end="url(#docArr)"/>
+
+            <rect x="210" y="14" width="144" height="110" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.6"/>
+            <text x="282" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#155e75">1. 状态估计 SE</text>
+            <text x="282" y="59" text-anchor="middle" font-size="11.5" fill="#334155">清洗 · 伪量测 · 挑坏数</text>
+            <text x="282" y="79" text-anchor="middle" font-size="11.5" fill="#334155">补齐率 / 坏数据率</text>
+            <text x="282" y="99" text-anchor="middle" font-size="11.5" fill="#0e7490">存进 sqldb/pas/se.db</text>
+
+            <line x1="354" y1="69" x2="386" y2="69" stroke="#0284c7" stroke-width="2" marker-end="url(#docArr)"/>
+
+            <rect x="390" y="14" width="144" height="110" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.6"/>
+            <text x="462" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#166534">2. 潮流分析 LF</text>
+            <text x="462" y="59" text-anchor="middle" font-size="11.5" fill="#334155">交直流全网潮流求解</text>
+            <text x="462" y="79" text-anchor="middle" font-size="11.5" fill="#334155">电压合格 / 负载安全</text>
+            <text x="462" y="99" text-anchor="middle" font-size="11.5" fill="#15803d">存进 sqldb/pas/lf.db</text>
+
+            <line x1="534" y1="69" x2="566" y2="69" stroke="#0284c7" stroke-width="2" marker-end="url(#docArr)"/>
+
+            <rect x="570" y="14" width="144" height="110" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+            <text x="642" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">3. 静态安全 CA</text>
+            <text x="642" y="59" text-anchor="middle" font-size="11.5" fill="#334155">N-0/N-1 + 暴风雪扰动</text>
+            <text x="642" y="79" text-anchor="middle" font-size="11.5" fill="#334155">安全评分 / 风险清单</text>
+            <text x="642" y="99" text-anchor="middle" font-size="11.5" fill="#b45309">存进 sqldb/pas/ca.db</text>
+
+            <line x1="714" y1="69" x2="740" y2="69" stroke="#0284c7" stroke-width="2" marker-end="url(#docArr)"/>
+
+            <rect x="744" y="14" width="128" height="110" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.6"/>
+            <text x="808" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#991b1b">4. 态势预警 EW</text>
+            <text x="808" y="59" text-anchor="middle" font-size="11.5" fill="#334155">未来 24h / 96 点推演</text>
+            <text x="808" y="79" text-anchor="middle" font-size="11.5" fill="#334155">算绿电还能撑几小时</text>
+            <text x="808" y="99" text-anchor="middle" font-size="11.5" fill="#b91c1c">风险预警与应对建议</text>
+
+            <rect x="8" y="148" width="864" height="58" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+            <text x="440" y="172" text-anchor="middle" font-size="13" font-weight="700" fill="#e0f2fe">Web 统一操作与大屏界面（16 套皮肤 · 中/英/俄三语 · 短连接不卡顿）</text>
+            <text x="440" y="193" text-anchor="middle" font-size="11.5" fill="#94a3b8">运行大屏 · 功能概要（1+3） · 四大专题页面 · 360° 设备档案 · 断面 A/B 对比 · 报告与说明书导出</text>
+          </svg>
+          <div class="doc-diagram-cap">图 2-1 PAS 在线分析平台数据流与四大模块接力关系</div>
+        </div>
+
+        <h3>2.1 工作目录里每个文件是干嘛的</h3>
+        <p>只要在启动时告诉软件场景目录（比如 <code>D:/codex/workspace/realtime/qinling</code>），它就会按固定约定找到模型和 4 个结果库，不用手工一个个配路径：</p>
+        <table>
+          <thead>
+            <tr><th>文件位置（相对场景目录）</th><th>读/写</th><th>里面存了什么</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>sqldb/model/devices.db</code></td><td>只读</td><td>全站电网设备参数和拓扑连接关系。每次算之前在一个只读事务里完整读出，绝不会改坏原模型。</td></tr>
+            <tr><td><code>sqldb/scada/scdfe_d.db</code></td><td>只读</td><td>SCADA 前置采集上来的实时遥测/遥信值、质量码和时间戳。</td></tr>
+            <tr><td><code>sqldb/pas/se.db</code></td><td>读写</td><td>SE 的运行记录、每个测点的估计值和残差、坏数据记录、预过滤/伪量测/权重配置，以及标准 <code>pas_se_*</code> 表。</td></tr>
+            <tr><td><code>sqldb/pas/lf.db</code></td><td>读写</td><td>LF 的运行记录、全网 179 个设备的电压/功率/负载结果、方式研究覆写表，以及 <code>pas_lf_*</code> 表。</td></tr>
+            <tr><td><code>sqldb/pas/ca.db</code></td><td>读写</td><td>CA 的安全评分、N-0/N-1 与气象风险明细、预想故障集、<code>ca_limit</code> 安全限值表，以及 <code>pas_ra_*</code> 表。</td></tr>
+            <tr><td><code>sqldb/pas/pas.db</code></td><td>读写</td><td>整个平台的公共配置（调度周期、级联开关、当前南极天气、顶栏自定义标题）和平台运行日志。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ==================== 第 3 章 ==================== -->
+      <section class="doc-sec" id="sec-3">
+        <h2><span class="sec-no">03</span>安装启动与顺手的界面操作</h2>
+        <h3>3.1 常用启动命令（复制就能跑）</h3>
+        <p>电脑上装好 <strong>Python 3.10 及以上</strong>（带 NumPy、SciPy），在配置文件里指好内核路径（或设环境变量 <code>PAS_KERNEL_ROOT</code>），常用命令就下面 5 条：</p>
+        <pre><code># 1. 首次部署：建表并同步 RTDB 结构定义（反复执行安全，不会清已有数据）
+python -m pas.cli init-db --config config.example.json --workspace-root D:/codex/workspace --runtime realtime --scenario qinling
+
+# 2. 手工按 SE → LF → CA 顺序完整跑一遍（调试或巡检用）
+python -m pas.cli run-once --config config.example.json
+
+# 3. 只跑后台定时计算、不开网页（按 Ctrl+C 安全退出）
+python -m pas.cli daemon --config config.example.json
+
+# 4. 启动完整 Web 平台（推荐日常使用，启动后会自动恢复后台定时计算）
+python -m pas.webapp --config config.example.json --workspace-root D:/codex/workspace --runtime realtime --scenario qinling --host 127.0.0.1 --port 8091
+
+# 5. 如果用外部 SQLite 工具改过表结构，跑这条把 RTDB 元数据补齐
+python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
+
+        <h3>3.2 几个每天都会用到的顺手操作</h3>
+        <table>
+          <thead>
+            <tr><th>功能</th><th>在哪点 / 按什么键</th><th>实际用处</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>左侧栏随心收放</strong></td><td>左栏最上方 3 个小图标、拖右边缘、拖菜单顺序</td><td>嫌左栏占地方可以缩成 56px 图标条或直接隐藏；宽窄能鼠标拖着调（双击恢复默认）；常用模块还能拖到上面，刷新不丢。</td></tr>
+            <tr><td><strong>16 套主题 + 中英俄三语</strong></td><td>右上角地球/外观按钮</td><td>大屏黑底看久了刺眼？切「极简明亮」或「护眼暖纸」；夜班值守切「极光仙境」或「精密暗黑」；外方专家来参观一键切英文或俄文。</td></tr>
+            <tr><td><strong>改顶栏正中站名</strong></td><td>直接点顶栏正中「南极秦岭站综合能量管理系统」</td><td>换站部署或演示时，不用改代码，弹窗里直接改标题并存库，全站所有页面一起变。</td></tr>
+            <tr><td><strong>点设备名看 360° 档案</strong></td><td>点告警表/越限表里任意蓝字设备名</td><td>不用在 SE、LF、CA 几个页面间来回切，右边直接拉出一个抽屉把这台设备的所有数据摆一块儿。</td></tr>
+            <tr><td><strong>四个高频快捷键</strong></td><td><span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">K</span> / <span class="doc-kbd">F</span> / <span class="doc-kbd">R</span> / <span class="doc-kbd">Esc</span></td><td><code>Ctrl+K</code> 搜任意页面或设备直达；<code>F</code> 一键全屏投大屏/退出；<code>R</code> 刷新当前页；<code>Esc</code> 关闭弹窗或图片预览。</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ==================== 第 4 章 ==================== -->
+      <section class="doc-sec" id="sec-4">
+        <h2><span class="sec-no">04</span>运行大屏、功能概要与南极天气设置</h2>
+        <p>软件在左侧菜单最顶部放了两个全局页面：<strong>运行大屏（<code>/pas-screen.html</code>）</strong> 适合投到大屏上远距离看全局，<strong>功能概要（<code>/overview.html</code>）</strong> 适合值班员在电脑前顺着 SE→LF→CA 流程看串联。</p>
+
+        <h3>4.1 运行大屏（<code>/pas-screen.html</code>）</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/01-pas-screen.jpg" alt="PAS 运行大屏主画面">
+          <figcaption>图 4-1 运行大屏主画面：上面 4 个模块概况卡、中间两个核心饼图加宽幅功率流向图、下面告警与运行流水</figcaption>
+        </figure>
+        <ul>
+          <li><strong>最上面一排（4 张模块卡）</strong>：SE、LF、CA、极地气象与 EW 一字排开，字体放大、配图标一眼认出。每张卡右上角都带「执行」和「进入 →」，想单算哪个模块直接点，不用翻菜单。</li>
+          <li><strong>中间一排（左饼图 + 中主图 + 右饼图）</strong>：左边看源头数据健不健康（<strong>SE 量测补齐率</strong>），中间看全网交直流发了多少电、流向哪儿（还能点右上角切看 <strong>链路耗时</strong>），右边看全网有多少安全风险（<strong>CA 安全风险构成</strong>）。</li>
+          <li><strong>下面一排与最底细条</strong>：左下是跨模块重点告警（蓝字设备名点开就是 360° 档案），右下是最近算过的流水记录；最底下一行既报“基态有没有滞后”，又用三色进度条标出 SE/LF/CA 各自花了多少秒。</li>
+        </ul>
+
+        <h3>4.2 功能概要（经典 1+3 视图，<code>/overview.html</code>）</h3>
+        <p>熟悉老版本的同事可以直接点「功能概要」：顶部一条横幅把当前南极气象和风光储可发功率摆得明明白白，下面三张带箭头的流程卡片直观表现 <code>SE → LF → CA</code> 有没有同步，再往下是桑基图、风险环、耗时条和两张明细表。</p>
+        <figure class="doc-shot">
+          <img src="manual-shots/02-overview.jpg" alt="PAS 功能概要 1+3 页面">
+          <figcaption>图 4-2 功能概要（经典 1+3 页面）：顶部气象耦合条 + SE→LF→CA 三连卡 + 桑基图/风险环 + 底部双表</figcaption>
+        </figure>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 1】开启自动级联、跑一遍全链路、投大屏并做断面对比</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>让 SE 算完自动带起 LF 和 CA，学会全屏上墙以及把两期历史结果拿来比对。</p>
+          <ol>
+            <li>
+              打开 <strong>运行大屏</strong>，先把顶栏右侧的 <code>SE→LF</code> 和 <code>LF→CA</code> 两个小勾勾上（勾完自动保存，以后只要上游收敛就会自动触发下游）。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-1-1.jpg" alt="教学1 步骤1 勾选级联复选框"><figcaption>步骤 1-1：勾选顶栏的 SE→LF 与 LF→CA 级联复选框</figcaption></figure>
+            </li>
+            <li>
+              点旁边的蓝色 <strong>串联执行</strong> 按钮，系统会按 <code>SE → LF → CA</code> 顺序依次算完。算完后顶栏左侧徽标变成绿色的 <code>全链路已同步</code>，括号里写清了三次对应的运行编号。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-1-2.jpg" alt="教学1 步骤2 点击串联执行"><figcaption>步骤 1-2：点击「串联执行」，等三步跑完后确认顶栏变为绿色「全链路已同步」</figcaption></figure>
+            </li>
+            <li>
+              要投到大屏上值守时，直接按一下键盘 <span class="doc-kbd">F</span> 键（或点右上角方框图标）：左侧菜单自动藏起来，字号变大，右上角亮起电子钟；再按一次 <span class="doc-kbd">F</span> 就退回平时操作界面。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-1-3.jpg" alt="教学1 步骤3 大屏投放模式"><figcaption>步骤 1-3：按 F 键切入大屏投放全屏态，适合值班大屏远距离观看</figcaption></figure>
+            </li>
+            <li>
+              想查“刚刚算的结果和上一次到底差在哪儿”，点顶栏 <strong>对比</strong> 按钮，在弹窗里选好基线 A 和对比 B，下方表格会逐台设备列出前后数值和差值；交班留档则直接点旁边的 <strong>报告</strong> 导出单文件快照。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-1-4.jpg" alt="教学1 步骤4 历史断面 A/B 差异对比弹窗"><figcaption>步骤 1-4：点击「对比」弹出 A/B 差异窗口，逐设备核查两期断面变化</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 2】模拟南极「极端暴风雪」天气，看风光储怎么跟着变</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>在暴风雪到来前，先在软件里把天气切过去，看看风机光伏还能发多少、电池打几折。</p>
+          <ol>
+            <li>
+              在运行大屏右上角「极地气象与预警」卡片里点 <strong>工况</strong>（或者在任何页面的顶栏点一下带太阳/风速/温度的小胶囊），打开南极气象设置弹窗。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-2-1.jpg" alt="教学2 步骤1 打开南极气象设置弹窗"><figcaption>步骤 2-1：点击「工况」打开南极极端气象与环境工况输入窗口</figcaption></figure>
+            </li>
+            <li>
+              点选预设里的 <strong>极端暴风雪覆冰</strong>（太阳辐照归 <code>0</code>、风速飙到 <code>38 m/s</code>、气温降到 <code>-42℃</code>）。不用先保存，窗口最底下那行字就会立刻算出结果：风电和光伏可发全都掉到 <code>0.0 kW</code>，极寒电池可用率降到 <code>72.8%</code>，采暖负荷涨了 <code>+17.6%</code>。确认无误后点「保存工况」或直接「保存并扫描 CA」。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-2-2.jpg" alt="教学2 步骤2 选择极端暴风雪预设并查看耦合预览"><figcaption>步骤 2-2：点选「极端暴风雪覆冰」，底部实时算出风光清零与极寒电池可用率</figcaption></figure>
+            </li>
+            <li>
+              回到 <strong>功能概要</strong>（或运行大屏），顶部横条里的辐照、风速、气温、风电/光伏可发和电池可用率全部同步更新，后面跑 CA 和 EW 都会直接吃进这套新天气。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-2-3.jpg" alt="教学2 步骤3 观察功能概要气象四元耦合条联动"><figcaption>步骤 2-3：在功能概要顶部气象耦合条一眼核对最新环境与风光储可发能力</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ==================== 第 5 章 ==================== -->
+      <section class="doc-sec" id="sec-5">
+        <h2><span class="sec-no">05</span>状态估计（SE）：把脏数据挑出来</h2>
+        <p>状态估计干的是“洗菜切菜”的活——现场表计送进来的数可能漏点、可能有偏差，SE 用交直流混合估计器把整张网最可信的一套电气断面算出来。全模块所有页面都紧扣下面两个最直白的指标：</p>
+
+        <h3>5.1 看懂 SE 就看这两个数</h3>
+        <div class="doc-formula-grid">
+          <div class="doc-formula-card">
+            <h4>1. 量测补齐率（数够不够用）</h4>
+            <div class="doc-formula-expr">量测补齐率 = 有效量测数 / 全状态数 × 100%</div>
+            <p style="margin:0;font-size:12.5px;color:var(--doc-muted)">
+              通俗说就是“能用的表计读数”除以“整张网要算的状态变量数”。超过 100% 说明测点有富余、算得稳（比如秦岭站 393/164 = 239.6%）；要是掉到 100% 以下，就得查是不是大面积掉数了。
+            </p>
+          </div>
+          <div class="doc-formula-card bad">
+            <h4>2. 坏数据率（里面掺了多少错数）</h4>
+            <div class="doc-formula-expr">坏数据率 = 坏数据数 / 有效量测数 × 100%</div>
+            <p style="margin:0;font-size:12.5px;color:var(--doc-muted)">
+              进求解器的有效测点里，有多少条因为偏差太大（默认超过 <code>3.0σ</code>）被揪出来判了坏数据。平时正常应该稳在 <code>0.00%</code>，一抬头就得去查哪块表漂了。
+            </p>
+          </div>
+        </div>
+
+        <h3>5.2 SE 主画面（<code>/se-main.html</code>）</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/03-se-main.jpg" alt="状态估计 SE 主画面">
+          <figcaption>图 5-1 状态估计 SE 主画面：上排看算前采集和参数，中间看补齐率/坏数据率双饼图与日级双轴曲线，下排看收敛结果和最大残差</figcaption>
+        </figure>
+        <ul>
+          <li><strong>上排 4 张卡（算前 &amp; 算中）</strong>：一眼看清收了多少条量测、预过滤拦掉了几条、伪量测生效没有、最大迭代和坏数据门槛设的是多少、定时周期是不是开着。</li>
+          <li><strong>中间一排（最核心）</strong>：左环是<strong>量测补齐率</strong>，右环是<strong>坏数据率</strong>，中间双轴曲线把这两个数一天里的变化画在一张图里；右上角能切「自适应时段」或「24h 全天」，鼠标放上去直接读每个时刻的精确值。</li>
+          <li><strong>下排 4 张卡（算后结果）</strong>：看收没收敛、花了零点几秒、电压/有功/无功/电流四类测点各自合格率是多少，最右下角直接把残差最大的前 5 个测点拎出来排队。</li>
+        </ul>
+
+        <h3>5.3 在线潮流图与坏数据「方案 B」醒目告警（<code>/se-flow.html</code>）</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/04-se-flow.jpg" alt="SE 在线潮流图">
+          <figcaption>图 5-2 SE 在线潮流图：直接把电压、有功、无功、电流叠在秦岭站一次接线图上，滚轮能放大缩小</figcaption>
+        </figure>
+        <p>接线图不是死图片，是 <code>3020×1670</code> 矢量图，随便放大不模糊，也能切回看以前收敛过的断面。如果某个设备的测点被判成了<strong>坏数据</strong>，图上会自动触发<strong>方案 B 告警</strong>：坏点位置亮起红橙色快闪双圈脉冲标靶，同时拉出一条虚线连到侧边的局部放大画中画卡片，把实测值、估计值和偏差了几个 σ 摊开写清楚，不用自己在几百个设备里大海捞针。</p>
+
+        <h3>5.4 历史曲线与量测管理全套工具页</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/05-se-curves.jpg" alt="SE 历史曲线">
+          <figcaption>图 5-3 SE 历史曲线：看长期补齐率/坏数据率趋势，也能挑任意单个测点对比“实测值 vs 估计值”</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/06-se-measurements.jpg" alt="SE 全量测分析">
+          <figcaption>图 5-4 全量测分析：按设备类型、来源和高残差筛选所有测点，支持一键导 CSV</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/17-se-prefilter.jpg" alt="SE 预过滤量测">
+          <figcaption>图 5-5 预过滤量测：把明显离谱的脏数（如量程越界、坏质量码）在进求解器之前先挡在门外</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/07-se-bad.jpg" alt="SE 坏量测辨识与处置">
+          <figcaption>图 5-6 坏量测管理：专门处理被辨识出来的坏数据，支持配置屏蔽和替代策略</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/08-se-params.jpg" alt="SE 算法参数与权重配置">
+          <figcaption>图 5-7 SE 算法参数：改迭代次数、收敛容差、坏数据门槛，以及按设备微调量测权重</figcaption>
+        </figure>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 3】发现坏数据率升高，怎么一路查到底并屏蔽掉坏表计？</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>遇到某块表计漂移导致坏数据告警时，快速定位、屏蔽坏点并验证恢复正常。</p>
+          <ol>
+            <li>
+              打开 <strong>状态估计 SE → 主画面</strong>，先盯右边「坏数据率」圆环是不是大于 <code>0.00%</code>，再扫一眼右下角「最大残差 Top 测点」，看哪条测点的 σ 值顶在最前面。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-3-1.jpg" alt="教学3 步骤1 SE 主画面监视坏数据率"><figcaption>步骤 3-1：在 SE 主画面先看右侧坏数据率圆环和右下最大残差排行</figcaption></figure>
+            </li>
+            <li>
+              切到 <strong>状态估计 SE → 潮流图</strong>，如果当下真有坏数据，图上会闪烁红色脉冲标靶并弹出侧边画中画卡片，点一下卡片画面直接飞到那台设备面前，实测值和估计值差多少一目了然。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-3-2.jpg" alt="教学3 步骤2 SE 潮流图定位异常设备"><figcaption>步骤 3-2：切到 SE 潮流图上确认异常设备位置与实测/估计偏差</figcaption></figure>
+            </li>
+            <li>
+              打开 <strong>量测管理 → 坏量测</strong>（<code>/se-bad.html</code>），点第 2 个页签 <strong>屏蔽与替代策略</strong>，给这块老跳数的异常测点加一条屏蔽规则存下来，后面再算就不会被它带偏。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-3-3.jpg" alt="教学3 步骤3 坏量测屏蔽与替代策略"><figcaption>步骤 3-3：在坏量测「屏蔽与替代策略」页签里屏蔽掉异常测点</figcaption></figure>
+            </li>
+            <li>
+              如果不想直接屏蔽，也可以进 <strong>算法参数</strong>（<code>/se-params.html</code>）把该类或该台设备的量测权重调低一点，然后点顶栏 <strong>执行 SE</strong> 重算，确认坏数据率降回 <code>0.00%</code>。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-3-4.jpg" alt="教学3 步骤4 SE 算法参数与权重调优"><figcaption>步骤 3-4：在 SE 算法参数页调整坏数据门槛或权重后点「执行 SE」复查</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 4】底部亮起黄色「基态滞后」怎么办？排查量测与伪量测兜底</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>明白为什么会报「无有效实时量测」，知道去哪查拒绝原因以及检修缺测时怎么用伪量测顶一下。</p>
+          <ol>
+            <li>
+              大屏最底下如果亮出黄色 <code>基态滞后</code>，说明最近这轮 SCADA 实时数全不合格，下游正稳妥沿用上一次有效断面（比如 <code>SE #914</code>）。先点进 <strong>状态估计 SE → 运行日志</strong>（<code>/se-logs.html</code>），就能看到具体报错原因，比如 <code>bad_quality=397, missing_sample=48</code>（质量码不对或超时没更新）。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-4-1.jpg" alt="教学4 步骤1 查看 SE 运行日志失败原因"><figcaption>步骤 4-1：在 SE 运行日志页一眼看清失败批次到底是质量码异常还是缺采样</figcaption></figure>
+            </li>
+            <li>
+              再进 <strong>量测管理 → 全量测分析</strong>（<code>/se-measurements.html</code>），可以按设备类型或关键词一条条看每个测点的采集值、质量码和被拒原因，方便通知前采或自动化运维同事修链路。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-4-2.jpg" alt="教学4 步骤2 全量测分析核查测点质量码"><figcaption>步骤 4-2：在全量测分析页逐点核对具体哪些设备量测被拒收</figcaption></figure>
+            </li>
+            <li>
+              如果只是个别支路表计临时检修导致那一小片算不通，可以到 <strong>量测管理 → 伪量测</strong>（<code>/se-pseudo.html</code>）里启用静态或动态伪量测，给一个很低的权重（如 <code>1e-4</code>）临时兜底；等现场表计修好记得关掉。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-4-3.jpg" alt="教学4 步骤3 配置伪量测兜底规则"><figcaption>步骤 4-3：在伪量测页按需启用低权重兜底规则，缓解局部表计检修缺测</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ==================== 第 6 章 ==================== -->
+      <section class="doc-sec" id="sec-6">
+        <h2><span class="sec-no">06</span>潮流分析（LF）：算清全网电压与负载</h2>
+        <p>状态估计把断面洗干净以后，就交给潮流分析来算整张交直流网的运行账：全网发了多少、用了多少、损耗多少、74 条母线哪几条偏高或偏低、哪条线路或换流器背的负荷最重。</p>
+
+        <h3>6.1 LF 主画面、在线潮流图与方式研究</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/09-lf-main.jpg" alt="潮流分析 LF 主画面">
+          <figcaption>图 6-1 潮流分析 LF 主画面：左环看电压合格率，右环看负载安全率，中间看网损/负载与负荷/电压趋势，下排看越限排行</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/10-lf-flow.jpg" alt="潮流分析 LF 在线潮流图">
+          <figcaption>图 6-2 LF 在线潮流图：在一次接线图上直观看到各母线电压和潮流流向</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/18-lf-params.jpg" alt="潮流分析 LF 参数与方式研究">
+          <figcaption>图 6-3 LF 参数与方式页：左边调求解收敛参数，右边做隔离的方式研究覆写</figcaption>
+        </figure>
+        <ul>
+          <li><strong>主画面（<code>/lf-main.html</code>）</strong>：左饼图把 74 条母线按电压分成 5 档（<code>&lt;0.93</code> 到 <code>&gt;1.07 pu</code>），合格率多少一目了然；右饼图把支路按负载率分成 5 档；右下两张卡直接列出最重的支路和电压越限最厉害的设备。</li>
+          <li><strong>潮流明细（<code>/lf-results.html</code>）</strong>：按 <code>AC</code>、<code>DC</code>、<code>DCAC</code>、<code>ACAC</code> 四个电气域分表看所有 179 个设备的详细结果，查数、排序、导 CSV 都顺手。</li>
+          <li><strong>参数与方式（<code>/lf-params.html</code>）</strong>：想模拟“明天负荷涨 20% 怎么办”或“某条线检修退运会怎样”，就在这里加一条临时方式覆写来试算，不会改坏真实 SCADA 和模型库。</li>
+        </ul>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 5】不碰真实库，用 LF「参数与方式」提前演练负荷上涨或支路停运</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>在做站内倒闸操作或新接大功率科考设备前，先在软件里试算一遍会不会电压越限。</p>
+          <ol>
+            <li>
+              打开 <strong>潮流分析 LF → 参数与方式</strong>（<code>/lf-params.html</code>），在方式研究区域加一条临时覆写（比如把某负荷有功调高 20%，或者把某条联络线设为退运），勾选启用后点顶栏 <strong>执行 LF</strong>。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-5-1.jpg" alt="教学5 步骤1 LF 参数与方式覆写"><figcaption>步骤 5-1：在 LF 参数与方式页添加一条隔离方式覆写并触发人工求解</figcaption></figure>
+            </li>
+            <li>
+              切回 <strong>潮流分析 LF → 主画面</strong>，点中央曲线板右上角的 <strong>负荷 &amp; 电压</strong> 切换视角，同步盯紧左环「电压合格率」和右下「电压偏差与越限」有没有多出红条。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-5-2.jpg" alt="教学5 步骤2 LF 主画面切换负荷与电压双轴视角"><figcaption>步骤 5-2：在 LF 主画面切到「负荷 &amp; 电压」曲线并查看越限设备排行</figcaption></figure>
+            </li>
+            <li>
+              点进 <strong>在线潮流图</strong>（<code>/lf-flow.html</code>），对照一次接线图看潮汐流向往哪条线路转移、有没有局部母线发红偏低。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-5-3.jpg" alt="教学5 步骤3 LF 在线潮流图观察潮流转移"><figcaption>步骤 5-3：在 LF 在线潮流图直观检查潮流转移后的电压分布</figcaption></figure>
+            </li>
+            <li>
+              需要留底核对具体数字时，打开 <strong>潮流明细</strong>（<code>/lf-results.html</code>）按交直流域筛出目标设备导出 CSV。演练完了别忘了回「参数与方式」把临时覆写关掉，再点一次 <strong>执行 LF</strong> 回到真实基态。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-5-4.jpg" alt="教学5 步骤4 LF 潮流明细按域核查与导出"><figcaption>步骤 5-4：在 LF 潮流明细页按 AC/DC/DCAC/ACAC 分域细查或导出 CSV</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ==================== 第 7 章 ==================== -->
+      <section class="doc-sec" id="sec-7">
+        <h2><span class="sec-no">07</span>静态安全（CA）：提前演练跳闸和暴风雪</h2>
+        <p>潮流看的是“现在好不好”，静态安全看的是“万一出事扛不扛得住”。CA 会拿最新 LF 基态当底子，先查一遍眼下有没有越限（N-0），再把站里 64 个设备单故障（N-1）和 6 种南极极端天气扰动挨个试跑一遍，算出安全健康分，把最容易出问题的设备揪出来。</p>
+
+        <h3>7.1 CA 主画面、风险明细与预想故障集</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/11-ca-main.jpg" alt="静态安全 CA 主画面">
+          <figcaption>图 7-1 静态安全 CA 主画面：左环打分（如 70.9 分 C 级），右环分四级展示 158 项风险，下排列出最脆弱设备与高危排行</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/12-ca-risks.jpg" alt="静态安全 CA 风险与图谱">
+          <figcaption>图 7-2 CA 风险与图谱：查每一条 N-0/N-1 与气象扰动越限明细，支持按严重度和故障场景筛选</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/19-ca-contingencies.jpg" alt="静态安全 CA 预想故障集">
+          <figcaption>图 7-3 CA 预想故障集：哪些设备单故障、哪些极端气象扰动要纳入扫描，在这里勾选启停</figcaption>
+        </figure>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 6】顺藤摸瓜找出最薄弱设备，并按现场定值校准安全限值</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>面对上百条风险不抓瞎，快速锁定高频薄弱设备、跨模块核对数据并维护好安全上下限。</p>
+          <ol>
+            <li>
+              打开 <strong>静态安全 CA → 主画面</strong>，可以先点中间曲线板的 <strong>评分 &amp; 负载%</strong> 看历史走势，然后重点看右下两张卡：「脆弱设备 Top」告诉你哪台设备在各种故障里出事次数最多（比如 <code>电化学储能-1</code> 被波及了 40 次），「高危风险排行」列出越限最严重的场景。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-6-1.jpg" alt="教学6 步骤1 CA 主画面识别薄弱设备"><figcaption>步骤 6-1：在 CA 主画面切看「评分 &amp; 负载%」并锁定右下脆弱设备 Top</figcaption></figure>
+            </li>
+            <li>
+              直接点表格里蓝色的设备名（如 <code>电化学储能-1</code>），右侧立刻滑出 <strong>360° 单设备全景档案抽屉</strong>——不用跳页面，里面直接列出这台设备在 LF 里的电压（<code>0.8000 pu</code>）以及它在 CA 里触发的 30 条危急风险，上方按钮还能一键跳到接线图定位。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-6-2.jpg" alt="教学6 步骤2 打开右侧 360° 单设备全景档案抽屉"><figcaption>步骤 6-2：点击蓝字设备名打开右侧 360° 档案抽屉，同屏看清 LF 状态与 CA 全部风险</figcaption></figure>
+            </li>
+            <li>
+              如果核实是现场设备铭牌限值变了，就进 <strong>静态安全 CA → 参数与限值</strong>（<code>/ca-config.html</code>）搜到这台设备，改好上下限保存（立即生效不用重启，也支持一键从模型补充缺失限值）。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-6-3.jpg" alt="教学6 步骤3 在 CA 参数与限值页维护安全边界"><figcaption>步骤 6-3：在 CA 参数与限值页按现场实际运行边界调整安全上下限</figcaption></figure>
+            </li>
+            <li>
+              再进 <strong>预想故障集</strong>（<code>/ca-contingencies.html</code>）确认要扫的故障和极端天气项都勾上了，点顶栏 <strong>执行 CA</strong> 重新扫一遍，看安全分和风险条数的最新变化。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-6-4.jpg" alt="教学6 步骤4 启停预想故障集并重算 CA"><figcaption>步骤 6-4：在预想故障集确认扫描项后点击「执行 CA」复算</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ==================== 第 8 章 ==================== -->
+      <section class="doc-sec" id="sec-8">
+        <h2><span class="sec-no">08</span>态势预警（EW）：往后看 24 小时绿电撑多久</h2>
+        <p>对孤岛运行的南极秦岭站来说，提前知道“夜里没太阳、风小了以后，电池能顶到几点”比事后告警值钱得多。态势预警直接接上站里的风电、光伏、负荷三大预测库，把每台储能电池当前的实时 SOC 和南极低温折减都算进去，往后连续推演 <strong>24 小时（每 15 分钟一个点，共 96 个点）</strong>。</p>
+
+        <h3>8.1 EW 主画面、态势推演工作台与绿电维生专页</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/13-ew-main.jpg" alt="态势预警 EW 主画面">
+          <figcaption>图 8-1 态势预警 EW 主画面：左环直报绿电维生时长（7.5h），中间 96 点曲线直接标出 18:30 耗尽红线，下排展示 9 台储能实时 SOC 条与处置建议</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/14-ew-scenario.jpg" alt="态势预警 EW 态势推演工作台">
+          <figcaption>图 8-2 EW 态势推演工作台：左 96 点时段热力方格、中接线图逐点回放、右人工区间批量覆写</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/20-ew-green.jpg" alt="态势预警 EW 绿电维生分析">
+          <figcaption>图 8-3 EW 绿电维生专页：把纯绿电维生、无风光纯电池保底、含储氢维生和 24h 电量缺口算得明明白白</figcaption>
+        </figure>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 7】预判今天几点电池见底，并用区间覆写测试“停掉部分负荷能多撑多久”</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>提前半天制定柴发/燃料电池启机和负荷削减计划，做到不手忙脚乱。</p>
+          <ol>
+            <li>
+              打开 <strong>态势预警 EW → 主画面</strong>，先看左环和中间红线：比如当前预测纯绿电维生 <code>7.5h</code>、预计 <code>18:30</code> 触底耗尽。点一下曲线板右上角的 <strong>风光预测</strong> 就能看清未来 24 小时风、光出力曲线和负荷高峰错开的情况；右上第 4 卡还能切不同演变剧本点 <strong>重算</strong>。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-7-1.jpg" alt="教学7 步骤1 EW 主画面切换风光预测视角"><figcaption>步骤 7-1：在 EW 主画面切换「风光预测」视角看清风光出力与负荷缺口走势</figcaption></figure>
+            </li>
+            <li>
+              点进 <strong>风险预警</strong>（<code>/ew-risks.html</code>），直接抄作业看每个风险时点的处置建议——比如 <code>17:00</code> 提示「储能 SOC 低位预警 → 暂停非必要电制氢负荷」，<code>18:30</code> 提示「绿电维生触底耗尽 → 提前启动燃料电池/柴发并网」。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-7-2.jpg" alt="教学7 步骤2 EW 风险预警与处置建议"><figcaption>步骤 7-2：在 EW 风险预警页查看分时点告警和可直接落地的处置建议</figcaption></figure>
+            </li>
+            <li>
+              想进一步验证“如果 16:00~20:00 主动切掉 15 kW 非必要负荷，能不能多撑 3 小时”，就进 <strong>态势推演</strong>（<code>/ew-scenario.html</code>）：点一下左侧热力矩阵里发红的时段方块，中间接线图立刻回放那一刻的电压和电池状态；在右边填上时间区间和负荷覆写值跑一遍，马上就能看到新方案行不行。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-7-3.jpg" alt="教学7 步骤3 态势推演点选高危时段与区间覆写"><figcaption>步骤 7-3：在态势推演页点选高危红块回放接线图，并在右侧录入区间覆写试算</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ==================== 第 9 章 ==================== -->
+      <section class="doc-sec" id="sec-9">
+        <h2><span class="sec-no">09</span>运行历史、系统设置、常用接口与排障</h2>
+        <h3>9.1 运行历史与系统设置</h3>
+        <figure class="doc-shot">
+          <img src="manual-shots/15-runs.jpg" alt="PAS 运行历史">
+          <figcaption>图 9-1 运行历史：把 SE、LF、CA 所有定时和人工算过的流水汇总在一张表里，点进去能看每次落库明细</figcaption>
+        </figure>
+        <figure class="doc-shot">
+          <img src="manual-shots/16-settings.jpg" alt="PAS 系统设置">
+          <figcaption>图 9-2 系统设置：在线改定时周期、查工作目录和四库健康度、看平台日志</figcaption>
+        </figure>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 8】交接班体检四库健康、调计算频率并导出本说明书</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>5 分钟完成班前平台巡检，并随时把最新图文版说明书打包带走。</p>
+          <ol>
+            <li>
+              打开 <strong>系统设置 → 数据库状态</strong>（<code>/settings.html?tab=database</code>），扫一眼 <code>pas.db</code>、<code>se.db</code>、<code>lf.db</code>、<code>ca.db</code> 四个库的 <code>quick_check</code> 和输入文件状态，确认全是绿的就行。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-8-1.jpg" alt="教学8 步骤1 巡检四库健康状态"><figcaption>步骤 8-1：在系统设置「数据库状态」页签核对四库健康体检与输入文件就绪情况</figcaption></figure>
+            </li>
+            <li>
+              切到 <strong>调度参数</strong>（<code>/settings.html?tab=schedule</code>），如果天气平稳想降点频、或者演练期间想加密频率，直接改 SE（默认 60s）、LF（默认 60s）、CA（默认 300s）的周期保存，不用重启服务，下次重启也会记住。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-8-2.jpg" alt="教学8 步骤2 在线调整周期调度参数"><figcaption>步骤 8-2：在系统设置「调度参数」页签在线调整各模块计算周期与启停开关</figcaption></figure>
+            </li>
+            <li>
+              新同事入职或要交项目文档时，点左侧最底下的 <strong>软件说明书</strong>（<code>/manual.html</code>）：点 <strong>下载 PDF</strong> 导出能直接打印装订的 A4 矢量图文版，点 <strong>下载 HTML</strong> 导出一个带齐全部 48 张图的单文件网页（没网双击浏览器也能看）。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-8-3.jpg" alt="教学8 步骤3 在软件说明书页一键下载 PDF 与 HTML"><figcaption>步骤 8-3：在软件说明书页顶栏一键下载 A4 矢量 PDF 或离线单文件 HTML</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+
+        <h3>9.2 常用 REST API 速查（给二次开发和联调同事看）</h3>
+        <table>
+          <thead>
+            <tr><th>请求方式与路径</th><th>拿来干嘛</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>GET /api/pipeline/status</code></td><td>一次拿到 SE→LF→CA 全链路同步态、级联开关、南极气象、重点告警和最近流水</td></tr>
+            <tr><td><code>GET /api/se/home</code> / <code>/api/lf/home</code> / <code>/api/ca/home</code> / <code>/api/ew/home</code></td><td>分别拉取四大模块主画面的实时指标、饼图构成、双轴曲线和排行</td></tr>
+            <tr><td><code>POST /api/actions/trigger</code> / <code>/api/actions/run-chain</code></td><td>人工单跑某个模块，或按 SE→LF→CA 顺序串联跑一遍</td></tr>
+            <tr><td><code>POST /api/ew/run</code></td><td>按指定剧本跑一遍未来 24h 态势预警与绿电维生</td></tr>
+            <tr><td><code>POST /api/schedules/{se|lf|ca}</code></td><td>在线改定时周期和开关并落库</td></tr>
+            <tr><td><code>GET /api/events?poll=1</code></td><td>极轻量的短连接运行版本号探测，避免占满浏览器 HTTP/1.1 的 6 条并发连接</td></tr>
+            <tr><td><code>GET /api/health</code> / <code>GET /api/config</code></td><td>查四库健康、输入源就绪情况与当前场景工作目录</td></tr>
+            <tr><td><code>GET /api/report/snapshot</code></td><td>实时生成并下载单文件 HTML 综合快照报告</td></tr>
+            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 48 张图）或 A4 矢量 PDF 版</td></tr>
+          </tbody>
+        </table>
+
+        <h3>9.3 现场碰到常见问题怎么查</h3>
+        <table>
+          <thead>
+            <tr><th>碰到什么情况</th><th>八成是什么原因</th><th>怎么处理</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>SE 报「无有效实时量测」，大屏底部黄字「基态滞后」</td>
+              <td>SCADA 源库 <code>scdfe_d.db</code> 里的测点质量码不是 0，或者采样时间超过 120 秒没更新了。</td>
+              <td>去 <code>/se-logs.html</code> 和 <code>/se-measurements.html</code> 看拒收原因，通知前采恢复数据；临时检修缺测可先在 <code>/se-pseudo.html</code> 开伪量测顶一下。</td>
+            </tr>
+            <tr>
+              <td>LF 桑基图写着「暂无功率流向数据」</td>
+              <td>当前收敛断面里各发电机和负荷有功实测值都为 0，或者方式覆写清了零。</td>
+              <td>去 <code>/lf-results.html</code> 和 <code>/lf-params.html</code> 核对基态出力和方式覆写。</td>
+            </tr>
+            <tr>
+              <td>升级完页面看着错位、按钮没反应</td>
+              <td>浏览器还揣着老版本的 JS/CSS 缓存没换。</td>
+              <td>按一下 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">F5</span> 强刷页面即可。</td>
+            </tr>
+            <tr>
+              <td>用第三方工具改了 SQLite 表，RTDB 浏览器报错</td>
+              <td>外部直接改 DDL 没同步更新库里的 <code>rtdb_schema_*</code> 元数据。</td>
+              <td>跑一遍 <code>python -m pas.cli sync-rtdb-schema --config ...</code> 补齐元数据就行。</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ==================== 第 10 章（新增） ==================== -->
+      <section class="doc-sec" id="sec-10">
+        <h2><span class="sec-no">10</span>项目总结与后续方向</h2>
+
+        <h3>10.1 现阶段落地了什么</h3>
+        <p>
+          截至当前版本（<code>v2.0</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、也能给工程师做深度排障的综合在线分析软件：
+        </p>
+        <ul>
+          <li><strong>算得全、落库规范</strong>：打通了 <code>SE → LF → CA → EW</code> 四大在线分析模块，统一以场景工作目录管理只读模型/量测和四库结果，全部计算结果同步回写通用分析表与 42 张标准 <code>dbdef</code> 业务表，并在同一事务里保持 RTDB 内置结构一致。</li>
+          <li><strong>指标直白、界面顺眼</strong>：SE 紧盯「量测补齐率 + 坏数据率」并在一次接线图落地了坏数据「方案 B」脉冲标靶与多视窗画中画；SE / LF / CA / EW 四大主画面和独立「运行大屏」全部统一成“上中下三层大字微图标 + 左右双饼图 + 宽幅双轴曲线”格局，同时把经典的 1+3 页面作为「功能概要」完整保留，新老习惯都能照顾到。</li>
+          <li><strong>贴合极地现场真实需求</strong>：把南极 6 种极端天气耦合进风/光/储/荷模型里，EW 模块直接接三大真实预测库算出未来 24 小时纯绿电维生时长和精确触底时刻，给值班员实实在在的停负荷/启柴发建议。</li>
+          <li><strong>文档随网站走，随时可带走</strong>：软件说明书直接挂进站点菜单，48 张实景截图和 8 个分步教学全部来自真实运行界面，点一下就能导成离线 HTML 或 A4 矢量 PDF。</li>
+        </ul>
+
+        <h3>10.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
+        <ol>
+          <li><strong>宁可报错提示「基态滞后」，也绝不拿假数凑收敛</strong>：早期讨论过当 SCADA 没有效量测时要不要自动用 0 或上次值冒充新量测，最后坚持一条红线——假数比报错危险得多。现在 SE 没数就明明白白写进日志、在底部提醒滞后，下游稳稳沿用上一次真正收敛的断面，既不断供，又不误导。</li>
+          <li><strong>把 HTTP/1.1 长连接 SSE 换成轻量短探测，彻底根治切页卡死</strong>：本地部署跑在 HTTP/1.1 上，Chrome 对同一地址最多只给 6 条并发 TCP 连接；以前每个页面都挂一条常驻 <code>EventSource</code>，连续乱点五六个页面就会把连接池堵死。改成 <code>/api/events?poll=1</code> 轻量短请求 + 后端显式 <code>Connection: close</code> 和 socket 超时后，连点 16 个页面全在毫秒级秒开。</li>
+          <li><strong>图和表要占满屏幕，别堆大段空洞说明</strong>：大屏和工程后台不是宣传网站，反复在 <code>1920×1080</code> 真机上收紧了留白、放大了卡片字号、用图标代替长文字、把中层饼图和曲线板拉到最舒服的居中比例，做到值班员一眼扫过去就能拿到关键数字。</li>
+        </ol>
+
+        <h3>10.3 后续可以继续深化的方向</h3>
+        <ul>
+          <li><strong>氢能与电热冷更细的耦合建模</strong>：等现场制氢、储氢罐电容量与采暖电锅炉的完整实时遥测全部接齐后，进一步细化 EW 里的含氢维生与热电联供调度建议。</li>
+          <li><strong>与站内 AGC / 能量调度控制指令的联动预留</strong>：当前 EW 和 CA 已经能给出明确的“削减某类非必要负荷 / 提前启机柴发”建议，后续可按安全审批流程接入半自动或闭环控制接口。</li>
+          <li><strong>多历史典型日模板库</strong>：把南极极昼、极夜、暴风雪等真实发生过的典型断面一键沉淀为仿真演练模板，方便新一批越冬队员出发前做离线实操培训。</li>
+        </ul>
+
+        <div class="doc-callout ok">
+          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护。点页面右上角 <strong>下载 HTML</strong> 会把全部 48 张实景截图一起打进单个网页文件，拷到没网的电脑上双击就能完整看；点 <strong>下载 PDF</strong> 会直接导出排版规整的 A4 矢量文档，方便归档和打印。
+        </div>
+      </section>
+    </div>
+
+    <footer class="doc-foot">
+      <span>南极秦岭站综合能量管理系统 · PAS 在线分析平台软件使用说明书</span>
+      <span>版本 v2.0 · 10 章正文 · 48 张真机操作截图 · 8 个分步图解示例教学</span>
+    </footer>
+  </article>
+</body>
+</html>

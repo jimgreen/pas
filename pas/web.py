@@ -2,24 +2,112 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import logging
 import math
 import mimetypes
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 import threading
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from .db import Repository
 from . import input_store, platform_insights
 from .model_input import SQLITE_SUFFIXES, read_model_tables
 
 logger = logging.getLogger(__name__)
+_MANUAL_PDF_LOCK = threading.Lock()
+_MANUAL_IMG_SRC_RE = re.compile(r'src="(?:/docs/)?(manual-shots/[^"]+)"')
+
+
+def _find_headless_browser() -> str | None:
+    """查找本机可用于打印 A4 PDF 的 Chromium 内核浏览器。"""
+    candidates = [
+        os.environ.get("PAS_PDF_BROWSER", ""),
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        shutil.which("google-chrome") or "",
+        shutil.which("chromium") or "",
+        shutil.which("msedge") or "",
+    ]
+    for path in candidates:
+        if path and Path(path).is_file():
+            return path
+    return None
+
+
+def _inline_manual_images(html_text: str, docs_dir: Path) -> str:
+    """将说明书引用的本地操作截图转为 Base64 Data URI，确保离线单文件 HTML 与 PDF 零断图。"""
+    def _repl(match: re.Match[str]) -> str:
+        rel = match.group(1)
+        img_path = (docs_dir / rel).resolve()
+        if not img_path.is_file() or not img_path.is_relative_to(docs_dir.resolve()):
+            return match.group(0)
+        mime = mimetypes.guess_type(str(img_path))[0] or "image/jpeg"
+        b64 = base64.b64encode(img_path.read_bytes()).decode("ascii")
+        return f'src="data:{mime};base64,{b64}"'
+
+    return _MANUAL_IMG_SRC_RE.sub(_repl, html_text)
+
+
+def _latest_manual_mtime(docs_dir: Path, html_path: Path) -> float:
+    mtime = html_path.stat().st_mtime
+    shots_dir = docs_dir / "manual-shots"
+    if shots_dir.is_dir():
+        for fp in shots_dir.iterdir():
+            if fp.is_file():
+                mtime = max(mtime, fp.stat().st_mtime)
+    return mtime
+
+
+def _ensure_manual_pdf(static_root: Path, *, force: bool = False) -> Path:
+    """按需通过本机 Chromium Headless 同步生成并缓存高清 A4 矢量 PDF 说明书。"""
+    docs_dir = (static_root / "docs").resolve()
+    html_path = docs_dir / "pas-software-manual.html"
+    pdf_path = docs_dir / "pas-software-manual.pdf"
+    if not html_path.is_file():
+        raise FileNotFoundError("软件说明书源文件缺失")
+    with _MANUAL_PDF_LOCK:
+        latest_src = _latest_manual_mtime(docs_dir, html_path)
+        if not force and pdf_path.is_file() and pdf_path.stat().st_size > 1024 and pdf_path.stat().st_mtime >= latest_src:
+            return pdf_path
+        browser = _find_headless_browser()
+        if not browser:
+            if pdf_path.is_file() and pdf_path.stat().st_size > 1024:
+                return pdf_path
+            raise RuntimeError("未检测到可用的 Chrome/Edge 浏览器，无法在线生成 PDF")
+        inlined_html = _inline_manual_images(html_path.read_text(encoding="utf-8"), docs_dir)
+        with tempfile.TemporaryDirectory(prefix="pas_manual_pdf_") as tmpdir:
+            tmp_html = Path(tmpdir) / "manual.html"
+            tmp_pdf = Path(tmpdir) / "manual.pdf"
+            tmp_html.write_text(inlined_html, encoding="utf-8")
+            cmd = [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--no-pdf-header-footer",
+                "--print-to-pdf-no-header",
+                f"--print-to-pdf={tmp_pdf}",
+                tmp_html.as_uri(),
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            if not tmp_pdf.is_file() or tmp_pdf.stat().st_size < 1024:
+                raise RuntimeError(f"PDF 生成失败 (code={proc.returncode}): {(proc.stderr or '')[:240]}")
+            shutil.copyfile(tmp_pdf, pdf_path)
+        return pdf_path
 
 
 def _int_query(query: dict[str, list[str]], key: str, default: int, minimum: int, maximum: int) -> int:
@@ -2608,6 +2696,43 @@ class PasWebApp:
                         self._send_json({"ok": True, "data": platform_insights.compute_event_version(app)}, 200)
                         return
                     self._serve_sse()
+                    return
+                if parsed_get.path == "/api/manual/download":
+                    q_man = parse_qs(parsed_get.query)
+                    fmt = (q_man.get("format", ["html"])[0] or "html").strip().lower()
+                    docs_dir = (app.static_root / "docs").resolve()
+                    html_path = docs_dir / "pas-software-manual.html"
+                    if not html_path.is_file():
+                        self._send_json({"ok": False, "error": "manual_not_found"}, 404)
+                        return
+                    try:
+                        if fmt == "pdf":
+                            pdf_path = _ensure_manual_pdf(app.static_root)
+                            cn_name = quote("PAS在线分析平台软件使用说明书.pdf")
+                            self._send_bytes(
+                                pdf_path.read_bytes(),
+                                "application/pdf",
+                                cache_control="no-store",
+                                extra_headers={
+                                    "Content-Disposition": f'attachment; filename="PAS-Software-Manual.pdf"; filename*=UTF-8\'\'{cn_name}'
+                                },
+                            )
+                        elif fmt == "html":
+                            raw_html = html_path.read_text(encoding="utf-8")
+                            standalone = _inline_manual_images(raw_html, docs_dir).encode("utf-8")
+                            cn_name = quote("PAS在线分析平台软件使用说明书.html")
+                            self._send_bytes(
+                                standalone,
+                                "text/html; charset=utf-8",
+                                cache_control="no-store",
+                                extra_headers={
+                                    "Content-Disposition": f'attachment; filename="PAS-Software-Manual.html"; filename*=UTF-8\'\'{cn_name}'
+                                },
+                            )
+                        else:
+                            self._send_json({"ok": False, "error": f"unsupported_format: {fmt}"}, 400)
+                    except Exception as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 500)
                     return
                 if parsed_get.path == "/api/report/snapshot":
                     try:
