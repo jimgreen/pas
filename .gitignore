@@ -8,3 +8,8 @@ __pycache__/
 *.db-shm
 /output/
 /.playwright-cli/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/

@@ -4,7 +4,15 @@
 
 ## 运行环境
 
-需要 Python 3.10 或更高版本，以及参考内核所需的 NumPy、SciPy 等依赖。当前迁移后的参考内核目录为
+需要 **Python 3.11 或更高版本**（已通过 Python 3.11.9 全量测试验证），安装依赖：
+
+```powershell
+pip install -r requirements.txt
+# 或可编辑模式安装（含 pytest 测试依赖）
+pip install -e ".[dev]"
+```
+
+核心依赖包含 `numpy`、`scipy`（参考内核所需）与 `mcp`（标准 MCP Streamable HTTP 服务所需）。当前迁移后的参考内核目录为
 `D:/codex/hybrid_power_kernel_acceptance_d1603be`，服务会从它的 `src` 目录加载内核模块。
 
 配置中的 `kernel_root` 可以继续保留迁移前的路径：服务会在常见候选目录中发现包含 `secore`、`lfcore`、`cacore` 的新内核，并将旧根目录下的 `data/...` 输入路径自动重定位到新根目录。也可以通过环境变量 `PAS_KERNEL_ROOT` 显式指定内核目录。服务不会自动恢复或修改内核工作区。
