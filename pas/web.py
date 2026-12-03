@@ -146,9 +146,21 @@ class PasWebApp:
         self._daemon_thread: threading.Thread | None = None
         self._daemon_stop: threading.Event | None = None
         self._daemon_lock = threading.RLock()
+        self._mcp_handler: Any = None
+        self._mcp_lock = threading.Lock()
         reg_ew = getattr(self.scheduler, "register_ew_runner", None)
         if callable(reg_ew):
             reg_ew(lambda source="schedule": self._execute_ew_run(source=source))
+
+    def mcp_handler(self) -> Any:
+        """懒加载进程内 Streamable HTTP MCP 协议处理器（供 /mcp 与 /api/mcp 复用）。"""
+        if self._mcp_handler is None:
+            with self._mcp_lock:
+                if self._mcp_handler is None:
+                    from .mcp_server import PasStreamableHttpHandler
+
+                    self._mcp_handler = PasStreamableHttpHandler(self)
+        return self._mcp_handler
 
     def start_daemon(self) -> bool:
         """Start periodic scheduling once and report whether it is running."""
@@ -1968,6 +1980,13 @@ class PasWebApp:
                     return {"ok": True, "data": {"schema": "PAS-TYPICAL-DAY-TEMPLATE-V1", **tpl}}
             except (ValueError, TypeError, OSError, input_store.sqlite3.Error) as exc:
                 return {"ok": False, "error": str(exc)}
+        # --- MCP 服务元数据与接入指引只读 API ---
+        if parsed.path == "/api/mcp/info":
+            try:
+                from .mcp_server import get_mcp_catalog_summary
+                return {"ok": True, "data": get_mcp_catalog_summary()}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
         # --- 南极气象条件与环境工况耦合只读 API ---
         if parsed.path == "/api/weather/current":
             try:
@@ -2950,9 +2969,34 @@ class PasWebApp:
                 self.end_headers()
                 self.wfile.write(payload)
 
-            def _send_json(self, payload: dict[str, Any], status: int = 200):
+            def _send_json(self, payload: dict[str, Any], status: int = 200, extra_headers: dict[str, str] | None = None):
                 body = json.dumps(_sanitize_json(payload), ensure_ascii=False, allow_nan=False, default=str).encode("utf-8")
-                self._send_bytes(body, "application/json; charset=utf-8", status=status, cache_control="no-store")
+                self._send_bytes(
+                    body,
+                    "application/json; charset=utf-8",
+                    status=status,
+                    cache_control="no-store",
+                    extra_headers=extra_headers,
+                )
+
+            @staticmethod
+            def _mcp_cors_headers() -> dict[str, str]:
+                return {
+                    "Access-Control-Allow-Origin": "*",
+                    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+                    "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version, Authorization",
+                    "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
+                }
+
+            def _send_no_content(self, extra_headers: dict[str, str] | None = None):
+                self.close_connection = True
+                self.send_response(204)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                if extra_headers:
+                    for hk, hv in extra_headers.items():
+                        self.send_header(hk, hv)
+                self.end_headers()
 
             def _serve_sse(self):
                 self.close_connection = True
@@ -2987,8 +3031,31 @@ class PasWebApp:
                 finally:
                     sse_sem.release()
 
+            def do_OPTIONS(self):  # noqa: N802
+                if urlparse(self.path).path in {"/mcp", "/api/mcp"}:
+                    self._send_no_content(self._mcp_cors_headers())
+                    return
+                self.send_error(HTTPStatus.METHOD_NOT_ALLOWED)
+
             def do_GET(self):  # noqa: N802
                 parsed_get = urlparse(self.path)
+                if parsed_get.path in {"/mcp", "/api/mcp"}:
+                    from .mcp_server import MCP_PROTOCOL_VERSION, get_mcp_catalog_summary
+
+                    cors = self._mcp_cors_headers()
+                    cors["MCP-Protocol-Version"] = MCP_PROTOCOL_VERSION
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "transport": "streamable-http",
+                            "protocolVersion": MCP_PROTOCOL_VERSION,
+                            "message": "PAS MCP Streamable HTTP 端点已就绪，请通过 POST /mcp 或 POST /api/mcp 发送 JSON-RPC 2.0 请求（initialize / tools/list / tools/call / resources/list / resources/read）。",
+                            "catalog": get_mcp_catalog_summary(),
+                        },
+                        200,
+                        extra_headers=cors,
+                    )
+                    return
                 if parsed_get.path == "/api/events":
                     q_ev = parse_qs(parsed_get.query)
                     if q_ev.get("poll", ["0"])[0] in {"1", "true"}:
@@ -3223,6 +3290,24 @@ class PasWebApp:
                 self._send_bytes(path.read_bytes(), ctype, etag=etag, cache_control="no-cache")
 
             def do_POST(self):  # noqa: N802
+                parsed_post = urlparse(self.path)
+                if parsed_post.path in {"/mcp", "/api/mcp"}:
+                    try:
+                        size = min(int(self.headers.get("Content-Length", "0")), 2_000_000)
+                    except ValueError:
+                        size = 0
+                    raw_body = self.rfile.read(size) if size > 0 else b""
+                    session_id = self.headers.get("Mcp-Session-Id")
+                    status, extra_headers, body = app.mcp_handler().handle_post(raw_body, session_id=session_id)
+                    merged_headers = {**self._mcp_cors_headers(), **extra_headers}
+                    self._send_bytes(
+                        body,
+                        "application/json; charset=utf-8",
+                        status=status,
+                        cache_control="no-store",
+                        extra_headers=merged_headers,
+                    )
+                    return
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
@@ -3248,6 +3333,10 @@ class PasWebApp:
                 self._send_json(response, 200 if response.get("ok", False) else 400)
 
             def do_DELETE(self):  # noqa: N802
+                if urlparse(self.path).path in {"/mcp", "/api/mcp"}:
+                    app.mcp_handler().close_session(self.headers.get("Mcp-Session-Id"))
+                    self._send_no_content(self._mcp_cors_headers())
+                    return
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return

@@ -1,0 +1,41 @@
+{
+  "mcpServers": {
+    "pas-online-analysis": {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8091/mcp",
+      "headers": {
+        "Accept": "application/json, text/event-stream"
+      }
+    }
+  },
+  "_alternatives": {
+    "embedded_api_alias": {
+      "description": "随 PAS Web 同端口挂载的 /api/mcp 别名端点（与 /mcp 等价，方便反向代理统一放行 /api/*）",
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8091/api/mcp"
+    },
+    "standalone_streamable_http": {
+      "description": "独立启动 FastMCP Streamable HTTP 网关进程（端口 8092，后端代理到 8091）",
+      "start_command": "python -m pas.mcp_server --transport streamable-http --host 127.0.0.1 --port 8092 --base-url http://127.0.0.1:8091",
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8092/mcp"
+    },
+    "stdio_fallback": {
+      "description": "仅当客户端不支持 Streamable HTTP 时使用 stdio 子进程模式",
+      "command": "python",
+      "args": [
+        "-m",
+        "pas.mcp_server",
+        "--transport",
+        "stdio",
+        "--base-url",
+        "http://127.0.0.1:8091"
+      ],
+      "cwd": "d:/codex/pas",
+      "env": {
+        "PYTHONIOENCODING": "utf-8",
+        "PAS_MCP_BASE_URL": "http://127.0.0.1:8091"
+      }
+    }
+  }
+}

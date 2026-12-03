@@ -1,0 +1,395 @@
+"""PAS MCP 服务自动化测试：验证模块前缀规范、高危安全标注、进程内闭环与 Streamable HTTP 协议端点。"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+from pathlib import Path
+from urllib import error as urllib_error
+from urllib import request as urllib_request
+
+from pas.db import Repository
+from pas.mcp_server import MCP_PROTOCOL_VERSION, create_pas_mcp_server, get_mcp_catalog_summary
+from pas.web import PasWebApp, serve
+from tests.test_advanced_features import _seed_workspace
+
+ALLOWED_MODULE_PREFIXES = (
+    "pas_pipeline_",
+    "pas_system_",
+    "pas_se_",
+    "pas_lf_",
+    "pas_ca_",
+    "pas_weather_",
+    "pas_ew_",
+    "pas_dispatch_",
+    "pas_templates_",
+)
+
+
+def _call_tool_sync(mcp, name: str, arguments: dict | None = None) -> dict:
+    """通过 FastMCP 内部统一调度接口执行工具并解析返回 JSON。"""
+    raw = asyncio.run(mcp.call_tool(name, arguments or {}))
+    if isinstance(raw, tuple) and len(raw) == 2 and isinstance(raw[1], dict):
+        return raw[1]
+    blocks = raw[0] if isinstance(raw, tuple) else raw
+    text = "".join(getattr(b, "text", "") for b in blocks)
+    return json.loads(text) if text.strip().startswith("{") else {"raw": text}
+
+
+def _http_call(
+    url: str,
+    *,
+    method: str = "POST",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, str], bytes]:
+    """发起原始 HTTP 请求，返回 (status_code, lower_headers, raw_body)。"""
+    req = urllib_request.Request(url, data=body, method=method, headers=headers or {})
+    try:
+        with urllib_request.urlopen(req, timeout=15) as resp:
+            hdrs = {k.lower(): v for k, v in resp.headers.items()}
+            return resp.status, hdrs, resp.read()
+    except urllib_error.HTTPError as exc:
+        hdrs = {k.lower(): v for k, v in exc.headers.items()}
+        return exc.code, hdrs, exc.read()
+
+
+def test_mcp_catalog_prefixes_and_safety_annotations():
+    """验证 MCP 目录的统一模块前缀规范、4 档风险分级与官方 ToolAnnotations 标注。"""
+    cat = get_mcp_catalog_summary()
+    assert cat["server_name"] == "pas-online-analysis"
+    assert cat["recommended_transport"] == "streamable-http"
+    assert cat["embedded_endpoints"]["primary"] == "POST /mcp"
+    assert cat["embedded_endpoints"]["alias"] == "POST /api/mcp"
+    assert cat["tools_count"] == 42
+    assert cat["resources_count"] == 6
+    assert cat["prompts_count"] == 3
+
+    by_name = {t["name"]: t for t in cat["tools"]}
+
+    # 所有工具必须带统一模块前缀（或受控通用 pas_api_request）
+    for name, item in by_name.items():
+        assert name == "pas_api_request" or name.startswith(ALLOWED_MODULE_PREFIXES), f"工具名不符合模块前缀规范: {name}"
+        assert item["annotations"], f"缺少 annotations: {name}"
+        assert item["risk_badge"] in {"只读", "触发计算", "高危·写配置", "高危·控机"}
+        badge_tag = f"[{item['risk_badge']}]"
+        assert item["description"].startswith(badge_tag), f"描述首行缺少风险徽标: {name} -> {item['description']}"
+        assert item["annotations"]["title"].startswith(badge_tag), f"title 缺少风险徽标: {name}"
+
+    # 校验高危控机工具标注清晰
+    high_risk_control = {
+        "pas_dispatch_transition_order",
+        "pas_dispatch_batch_transition",
+        "pas_dispatch_update_config",
+        "pas_api_request",
+    }
+    for name in high_risk_control:
+        item = by_name[name]
+        assert item["risk_level"] == "high_risk_control"
+        assert item["risk_badge"] == "高危·控机"
+        assert item["is_high_risk"] is True
+        assert item["annotations"]["destructiveHint"] is True
+        assert item["annotations"]["openWorldHint"] is True
+        assert item["annotations"]["readOnlyHint"] is False
+
+    # 校验高危写配置工具标注清晰
+    for name in ("pas_se_params", "pas_lf_params", "pas_weather_set", "pas_templates_replay", "pas_templates_restore_live"):
+        item = by_name[name]
+        assert item["risk_level"] == "high_risk_write"
+        assert item["risk_badge"] == "高危·写配置"
+        assert item["is_high_risk"] is True
+        assert item["annotations"]["destructiveHint"] is True
+        assert item["annotations"]["readOnlyHint"] is False
+
+    # 校验只读工具标注清晰
+    for name in ("pas_pipeline_status", "pas_system_health", "pas_se_overview", "pas_lf_home", "pas_ca_home", "pas_ew_coupling", "pas_dispatch_overview", "pas_templates_list"):
+        item = by_name[name]
+        assert item["risk_level"] == "read_only"
+        assert item["risk_badge"] == "只读"
+        assert item["is_high_risk"] is False
+        assert item["annotations"]["readOnlyHint"] is True
+        assert item["annotations"]["destructiveHint"] is False
+
+
+def test_mcp_in_process_full_workflow_and_safety_guard(tmp_path: Path):
+    """验证进程内直连模式下通过 MCP 协议完成 EW 耦合、典型日演练锁与 AGC 安全门禁闭环。"""
+    _seed_workspace(tmp_path)
+    repo = Repository(tmp_path / "pas.db")
+    repo.initialize()
+
+    class _Cfg:
+        tasks = {}
+        workspace_directory = tmp_path
+
+    app = PasWebApp(_Cfg(), repo, scheduler=None, static_root=Path(__file__).resolve().parents[1] / "web")
+    mcp = create_pas_mcp_server(web_app=app)
+    try:
+        # 1. MCP /api/mcp/info 路由可用
+        info = app.api_get("/api/mcp/info")
+        assert info["ok"] is True and info["data"]["tools_count"] == 42
+
+        # 2. 触发 EW 推演并读取氢能热电耦合结果
+        ew_run = _call_tool_sync(mcp, "pas_ew_run", {"source": "manual"})
+        assert ew_run["ok"] is True and ew_run["ew_run_id"] >= 1
+        cpl = _call_tool_sync(mcp, "pas_ew_coupling", {"include_points": False})
+        assert cpl["ok"] is True
+        assert cpl["data"]["coupling"]["hydrogen_connected"] is True
+        assert cpl["data"]["coupling"]["thermal_connected"] is True
+        assert "points" not in cpl["data"]
+
+        # 3. 典型日自动挖掘 + 加锁演练 + 恢复实时在线
+        disc = _call_tool_sync(mcp, "pas_templates_discover", {"force": True})
+        assert disc["ok"] is True and disc["data"]["discovered"] == 4
+        tid = disc["data"]["items"][0]["template_id"]
+        rep = _call_tool_sync(mcp, "pas_templates_replay", {"template_id": tid})
+        assert rep["ok"] is True
+        assert repo.ew_get_replay_lock()["locked"] is True
+        rest = _call_tool_sync(mcp, "pas_templates_restore_live", {})
+        assert rest["ok"] is True and rest["restored_live"] is True
+        assert repo.ew_get_replay_lock()["locked"] is False
+
+        # 4. AGC/调度控制指令创建 + 安全门禁拦截（闭锁设备禁止批准）+ 合法指令审批导出
+        locked_ord = _call_tool_sync(
+            mcp,
+            "pas_dispatch_create_order",
+            {
+                "device_name": "直流燃料电池-1",
+                "action_type": "start_fuel_cell",
+                "target_kw": 40.0,
+                "reason": "MCP 测试闭锁拦截",
+            },
+        )
+        assert locked_ord["ok"] is True and locked_ord["data"]["safety_status"] == "blocked"
+        blocked_ap = _call_tool_sync(
+            mcp,
+            "pas_dispatch_transition_order",
+            {"order_id": locked_ord["data"]["order_id"], "action": "approve", "actor": "值班长"},
+        )
+        assert blocked_ap["ok"] is False
+
+        ok_ord = _call_tool_sync(
+            mcp,
+            "pas_dispatch_create_order",
+            {
+                "device_name": "站区柔性电采暖负荷",
+                "action_type": "shed_flexible_load",
+                "target_kw": 12.5,
+                "reason": "MCP 测试柔性削峰",
+            },
+        )
+        assert ok_ord["ok"] is True and ok_ord["data"]["safety_status"] == "pass"
+        oid = ok_ord["data"]["order_id"]
+        ap = _call_tool_sync(
+            mcp, "pas_dispatch_transition_order", {"order_id": oid, "action": "approve", "actor": "值班长"}
+        )
+        assert ap["ok"] is True and ap["data"]["status"] == "approved"
+        pkg = _call_tool_sync(mcp, "pas_dispatch_export_package", {"order_id": oid})
+        assert pkg["ok"] is True and pkg["data"]["protocol"] == "PAS-AGC-SCHEDULE-CTRL-V1"
+
+        # 5. 受控通用接口仅允许 /api/ 前缀
+        denied = _call_tool_sync(mcp, "pas_api_request", {"method": "GET", "path": "/etc/passwd"})
+        assert denied["ok"] is False
+
+        # 6. 读取只读 MCP Resource 与 Prompt
+        res_blocks = asyncio.run(mcp.read_resource("pas://ew/coupling"))
+        res_text = "".join(getattr(b, "content", getattr(b, "text", "")) for b in res_blocks)
+        assert "hydrogen_connected" in res_text
+        prompt_res = asyncio.run(mcp.get_prompt("pas_shift_handover", {"operator_name": "测试值班员"}))
+        assert prompt_res.messages and "测试值班员" in prompt_res.messages[0].content.text
+    finally:
+        repo.close()
+
+
+def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
+    """启动真实 HTTP 服务，验证 POST /mcp 与 POST /api/mcp 全套 Streamable HTTP JSON-RPC 生命周期。"""
+    _seed_workspace(tmp_path)
+    repo = Repository(tmp_path / "pas.db")
+    repo.initialize()
+
+    class _Cfg:
+        tasks = {}
+        workspace_directory = tmp_path
+
+    class _DummyScheduler:
+        def shutdown(self) -> None:
+            return None
+
+    server = serve(
+        _Cfg(),
+        repo,
+        _DummyScheduler(),
+        static_root=Path(__file__).resolve().parents[1] / "web",
+        host="127.0.0.1",
+        port=0,
+        start_daemon=False,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    url_primary = f"http://127.0.0.1:{port}/mcp"
+    url_alias = f"http://127.0.0.1:{port}/api/mcp"
+
+    try:
+        # 1. OPTIONS 预检与 GET 协议自述
+        st_opt, hdr_opt, _ = _http_call(url_primary, method="OPTIONS")
+        assert st_opt == 204
+        assert "Mcp-Session-Id" in hdr_opt.get("access-control-expose-headers", "")
+
+        st_get, hdr_get, body_get = _http_call(url_alias, method="GET")
+        assert st_get == 200
+        assert hdr_get.get("mcp-protocol-version") == MCP_PROTOCOL_VERSION
+        get_doc = json.loads(body_get.decode("utf-8"))
+        assert get_doc["ok"] is True and get_doc["transport"] == "streamable-http"
+        assert get_doc["catalog"]["tools_count"] == 42
+
+        # 2. initialize（签发 Mcp-Session-Id）
+        init_payload = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-03-26",
+                    "capabilities": {},
+                    "clientInfo": {"name": "pytest-mcp-client", "version": "1.0"},
+                },
+            }
+        ).encode("utf-8")
+        st_init, hdr_init, body_init = _http_call(
+            url_primary,
+            body=init_payload,
+            headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
+        )
+        assert st_init == 200
+        session_id = hdr_init.get("mcp-session-id")
+        assert session_id and len(session_id) >= 16
+        init_doc = json.loads(body_init.decode("utf-8"))
+        assert init_doc["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
+        assert init_doc["result"]["serverInfo"]["name"] == "pas-online-analysis"
+        assert "tools" in init_doc["result"]["capabilities"]
+        assert "resources" in init_doc["result"]["capabilities"]
+
+        base_hdrs = {
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+            "Mcp-Session-Id": session_id,
+        }
+
+        # 3. notifications/initialized 返回 202
+        notif_payload = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode("utf-8")
+        st_notif, _, body_notif = _http_call(url_primary, body=notif_payload, headers=base_hdrs)
+        assert st_notif == 202 and body_notif == b""
+
+        # 4. 在 /api/mcp 别名端点验证 tools/list 及 annotations
+        st_list, _, body_list = _http_call(
+            url_alias,
+            body=json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}).encode("utf-8"),
+            headers=base_hdrs,
+        )
+        assert st_list == 200
+        tools = json.loads(body_list.decode("utf-8"))["result"]["tools"]
+        assert len(tools) == 42
+        tools_by_name = {t["name"]: t for t in tools}
+        assert tools_by_name["pas_dispatch_transition_order"]["annotations"]["destructiveHint"] is True
+        assert tools_by_name["pas_pipeline_status"]["annotations"]["readOnlyHint"] is True
+
+        # 5. tools/call 执行 EW 推演、读取耦合与验证闭锁设备门禁 isError=True
+        st_run, _, body_run = _http_call(
+            url_primary,
+            body=json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "pas_ew_run", "arguments": {"source": "manual"}},
+                }
+            ).encode("utf-8"),
+            headers=base_hdrs,
+        )
+        assert st_run == 200
+        run_res = json.loads(body_run.decode("utf-8"))["result"]
+        assert run_res["isError"] is False
+        assert run_res["structuredContent"]["ok"] is True
+
+        st_ord, _, body_ord = _http_call(
+            url_alias,
+            body=json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "pas_dispatch_create_order",
+                        "arguments": {
+                            "device_name": "直流燃料电池-1",
+                            "action_type": "start_fuel_cell",
+                            "target_kw": 35.0,
+                            "reason": "HTTP 门禁测试",
+                        },
+                    },
+                }
+            ).encode("utf-8"),
+            headers=base_hdrs,
+        )
+        assert st_ord == 200
+        blocked_oid = json.loads(body_ord.decode("utf-8"))["result"]["structuredContent"]["data"]["order_id"]
+
+        st_blk, _, body_blk = _http_call(
+            url_primary,
+            body=json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 5,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "pas_dispatch_transition_order",
+                        "arguments": {"order_id": blocked_oid, "action": "approve", "actor": "值班长"},
+                    },
+                }
+            ).encode("utf-8"),
+            headers=base_hdrs,
+        )
+        assert st_blk == 200
+        blk_res = json.loads(body_blk.decode("utf-8"))["result"]
+        assert blk_res["isError"] is True
+        assert blk_res["structuredContent"]["ok"] is False
+
+        # 6. resources/list、resources/read、prompts/list、prompts/get 与批处理
+        batch_req = [
+            {"jsonrpc": "2.0", "id": 6, "method": "ping", "params": {}},
+            {"jsonrpc": "2.0", "id": 7, "method": "resources/list", "params": {}},
+            {"jsonrpc": "2.0", "id": 8, "method": "resources/read", "params": {"uri": "pas://ew/coupling"}},
+            {"jsonrpc": "2.0", "id": 9, "method": "prompts/list", "params": {}},
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "prompts/get",
+                "params": {"name": "pas_polar_drill", "arguments": {"scenario_tag": "blizzard"}},
+            },
+        ]
+        st_batch, _, body_batch = _http_call(
+            url_primary,
+            body=json.dumps(batch_req).encode("utf-8"),
+            headers=base_hdrs,
+        )
+        assert st_batch == 200
+        batch_res = {r["id"]: r["result"] for r in json.loads(body_batch.decode("utf-8"))}
+        assert batch_res[6] == {}
+        assert len(batch_res[7]["resources"]) == 6
+        assert "hydrogen_connected" in batch_res[8]["contents"][0]["text"]
+        assert len(batch_res[9]["prompts"]) == 3
+        assert "blizzard" in batch_res[10]["messages"][0]["content"]["text"]
+
+        # 7. 非法 JSON 返回 400 + JSON-RPC Parse error (-32700)
+        st_bad, _, body_bad = _http_call(url_primary, body=b"{not-json", headers=base_hdrs)
+        assert st_bad == 400
+        assert json.loads(body_bad.decode("utf-8"))["error"]["code"] == -32700
+
+        # 8. DELETE 关闭会话返回 204
+        st_del, _, _ = _http_call(url_primary, method="DELETE", headers={"Mcp-Session-Id": session_id})
+        assert st_del == 204
+    finally:
+        server.shutdown()
+        server.server_close()
+        repo.close()
