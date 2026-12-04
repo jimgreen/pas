@@ -1552,7 +1552,7 @@ class PasWebApp:
             "rows": out_rows,
         }
 
-    def api_get(self, path: str) -> dict[str, Any]:
+    def api_get(self, path: str, *, client_id: str | None = None) -> dict[str, Any]:
         parsed = urlparse(path)
         if parsed.path.startswith("/api/se/"):
             try:
@@ -2321,16 +2321,35 @@ class PasWebApp:
                 if data is None:
                     return {"ok": False, "error": "dbdef_table_not_found"}
                 return {"ok": True, "data": data}
-        if parsed.path == "/api/ai/status":
-            return {"ok": True, "data": self.ai_harness().get_public_status()}
-        if parsed.path == "/api/ai/sessions":
-            return {"ok": True, "data": self.ai_harness().list_sessions()}
-        if parsed.path.startswith("/api/ai/sessions/"):
-            sid = unquote(parsed.path[len("/api/ai/sessions/"):]).strip("/")
-            sess = self.ai_harness().get_session(sid)
-            if sess is None:
-                return {"ok": False, "error": "session_not_found"}
-            return {"ok": True, "data": sess}
+        if parsed.path.startswith("/api/ai/"):
+            ai_q = parse_qs(parsed.query)
+            ai_cid = client_id or ai_q.get("client_id", [None])[0]
+            if parsed.path == "/api/ai/status":
+                return {"ok": True, "data": self.ai_harness().get_public_status(client_id=ai_cid)}
+            if parsed.path == "/api/ai/sessions":
+                return {"ok": True, "data": self.ai_harness().list_sessions(client_id=ai_cid)}
+            if parsed.path.startswith("/api/ai/sessions/"):
+                sid = unquote(parsed.path[len("/api/ai/sessions/"):]).strip("/")
+                sess = self.ai_harness().get_session(sid, client_id=ai_cid)
+                if sess is None:
+                    return {"ok": False, "error": "session_not_found"}
+                return {"ok": True, "data": sess}
+            if parsed.path == "/api/ai/commands":
+                return {
+                    "ok": True,
+                    "data": self.ai_harness().list_commands(
+                        client_id=ai_cid,
+                        keyword=ai_q.get("keyword", [""])[0],
+                        status=ai_q.get("status", ["all"])[0],
+                        limit=_int_query(ai_q, "limit", 120, 1, 200),
+                    ),
+                }
+            if parsed.path.startswith("/api/ai/commands/"):
+                rid = unquote(parsed.path[len("/api/ai/commands/"):]).strip("/")
+                rec = self.ai_harness().get_command(rid, client_id=ai_cid)
+                if rec is None:
+                    return {"ok": False, "error": "command_not_found"}
+                return {"ok": True, "data": rec}
         if parsed.path == "/api/config":
             tasks = {name: {"name": name, "enabled": bool(getattr(task, "enabled", False)), "period_seconds": float(getattr(task, "period_seconds", 0)), "model_file": str(getattr(task, "model_file", None)) if getattr(task, "model_file", None) else None, "measurement_file": str(getattr(task, "measurement_file", None)) if getattr(task, "measurement_file", None) else None, "parameter_file": str(getattr(task, "parameter_file", None)) if getattr(task, "parameter_file", None) else None, "limit_file": str(getattr(task, "limit_file", None)) if getattr(task, "limit_file", None) else None, "scan_n1": bool(getattr(task, "scan_n1", True))} for name, task in self.config.tasks.items()}
             result_databases = {name: str(path) for name, path in getattr(self.config, "databases", {}).items()}
@@ -2341,7 +2360,8 @@ class PasWebApp:
             raw_config_rows = self.repository.list_config() if callable(getattr(self.repository, "list_config", None)) else []
             config_rows = []
             for row in raw_config_rows:
-                if isinstance(row, dict) and (row.get("config_key") or row.get("key")) == "ai.assistant.config":
+                ckey = str((row.get("config_key") or row.get("key") or "")) if isinstance(row, dict) else ""
+                if isinstance(row, dict) and ckey == "ai.assistant.config":
                     safe_row = dict(row)
                     val = safe_row.get("value")
                     if isinstance(val, dict) and val.get("api_key"):
@@ -2349,10 +2369,15 @@ class PasWebApp:
                         safe_val["api_key"] = "••••(configured)"
                         safe_row["value"] = safe_val
                     config_rows.append(safe_row)
-                elif isinstance(row, dict) and (row.get("config_key") or row.get("key")) == "ai.assistant.sessions":
+                elif isinstance(row, dict) and (ckey == "ai.assistant.sessions" or ckey.startswith("ai.assistant.sessions.")):
                     safe_row = dict(row)
                     val = safe_row.get("value")
                     safe_row["value"] = {"sessions_count": len(val) if isinstance(val, list) else 0}
+                    config_rows.append(safe_row)
+                elif isinstance(row, dict) and (ckey == "ai.assistant.commands" or ckey.startswith("ai.assistant.commands.")):
+                    safe_row = dict(row)
+                    val = safe_row.get("value")
+                    safe_row["value"] = {"commands_count": len(val) if isinstance(val, list) else 0}
                     config_rows.append(safe_row)
                 else:
                     config_rows.append(row)
@@ -2373,12 +2398,15 @@ class PasWebApp:
             return {"ok": True, "data": logs, "meta": {"total": self.repository.count_logs(), "offset": offset}}
         return {"ok": False, "error": "not_found"}
 
-    def api_post(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    def api_post(self, path: str, payload: dict[str, Any] | None = None, *, client_id: str | None = None) -> dict[str, Any]:
         self._invalidate_pipeline_cache()
         if payload is None:
             payload = {}
         if not isinstance(payload, dict):
             return {"ok": False, "error": "payload_must_be_object"}
+        parsed_post_path = urlparse(path)
+        post_query = parse_qs(parsed_post_path.query)
+        clean_post_path = parsed_post_path.path
         if path in {"/api/se/params", "/api/se/params/reset"}:
             try:
                 se_repo = self._se_repo()
@@ -2826,32 +2854,53 @@ class PasWebApp:
                 "error": None if all_ok else "部分分析任务执行失败",
                 "data": {"results": result, "execution_source": "manual"},
             }
-        if path == "/api/ai/config":
-            return {"ok": True, "data": self.ai_harness().save_config(payload)}
-        if path == "/api/ai/config/test":
-            res = self.ai_harness().test_connection(payload)
-            return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
-        if path == "/api/ai/chat":
-            res = self.ai_harness().chat_sync(
-                message=str(payload.get("message") or ""),
-                session_id=payload.get("session_id"),
-                page_context=payload.get("page_context") or {
-                    "page_path": payload.get("page_path") or "",
-                    "page_title": payload.get("page_title") or "",
-                    "lang": payload.get("lang") or "zh-CN",
-                },
-            )
-            return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
-        if path.startswith("/api/ai/approvals/") and path.endswith("/decide"):
-            parts = path.strip("/").split("/")
-            if len(parts) == 5 and parts[0] == "api" and parts[1] == "ai" and parts[2] == "approvals" and parts[4] == "decide":
-                aid = unquote(parts[3])
-                res = self.ai_harness().decide_approval_sync(
-                    approval_id=aid,
-                    approved=bool(payload.get("approved", False)),
-                    actor=str(payload.get("actor") or "值班员"),
+        if clean_post_path.startswith("/api/ai/"):
+            ai_cid = client_id or payload.get("client_id") or post_query.get("client_id", [None])[0]
+            if clean_post_path == "/api/ai/config":
+                return {"ok": True, "data": self.ai_harness().save_config(payload, client_id=ai_cid)}
+            if clean_post_path == "/api/ai/config/test":
+                res = self.ai_harness().test_connection(payload)
+                return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
+            if clean_post_path == "/api/ai/chat":
+                res = self.ai_harness().chat_sync(
+                    message=str(payload.get("message") or ""),
+                    session_id=payload.get("session_id"),
+                    page_context=payload.get("page_context") or {
+                        "page_path": payload.get("page_path") or "",
+                        "page_title": payload.get("page_title") or "",
+                        "lang": payload.get("lang") or "zh-CN",
+                    },
+                    client_id=ai_cid,
                 )
                 return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
+            if clean_post_path == "/api/ai/commands/delete":
+                if payload.get("clear_all"):
+                    return {"ok": True, "data": self.ai_harness().clear_commands(client_id=ai_cid)}
+                raw_ids = payload.get("run_ids") or []
+                if not isinstance(raw_ids, list):
+                    return {"ok": False, "error": "run_ids_must_be_list"}
+                return {"ok": True, "data": self.ai_harness().delete_commands([str(x) for x in raw_ids], client_id=ai_cid)}
+            if clean_post_path.startswith("/api/ai/runs/"):
+                parts = clean_post_path.strip("/").split("/")
+                if len(parts) == 5 and parts[:3] == ["api", "ai", "runs"] and parts[4] == "steer":
+                    rid = unquote(parts[3])
+                    res = self.ai_harness().steer_run(rid, str(payload.get("text") or ""), client_id=ai_cid)
+                    return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
+                if len(parts) == 5 and parts[:3] == ["api", "ai", "runs"] and parts[4] == "cancel":
+                    rid = unquote(parts[3])
+                    res = self.ai_harness().cancel_run(rid if rid not in {"", "_current"} else None, client_id=ai_cid)
+                    return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
+            if clean_post_path.startswith("/api/ai/approvals/") and clean_post_path.endswith("/decide"):
+                parts = clean_post_path.strip("/").split("/")
+                if len(parts) == 5 and parts[0] == "api" and parts[1] == "ai" and parts[2] == "approvals" and parts[4] == "decide":
+                    aid = unquote(parts[3])
+                    res = self.ai_harness().decide_approval_sync(
+                        approval_id=aid,
+                        approved=bool(payload.get("approved", False)),
+                        actor=str(payload.get("actor") or "值班员"),
+                        client_id=ai_cid,
+                    )
+                    return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
         if path == "/api/actions/daemon/start":
             return {"ok": True, "data": {"running": self.start_daemon()}}
         if path == "/api/actions/daemon/stop":
@@ -2909,9 +2958,12 @@ class PasWebApp:
             return {"ok": False, "error": str(exc)}
         return {"ok": False, "error": "not_found"}
 
-    def api_delete(self, path: str) -> dict[str, Any]:
-        """支持 RESTful DELETE 删除伪量测、伪状态与坏量测策略。"""
-        parts = path.strip("/").split("/")
+    def api_delete(self, path: str, *, client_id: str | None = None) -> dict[str, Any]:
+        """支持 RESTful DELETE 删除伪量测、伪状态、坏量测策略及多用户隔离的 AI 会话/历史指令。"""
+        parsed_del = urlparse(path)
+        del_query = parse_qs(parsed_del.query)
+        parts = parsed_del.path.strip("/").split("/")
+        ai_cid = client_id or del_query.get("client_id", [None])[0]
         try:
             se_repo = self._se_repo()
             if len(parts) == 5 and parts[:4] == ["api", "se", "pseudo", "meas"]:
@@ -2946,7 +2998,10 @@ class PasWebApp:
                 return {"ok": True, "data": {"deleted": self._lf_repo().lf_override_delete(oid), "id": oid}}
             if len(parts) == 4 and parts[:3] == ["api", "ai", "sessions"]:
                 sid = unquote(parts[3])
-                return {"ok": True, "data": {"deleted": self.ai_harness().delete_session(sid), "session_id": sid}}
+                return {"ok": True, "data": {"deleted": self.ai_harness().delete_session(sid, client_id=ai_cid), "session_id": sid}}
+            if len(parts) == 4 and parts[:3] == ["api", "ai", "commands"]:
+                rid = unquote(parts[3])
+                return {"ok": True, "data": self.ai_harness().delete_commands([rid], client_id=ai_cid)}
             if len(parts) == 5 and parts[:4] == ["api", "ca", "contingencies", "defs"]:
                 cid = _int_path(parts[4])
                 if cid is None:
@@ -3343,7 +3398,8 @@ class PasWebApp:
                     self._export()
                     return
                 if self.path.startswith("/api/"):
-                    payload = app.api_get(self.path)
+                    ai_cid = self.headers.get("X-PAS-Client-Id")
+                    payload = app.api_get(self.path, client_id=ai_cid)
                     self._send_json(payload, 200 if payload.get("ok", False) else 404)
                     return
                 path = app.static_path(self.path)
@@ -3359,6 +3415,10 @@ class PasWebApp:
 
             def _serve_ai_sse(self, events_iter):
                 self.close_connection = True
+                try:
+                    self.connection.settimeout(180.0)
+                except OSError:
+                    pass
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
@@ -3376,6 +3436,8 @@ class PasWebApp:
 
             def do_POST(self):  # noqa: N802
                 parsed_post = urlparse(self.path)
+                post_q = parse_qs(parsed_post.query)
+                req_cid = self.headers.get("X-PAS-Client-Id") or post_q.get("client_id", [None])[0]
                 if parsed_post.path == "/api/ai/chat/stream":
                     try:
                         size = min(int(self.headers.get("Content-Length", "0")), 1_000_000)
@@ -3394,6 +3456,7 @@ class PasWebApp:
                         message=str(payload.get("message") or ""),
                         session_id=payload.get("session_id"),
                         page_context=ctx,
+                        client_id=req_cid or payload.get("client_id"),
                     )
                     self._serve_ai_sse(events)
                     return
@@ -3413,6 +3476,7 @@ class PasWebApp:
                             approval_id=aid,
                             approved=bool(payload.get("approved", False)),
                             actor=str(payload.get("actor") or "值班员"),
+                            client_id=req_cid or payload.get("client_id"),
                         )
                         self._serve_ai_sse(events)
                         return
@@ -3439,7 +3503,7 @@ class PasWebApp:
                 try:
                     size = min(int(self.headers.get("Content-Length", "0")), 1_000_000)
                     payload = json.loads(self.rfile.read(size) or b"{}")
-                    response = app.api_post(self.path, payload)
+                    response = app.api_post(self.path, payload, client_id=req_cid)
                 except (ValueError, json.JSONDecodeError) as exc:
                     response = {"ok": False, "error": str(exc)}
                 status = (202 if self.path == "/api/actions/submit" else 200) if response.get("ok", False) else 400
@@ -3465,7 +3529,8 @@ class PasWebApp:
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
-                response = app.api_delete(self.path)
+                ai_cid = self.headers.get("X-PAS-Client-Id")
+                response = app.api_delete(self.path, client_id=ai_cid)
                 self._send_json(response, 200 if response.get("ok", False) else 400)
 
             def log_message(self, fmt, *args):
@@ -3477,6 +3542,7 @@ class PasWebApp:
 class _PasThreadingHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128
 
 
 def serve(config: Any, repository: Repository, scheduler: Any, static_root: str | Path, host: str = "127.0.0.1", port: int = 8080, *, start_daemon: bool = False) -> ThreadingHTTPServer:

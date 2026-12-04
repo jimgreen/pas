@@ -9,8 +9,10 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import json
 import threading
+import time
 from pathlib import Path
 from urllib import request as urllib_request
 
@@ -364,6 +366,244 @@ def test_deepseek_harness_high_risk_approval_and_http_sse(tmp_path: Path):
         ov_after_ap = server.app.api_get("/api/dispatch/overview")["data"]["orders"]
         o2_now = next(o for o in ov_after_ap if o["order_id"] == ord2["order_id"])
         assert o2_now["status"] == "approved"
+    finally:
+        server.shutdown()
+        server.server_close()
+        repo.close()
+
+
+def test_ai_commands_history_filter_and_delete(tmp_path: Path, monkeypatch):
+    """验证历史指令查询、关键词/状态过滤、单删、批量删与清空。"""
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    app, repo = _make_app(tmp_path)
+    try:
+        r1 = app.api_post("/api/ai/chat", {"message": "巡检全站流水线状态"}, client_id="op-alpha")
+        r2 = app.api_post("/api/ai/chat", {"message": "排查静态安全 N-1 越限风险"}, client_id="op-alpha")
+        r3 = app.api_post("/api/ai/chat", {"message": "查询氢能储罐与热电耦合 KEY_UNIQUE_H2"}, client_id="op-alpha")
+        assert r1["ok"] and r2["ok"] and r3["ok"]
+
+        all_cmds = app.api_get("/api/ai/commands", client_id="op-alpha")
+        assert all_cmds["ok"] is True
+        assert len(all_cmds["data"]) == 3
+
+        # 关键词检索
+        kw_cmds = app.api_get("/api/ai/commands?keyword=KEY_UNIQUE_H2", client_id="op-alpha")
+        assert kw_cmds["ok"] is True
+        assert len(kw_cmds["data"]) == 1
+        assert kw_cmds["data"][0]["run_id"] == r3["data"]["run_id"]
+
+        # 单条删除（DELETE）
+        del_one = app.api_delete(f"/api/ai/commands/{r1['data']['run_id']}", client_id="op-alpha")
+        assert del_one["ok"] is True and del_one["data"]["deleted_count"] == 1
+        assert len(app.api_get("/api/ai/commands", client_id="op-alpha")["data"]) == 2
+
+        # 清空当前用户全部历史
+        cleared = app.api_post("/api/ai/commands/delete", {"clear_all": True}, client_id="op-alpha")
+        assert cleared["ok"] is True and cleared["data"]["deleted_count"] == 2
+        assert app.api_get("/api/ai/commands", client_id="op-alpha")["data"] == []
+    finally:
+        repo.close()
+
+
+def test_ai_live_steer_cancel_and_cross_user_isolation(tmp_path: Path):
+    """验证运行中实时插入（Steer）、安全中止（Cancel）以及跨用户越权防护。"""
+    step1_entered = threading.Event()
+    allow_step1_finish = threading.Event()
+    recorded: list[dict] = []
+
+    class _SteerableClient:
+        def __init__(self) -> None:
+            self._n = 0
+
+        def stream_completion(self, *, messages, tools=None, temperature=0.2):
+            self._n += 1
+            recorded.append(list(messages))
+            if self._n == 1:
+                step1_entered.set()
+                allow_step1_finish.wait(timeout=5.0)
+                yield {"type": "delta", "text": "初版结果。"}
+                yield {"type": "message_end", "content": "初版结果。", "reasoning_content": "", "tool_calls": [], "usage": {}}
+            else:
+                # 第 2 轮应收到实时插入的补充指令
+                last_user = messages[-1]["content"]
+                yield {"type": "delta", "text": f"已落实补充：{last_user}"}
+                yield {"type": "message_end", "content": f"已落实补充：{last_user}", "reasoning_content": "", "tool_calls": [], "usage": {}}
+
+    app, repo = _make_app(tmp_path)
+    try:
+        app._ai_harness = PasAiHarness(app, llm_client_factory=lambda **kw: _SteerableClient())
+        app.api_post("/api/ai/config", {"api_key": "sk-mock-steer-key", "model": "deepseek-chat"})
+
+        result_holder: dict = {}
+
+        def _worker():
+            result_holder["res"] = app.api_post(
+                "/api/ai/chat",
+                {"message": "生成站区态势简报", "page_context": {"page_path": "/pas-screen.html"}},
+                client_id="user-A",
+            )
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        assert step1_entered.wait(timeout=5.0)
+
+        # 获取 user-A 当前运行中的 run_id
+        st_a = app.api_get("/api/ai/status", client_id="user-A")["data"]
+        assert len(st_a["active_run_ids"]) == 1
+        rid_a = st_a["active_run_ids"][0]
+
+        # 验证 user-B 越权操作 user-A 任务会被拒绝 / 忽略
+        bad_steer = app.api_post(f"/api/ai/runs/{rid_a}/steer", {"text": "越权插入"}, client_id="user-B")
+        assert bad_steer["ok"] is False
+        bad_cancel = app.api_post(f"/api/ai/runs/{rid_a}/cancel", {}, client_id="user-B")
+        assert bad_cancel["ok"] is True and bad_cancel["data"]["cancelled_run_ids"] == []
+        # 运行中的指令受保护不可被删除
+        prot_del = app.api_delete(f"/api/ai/commands/{rid_a}", client_id="user-A")
+        assert prot_del["ok"] is True and prot_del["data"]["deleted_count"] == 0 and rid_a in prot_del["data"]["skipped_working"]
+
+        # user-A 合法插入补充指令
+        good_steer = app.api_post(f"/api/ai/runs/{rid_a}/steer", {"text": "请补充储氢余量表"}, client_id="user-A")
+        assert good_steer["ok"] is True and good_steer["data"]["injected"] is True
+
+        allow_step1_finish.set()
+        t.join(timeout=8.0)
+        res = result_holder["res"]
+        assert res["ok"] is True
+        assert "请补充储氢余量表" in res["data"]["content"]
+        assert len(res["data"]["steers"]) == 1
+        assert len(recorded) == 2
+
+        # 验证 Cancel：另起慢流并由 user-A 自己中止
+        cancel_entered = threading.Event()
+
+        class _SlowCancelClient:
+            def stream_completion(self, *, messages, tools=None, temperature=0.2):
+                cancel_entered.set()
+                for idx in range(40):
+                    time.sleep(0.03)
+                    yield {"type": "delta", "text": f"p{idx}"}
+                yield {"type": "message_end", "content": "all", "reasoning_content": "", "tool_calls": [], "usage": {}}
+
+        app._ai_harness._llm_client_factory = lambda **kw: _SlowCancelClient()
+        cancel_holder: dict = {}
+
+        def _cancel_worker():
+            cancel_holder["res"] = app.api_post("/api/ai/chat", {"message": "长任务测试"}, client_id="user-A")
+
+        t2 = threading.Thread(target=_cancel_worker, daemon=True)
+        t2.start()
+        assert cancel_entered.wait(timeout=5.0)
+        rid_c = app.api_get("/api/ai/status", client_id="user-A")["data"]["active_run_ids"][0]
+        c_resp = app.api_post(f"/api/ai/runs/{rid_c}/cancel", {}, client_id="user-A")
+        assert c_resp["ok"] is True and rid_c in c_resp["data"]["cancelled_run_ids"]
+        t2.join(timeout=8.0)
+        assert cancel_holder["res"]["data"]["done"]["cancelled"] is True
+    finally:
+        repo.close()
+
+
+def test_ai_multi_user_55_concurrent_http_no_conflict(tmp_path: Path, monkeypatch):
+    """验证后端支持不少于 50 人（实测 55 并发用户）通过真实 HTTP SSE 独立交互、零冲突、零串台。"""
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    app, repo = _make_app(tmp_path)
+    # 预先准备真实 EW 数据，让并发工具调用真实读库
+    app.api_post("/api/ew/run", {"source": "manual"})
+
+    server = serve(
+        app.config,
+        repo,
+        app.scheduler,
+        static_root=Path(__file__).resolve().parents[1] / "web",
+        host="127.0.0.1",
+        port=0,
+        start_daemon=False,
+    )
+    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t.start()
+    port = server.server_address[1]
+
+    num_users = 55
+    barrier = threading.Barrier(num_users, timeout=15.0)
+
+    def _run_user(i: int) -> dict:
+        cid = f"operator-{i:02d}"
+        prompt = f"工位{i:02d}巡检氢能与流水线状态 TAG_{i:02d}"
+        barrier.wait()
+
+        # 1. 并发发起真实 HTTP SSE 流式对话
+        req = urllib_request.Request(
+            f"http://127.0.0.1:{port}/api/ai/chat/stream",
+            data=json.dumps({"message": prompt, "page_context": {"page_path": "/ew-green.html"}}).encode("utf-8"),
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+                "X-PAS-Client-Id": cid,
+            },
+        )
+        with urllib_request.urlopen(req, timeout=30) as resp:
+            assert resp.status == 200
+            evs = _parse_sse(resp.read())
+
+        ev_map = {e[0]: e[1] for e in evs}
+        assert "meta" in ev_map and "done" in ev_map, f"{cid} missing meta/done: {evs}"
+        assert ev_map["meta"]["client_id"] == cid
+        assert ev_map["done"]["client_id"] == cid
+        run_id = ev_map["meta"]["run_id"]
+
+        # 2. 并发读取各自历史指令，断言零串台
+        req_hist = urllib_request.Request(
+            f"http://127.0.0.1:{port}/api/ai/commands",
+            method="GET",
+            headers={"X-PAS-Client-Id": cid},
+        )
+        with urllib_request.urlopen(req_hist, timeout=15) as resp:
+            hist = json.loads(resp.read().decode("utf-8"))
+        assert hist["ok"] is True
+        assert len(hist["data"]) == 1, f"{cid} expected 1 command, got {len(hist['data'])}"
+        assert hist["data"][0]["run_id"] == run_id
+        assert f"TAG_{i:02d}" in hist["data"][0]["prompt"]
+
+        # 3. 偶数工位并发清空自己的历史，验证不影响奇数工位
+        if i % 2 == 0:
+            req_clr = urllib_request.Request(
+                f"http://127.0.0.1:{port}/api/ai/commands/delete",
+                data=json.dumps({"clear_all": True}).encode("utf-8"),
+                method="POST",
+                headers={"Content-Type": "application/json", "X-PAS-Client-Id": cid},
+            )
+            with urllib_request.urlopen(req_clr, timeout=15) as resp:
+                clr = json.loads(resp.read().decode("utf-8"))
+            assert clr["ok"] is True and clr["data"]["deleted_count"] == 1
+
+        return {"cid": cid, "run_id": run_id, "even": (i % 2 == 0)}
+
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=num_users) as pool:
+            futs = [pool.submit(_run_user, i) for i in range(num_users)]
+            results = [f.result(timeout=45) for f in futs]
+
+        assert len(results) == num_users
+        # 所有 55 个 run_id 必须两两唯一
+        assert len({r["run_id"] for r in results}) == num_users
+
+        # 复核：奇数工位历史全部完整保留，偶数工位已清空，互零干扰
+        for i in range(num_users):
+            cid = f"operator-{i:02d}"
+            cmds = server.app.api_get("/api/ai/commands", client_id=cid)["data"]
+            if i % 2 == 0:
+                assert cmds == []
+            else:
+                assert len(cmds) == 1 and f"TAG_{i:02d}" in cmds[0]["prompt"]
+
+        # 复核：并发结束后无泄漏活跃任务、/api/config 正确脱敏汇总不返回原始数组
+        st = server.app.api_get("/api/ai/status", client_id="operator-01")["data"]
+        assert st["total_active_runs"] == 0
+        assert st["max_concurrent_runs"] >= 50
+        cfg = server.app.api_get("/api/config")["data"]["pas_config"]
+        cmd_rows = [r for r in cfg if str(r.get("config_key") or "").startswith("ai.assistant.commands.")]
+        assert len(cmd_rows) == num_users
+        assert all(isinstance(r.get("value"), dict) and "commands_count" in r["value"] for r in cmd_rows)
     finally:
         server.shutdown()
         server.server_close()

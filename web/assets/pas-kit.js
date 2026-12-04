@@ -3263,13 +3263,13 @@
       const link = document.createElement('link');
       link.id = 'pas-ai-css';
       link.rel = 'stylesheet';
-      link.href = '/assets/ai-assistant.css?v=20261204';
+      link.href = '/assets/ai-assistant.css?v=20261204b';
       document.head.appendChild(link);
     }
     if (!document.getElementById('pas-ai-js') && !window.PAS_AI_ASSISTANT) {
       const s = document.createElement('script');
       s.id = 'pas-ai-js';
-      s.src = '/assets/ai-assistant.js?v=20261204';
+      s.src = '/assets/ai-assistant.js?v=20261204b';
       s.defer = true;
       document.head.appendChild(s);
     }
