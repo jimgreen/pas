@@ -202,7 +202,7 @@
     /* ==================== 正文容器（严格对齐 A4 装订边距） ==================== */
     .doc-body { padding: 16mm 16mm 18mm 22mm; }
 
-    /* 独立目录页 */
+    /* 独立多级目录页（一级章 / 二级节 / 三级子目与示例教学，字号与缩进严格分层） */
     .doc-toc {
       background: #ffffff;
       border: 1px solid var(--doc-border);
@@ -212,33 +212,164 @@
     }
     .doc-toc h2 {
       margin: 0 0 12px;
-      font-size: 14pt;
+      font-size: 15pt;
       color: var(--doc-accent-dark);
       border-bottom: 1.5px solid var(--doc-border);
       padding: 0 0 8px;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.12em;
     }
-    .doc-toc-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 7px;
+    .doc-toc-legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin: -4px 0 10px;
+      font-size: 8.2pt;
+      color: var(--doc-muted);
+    }
+    .doc-toc-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .doc-toc-legend i {
+      display: inline-block;
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+    }
+    .doc-toc-tree {
       list-style: none;
       margin: 0;
       padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .doc-toc-grid li {
+    .toc-chapter {
       margin: 0;
-      padding: 5px 4px;
-      border-bottom: 1px dashed #cbd5e1;
+      padding: 0 0 6px;
+      border-bottom: 1px solid #e2e8f0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .toc-chapter:last-child { border-bottom: 0; padding-bottom: 0; }
+
+    /* 一级目录（章）：大字号 12.5pt、加粗、深海蓝主色与章号徽标 */
+    .toc-l1 {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       gap: 10px;
+      padding: 4px 4px 4px;
     }
-    .doc-toc-grid li:last-child { border-bottom: 0; }
-    .doc-toc-grid a { color: var(--doc-text); text-decoration: none; font-size: 10.5pt; font-weight: 700; }
-    .doc-toc-grid a:hover { color: var(--doc-accent); text-decoration: underline; }
-    .doc-toc-note { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--doc-border); font-size: 9pt; color: var(--doc-muted); }
+    .toc-l1 a {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+      color: var(--doc-accent-dark);
+      text-decoration: none;
+      font-size: 12.5pt;
+      font-weight: 800;
+      line-height: 1.4;
+      letter-spacing: 0.015em;
+    }
+    .toc-l1 a:hover { color: var(--doc-accent); text-decoration: underline; }
+    .toc-l1 .toc-no {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 3px;
+      background: var(--doc-accent-dark);
+      color: #ffffff;
+      font-family: var(--doc-mono);
+      font-size: 8.4pt;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .toc-l1 .toc-tag {
+      font-family: var(--doc-mono);
+      font-size: 8.8pt;
+      font-weight: 700;
+      color: #64748b;
+      flex-shrink: 0;
+    }
+
+    /* 二级目录（节）：中字号 9.5pt、半粗 600、左缩进 + 淡蓝竖向导轨 */
+    .toc-sub {
+      list-style: none;
+      margin: 2px 0 0 15px;
+      padding: 1px 0 1px 12px;
+      border-left: 1.5px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5px;
+    }
+    .toc-l2 {
+      margin: 0;
+      padding: 1.5px 2px;
+    }
+    .toc-l2-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .toc-l2-row a {
+      color: #1e293b;
+      text-decoration: none;
+      font-size: 9.8pt;
+      font-weight: 600;
+      line-height: 1.42;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .toc-l2-row a::before {
+      content: "•";
+      color: var(--doc-accent);
+      font-size: 9pt;
+      flex-shrink: 0;
+    }
+    .toc-l2-row a:hover { color: var(--doc-accent); text-decoration: underline; }
+
+    /* 三级目录（子指标 / 分步示例教学）：小字号 8.2pt、常规 400、深缩进 + 柔和灰蓝色 */
+    .toc-sub3 {
+      list-style: none;
+      margin: 2px 0 2px 16px;
+      padding: 0 0 0 10px;
+      border-left: 1px dashed #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+    }
+    .toc-l3 {
+      margin: 0;
+      padding: 1px 2px;
+    }
+    .toc-l3 a {
+      color: #475569;
+      text-decoration: none;
+      font-size: 8.2pt;
+      font-weight: 400;
+      line-height: 1.4;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+    .toc-l3 a::before {
+      content: "↳";
+      color: #94a3b8;
+      font-size: 8pt;
+      flex-shrink: 0;
+    }
+    .toc-l3 a:hover { color: var(--doc-accent); text-decoration: underline; }
+    .toc-l3.is-tut a { color: #0369a1; }
+    .toc-l3.is-tut a::before { color: #0284c7; }
+
+    .doc-toc-note { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--doc-border); font-size: 8.6pt; color: var(--doc-muted); }
 
     section.doc-sec { margin-bottom: 28px; }
     h2 {
@@ -267,12 +398,19 @@
       font-family: var(--doc-mono);
     }
     h3 {
-      font-size: 11.5pt;
+      font-size: 11.8pt;
       font-weight: 700;
       color: #0f172a;
       margin: 16px 0 6px;
       padding-left: 8px;
       border-left: 3px solid var(--doc-accent);
+      scroll-margin-top: 52px;
+    }
+    h4 {
+      font-size: 10pt;
+      font-weight: 700;
+      color: #334155;
+      margin: 10px 0 4px;
       scroll-margin-top: 52px;
     }
     p { margin: 5px 0 8px; color: var(--doc-text); text-align: justify; }
@@ -556,11 +694,15 @@
       figure.doc-shot img { max-height: 92mm; width: auto; max-width: 100%; }
       figure.doc-shot.doc-step-shot img { max-height: 80mm; }
       .doc-foot { padding: 10px 0 0; margin-top: 14px; background: transparent; }
-      .doc-cover::before, .doc-cover-badge, h2 .sec-no, .doc-callout, .doc-tutorial, th, pre, .doc-meta-item {
+      .doc-cover::before, .doc-cover-badge, h2 .sec-no, .toc-l1 .toc-no, .doc-callout, .doc-tutorial, th, pre, .doc-meta-item {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
       a { color: #0f172a; text-decoration: none; }
+      .toc-l1 a { color: #0c4a6e; font-size: 12.2pt; font-weight: 800; }
+      .toc-l2-row a { color: #1e293b; font-size: 9.6pt; font-weight: 600; }
+      .toc-l3 a { color: #475569; font-size: 8.1pt; font-weight: 400; }
+      .toc-l3.is-tut a { color: #0369a1; }
     }
   </style>
 </head>
@@ -634,23 +776,184 @@
 
     <div class="doc-body">
       <!-- ==================== 独立 A4 目录页 ==================== -->
-      <nav class="doc-toc" aria-label="文档目录">
+      <nav class="doc-toc" aria-label="文档多级目录">
         <h2>目 录</h2>
-        <ul class="doc-toc-grid">
-          <li><a href="#sec-1">第 1 章　项目背景、设计目的与产品特征</a><span>01</span></li>
-          <li><a href="#sec-2">第 2 章　系统怎么搭起来的：架构与目录</a><span>02</span></li>
-          <li><a href="#sec-3">第 3 章　安装启动与顺手的界面操作</a><span>03</span></li>
-          <li><a href="#sec-4">第 4 章　运行大屏、功能概要与南极天气设置</a><span>04</span></li>
-          <li><a href="#sec-5">第 5 章　状态估计（SE）：把脏数据挑出来</a><span>05</span></li>
-          <li><a href="#sec-6">第 6 章　潮流分析（LF）：算清全网电压与负载</a><span>06</span></li>
-          <li><a href="#sec-7">第 7 章　静态安全（CA）：提前演练跳闸和暴风雪</a><span>07</span></li>
-          <li><a href="#sec-8">第 8 章　态势预警（EW）：往后看 24 小时绿电撑多久</a><span>08</span></li>
-          <li><a href="#sec-9">第 9 章　运行历史、系统设置、常用接口与排障</a><span>09</span></li>
-          <li><a href="#sec-10">第 10 章　标准 MCP 服务与全站 AI 助手（DeepSeek + Harness）</a><span>10</span></li>
-          <li><a href="#sec-11">第 11 章　项目总结与后续方向</a><span>11</span></li>
+        <ul class="doc-toc-tree">
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-1"><span class="toc-no">01</span><span>第 1 章　项目背景、设计目的与产品特征</span></a><span class="toc-tag">CH.01</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-1-1">1.1 项目背景：为什么在南极秦岭站要做这套软件？</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-1-2">1.2 设计目的：到底解决哪四个实际问题？</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-1-3">1.3 产品特征：跟普通后台不一样的地方</a></div>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-2"><span class="toc-no">02</span><span>第 2 章　系统怎么搭起来的：架构与目录</span></a><span class="toc-tag">CH.02</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-2-1">2.1 工作目录里每个文件是干嘛的</a></div>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-3"><span class="toc-no">03</span><span>第 3 章　安装启动与顺手的界面操作</span></a><span class="toc-tag">CH.03</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-3-1">3.1 常用启动命令（复制就能跑）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-3-2">3.2 几个每天都会用到的顺手操作</a></div>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-4"><span class="toc-no">04</span><span>第 4 章　运行大屏、功能概要与南极天气设置</span></a><span class="toc-tag">CH.04</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-4-1">4.1 运行大屏（ /pas-screen.html ）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-4-2">4.2 功能概要（经典 1+3 视图， /overview.html ）</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-1">【示例教学 1】开启自动级联、跑一遍全链路、投大屏并做断面对比</a></li>
+                  <li class="toc-l3 is-tut"><a href="#tut-2">【示例教学 2】模拟南极「极端暴风雪」天气，看风光储怎么跟着变</a></li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-5"><span class="toc-no">05</span><span>第 5 章　状态估计（SE）：把脏数据挑出来</span></a><span class="toc-tag">CH.05</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-5-1">5.1 看懂 SE 就看这两个数</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3"><a href="#sec-5-1-1">1. 量测补齐率（数够不够用）</a></li>
+                  <li class="toc-l3"><a href="#sec-5-1-2">2. 坏数据率（里面掺了多少错数）</a></li>
+                </ul>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-5-2">5.2 SE 主画面（ /se-main.html ）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-5-3">5.3 在线潮流图与坏数据「方案 B」醒目告警（ /se-flow.html ）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-5-4">5.4 历史曲线与量测管理全套工具页</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-3">【示例教学 3】发现坏数据率升高，怎么一路查到底并屏蔽掉坏表计？</a></li>
+                  <li class="toc-l3 is-tut"><a href="#tut-4">【示例教学 4】底部亮起黄色「基态滞后」怎么办？排查量测与伪量测兜底</a></li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-6"><span class="toc-no">06</span><span>第 6 章　潮流分析（LF）：算清全网电压与负载</span></a><span class="toc-tag">CH.06</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-6-1">6.1 LF 主画面、在线潮流图与方式研究</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-5">【示例教学 5】不碰真实库，用 LF「参数与方式」提前演练负荷上涨或支路停运</a></li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-7"><span class="toc-no">07</span><span>第 7 章　静态安全（CA）：提前演练跳闸和暴风雪</span></a><span class="toc-tag">CH.07</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-7-1">7.1 CA 主画面、风险明细与预想故障集</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-6">【示例教学 6】顺藤摸瓜找出最薄弱设备，并按现场定值校准安全限值</a></li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-8"><span class="toc-no">08</span><span>第 8 章　态势预警（EW）：往后看 24 小时绿电撑多久</span></a><span class="toc-tag">CH.08</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-8-1">8.1 EW 主画面、态势推演工作台与绿电维生专页</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-7">【示例教学 7】预判今天几点电池见底，并用区间覆写测试“停掉部分负荷能多撑多久”</a></li>
+                </ul>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-8-2">8.2 预测源缺失告警与 LF → EW 全链路自动级联</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-8-3">8.3 氢能与电-热-冷精细耦合（CHP 协同维生）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-8-4">8.4 与站内 AGC / 能量调度安全审批联动（半自动 / 闭环预留）</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-8">【示例教学 9】从风险预警一键转审批草案，走完安全门禁校验并导出控制报文</a></li>
+                </ul>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-8-5">8.5 多历史典型日模板库与离线实操演练</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-9">【示例教学 10】挖掘真实极端天气典型日、对比差异并加锁开展 EW 离线演练</a></li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-9"><span class="toc-no">09</span><span>第 9 章　运行历史、系统设置、常用接口与排障</span></a><span class="toc-tag">CH.09</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-9-1">9.1 运行历史与系统设置</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-10">【示例教学 8】交接班体检四库健康、调计算频率并导出本说明书</a></li>
+                </ul>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-9-2">9.2 常用 REST API 速查（给二次开发和联调同事看）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-9-3">9.3 现场碰到常见问题怎么查</a></div>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-10"><span class="toc-no">10</span><span>第 10 章　标准 MCP 服务与全站 AI 助手（DeepSeek + Harness）</span></a><span class="toc-tag">CH.10</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-10-1">10.1 标准 MCP 服务封装（Streamable HTTP · 42 工具 · 安全分级）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-10-2">10.2 全站 AI 智能工作台（自由缩放 · 主题跟随 · 历史侧栏 · 结果/分屏 · 排队与插入）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-10-3">10.3 多人高并发独立交互（≥ 50 人零冲突）与高危人工审批门禁</a></div>
+                <ul class="toc-sub3">
+                  <li class="toc-l3 is-tut"><a href="#tut-11">【示例教学 11】3 步用好全站 AI 工作台（缩放与分屏 → 排队/插入/删历史 → 主题同步与审批）</a></li>
+                </ul>
+              </li>
+            </ul>
+          </li>
+          <li class="toc-chapter">
+            <div class="toc-l1"><a href="#sec-11"><span class="toc-no">11</span><span>第 11 章　项目总结与后续方向</span></a><span class="toc-tag">CH.11</span></div>
+            <ul class="toc-sub">
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-11-1">11.1 现阶段落地了什么</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-11-2">11.2 开发与现场打磨中踩过的几个实坑（工程经验）</a></div>
+              </li>
+              <li class="toc-l2">
+                <div class="toc-l2-row"><a href="#sec-11-3">11.3 下一阶段演进方向</a></div>
+              </li>
+            </ul>
+          </li>
         </ul>
         <p class="doc-toc-note">
-          <strong>打印与装订提示：</strong>本说明书已按 A4 纵向（210 × 297 mm）预排分页——封面独立成页、目录独立成页、各章均自动另起新页，并在正文页脚自动标注「第 X 页 / 共 Y 页」。在浏览器中按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">P</span> 打印时，建议勾选「背景图形」，纸张选 A4、缩放选「默认（100%）」、页眉页脚选关闭（使用文档内置页眉页码）。
+          <strong>打印与装订提示：</strong>本说明书已按 A4 纵向（210 × 297 mm）预排分页——封面独立成页、三级目录独立成页、各章均自动另起新页，并在正文页脚自动标注「第 X 页 / 共 Y 页」。在浏览器中按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">P</span> 打印时，建议勾选「背景图形」，纸张选 A4、缩放选「默认（100%）」、页眉页脚选关闭（使用文档内置页眉页码）。
         </p>
       </nav>
 
@@ -658,7 +961,7 @@
       <section class="doc-sec" id="sec-1">
         <h2><span class="sec-no">01</span>项目背景、设计目的与产品特征</h2>
 
-        <h3>1.1 项目背景：为什么在南极秦岭站要做这套软件？</h3>
+        <h3 id="sec-1-1">1.1 项目背景：为什么在南极秦岭站要做这套软件？</h3>
         <p>
           南极秦岭站是一座典型的<strong>极地孤岛型交直流混合微电网</strong>，周围没有大电网可以依托，全站科考、供暖和生活用电全靠站内的风力发电、光伏发电、电化学储能、氢能系统以及柴油发电机共同扛着。运行环境比国内常规配电网苛刻得多：
         </p>
@@ -671,7 +974,7 @@
           因此，项目研发了这套 <strong>PAS（Power Analysis Service）在线分析平台</strong>，把“清洗现场量测 → 算准全网潮流 → 模拟故障和极端天气 → 预判未来 24 小时绿电够不够用”这四件事串成一条自动流水线，让值班人员心里有底、提前有准备。
         </p>
 
-        <h3>1.2 设计目的：到底解决哪四个实际问题？</h3>
+        <h3 id="sec-1-2">1.2 设计目的：到底解决哪四个实际问题？</h3>
         <p>不绕弯子，这套软件就是围绕值班调度员每天最关心的 4 个问题来设计的：</p>
         <table>
           <thead>
@@ -701,7 +1004,7 @@
           </tbody>
         </table>
 
-        <h3>1.3 产品特征：跟普通后台不一样的地方</h3>
+        <h3 id="sec-1-3">1.3 产品特征：跟普通后台不一样的地方</h3>
         <ul>
           <li><strong>交直流混合一块儿算，不拆两张皮</strong>：底层直接调用混合电网内核，交流母线、直流母线、DC/AC 换流器放在同一套模型里联解，数据全写进标准 SQLite + RTDB 表结构，跟站内其他系统对接省心。</li>
           <li><strong>死守“不造假数”的底线</strong>：SCADA 源库要是没有效量测（比如全部质量码异常或超时），SE 会直接报错提示「基态滞后」，同时让下游先稳妥沿用上一次有效收敛断面，绝不用 0 或者拼凑假数糊弄人。</li>
@@ -771,7 +1074,7 @@
           <div class="doc-diagram-cap">图 2-1 PAS 在线分析平台数据流与四大模块接力关系</div>
         </div>
 
-        <h3>2.1 工作目录里每个文件是干嘛的</h3>
+        <h3 id="sec-2-1">2.1 工作目录里每个文件是干嘛的</h3>
         <p>只要在启动时告诉软件场景目录（比如 <code>D:/codex/workspace/realtime/qinling</code>），它就会按固定约定找到模型和 4 个结果库，不用手工一个个配路径：</p>
         <table>
           <thead>
@@ -791,7 +1094,7 @@
       <!-- ==================== 第 3 章 ==================== -->
       <section class="doc-sec" id="sec-3">
         <h2><span class="sec-no">03</span>安装启动与顺手的界面操作</h2>
-        <h3>3.1 常用启动命令（复制就能跑）</h3>
+        <h3 id="sec-3-1">3.1 常用启动命令（复制就能跑）</h3>
         <p>电脑上装好 <strong>Python 3.11 及以上</strong>（项目已通过 <code>pyproject.toml</code> 与 <code>requirements.txt</code> 锁定 <code>requires-python = "&gt;=3.11"</code>，执行 <code>pip install -r requirements.txt</code> 即可一键装齐 NumPy、SciPy 与官方 MCP 依赖），在配置文件里指好内核路径（或设环境变量 <code>PAS_KERNEL_ROOT</code>），常用命令如下：</p>
         <pre><code># 0. 安装依赖（Python 3.11+，推荐在独立虚拟环境 .venv 中运行）
 pip install -r requirements.txt
@@ -815,7 +1118,7 @@ python -m pas.mcp_server --transport streamable-http --host 127.0.0.1 --port 809
 # 6. 如果用外部 SQLite 工具改过表结构，跑这条把 RTDB 元数据补齐
 python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
 
-        <h3>3.2 几个每天都会用到的顺手操作</h3>
+        <h3 id="sec-3-2">3.2 几个每天都会用到的顺手操作</h3>
         <table>
           <thead>
             <tr><th>功能</th><th>在哪点 / 按什么键</th><th>实际用处</th></tr>
@@ -836,7 +1139,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         <h2><span class="sec-no">04</span>运行大屏、功能概要与南极天气设置</h2>
         <p>软件在左侧菜单最顶部放了两个全局页面：<strong>运行大屏（<code>/pas-screen.html</code>）</strong> 适合投到大屏上远距离看全局，<strong>功能概要（<code>/overview.html</code>）</strong> 适合值班员在电脑前顺着 SE→LF→CA 流程看串联。</p>
 
-        <h3>4.1 运行大屏（<code>/pas-screen.html</code>）</h3>
+        <h3 id="sec-4-1">4.1 运行大屏（<code>/pas-screen.html</code>）</h3>
         <figure class="doc-shot">
           <img src="manual-shots/01-pas-screen.jpg" alt="PAS 运行大屏主画面">
           <figcaption>图 4-1 运行大屏主画面：上面 4 个模块概况卡、中间两个核心饼图加宽幅功率流向图、下面告警与运行流水</figcaption>
@@ -847,7 +1150,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>下面一排与最底细条</strong>：左下是跨模块重点告警（蓝字设备名点开就是 360° 档案），右下是最近算过的流水记录；最底下一行既报“基态有没有滞后”，又用三色进度条标出 SE/LF/CA 各自花了多少秒。</li>
         </ul>
 
-        <h3>4.2 功能概要（经典 1+3 视图，<code>/overview.html</code>）</h3>
+        <h3 id="sec-4-2">4.2 功能概要（经典 1+3 视图，<code>/overview.html</code>）</h3>
         <p>熟悉老版本的同事可以直接点「功能概要」：顶部一条横幅把当前南极气象和风光储可发功率摆得明明白白，下面三张带箭头的流程卡片直观表现 <code>SE → LF → CA</code> 有没有同步，再往下是桑基图、风险环、耗时条和两张明细表。</p>
         <figure class="doc-shot">
           <img src="manual-shots/02-overview.jpg" alt="PAS 功能概要 1+3 页面">
@@ -855,7 +1158,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </figure>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 1】开启自动级联、跑一遍全链路、投大屏并做断面对比</div>
+          <div class="doc-tutorial-hd" id="tut-1">【示例教学 1】开启自动级联、跑一遍全链路、投大屏并做断面对比</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>让 SE 算完自动带起 LF 和 CA，学会全屏上墙以及把两期历史结果拿来比对。</p>
           <ol>
             <li>
@@ -878,7 +1181,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </div>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 2】模拟南极「极端暴风雪」天气，看风光储怎么跟着变</div>
+          <div class="doc-tutorial-hd" id="tut-2">【示例教学 2】模拟南极「极端暴风雪」天气，看风光储怎么跟着变</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>在暴风雪到来前，先在软件里把天气切过去，看看风机光伏还能发多少、电池打几折。</p>
           <ol>
             <li>
@@ -902,17 +1205,17 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         <h2><span class="sec-no">05</span>状态估计（SE）：把脏数据挑出来</h2>
         <p>状态估计干的是“洗菜切菜”的活——现场表计送进来的数可能漏点、可能有偏差，SE 用交直流混合估计器把整张网最可信的一套电气断面算出来。全模块所有页面都紧扣下面两个最直白的指标：</p>
 
-        <h3>5.1 看懂 SE 就看这两个数</h3>
+        <h3 id="sec-5-1">5.1 看懂 SE 就看这两个数</h3>
         <div class="doc-formula-grid">
           <div class="doc-formula-card">
-            <h4>1. 量测补齐率（数够不够用）</h4>
+            <h4 id="sec-5-1-1">1. 量测补齐率（数够不够用）</h4>
             <div class="doc-formula-expr">量测补齐率 = 有效量测数 / 全状态数 × 100%</div>
             <p style="margin:0;font-size:12.5px;color:var(--doc-muted)">
               通俗说就是“能用的表计读数”除以“整张网要算的状态变量数”。超过 100% 说明测点有富余、算得稳（比如秦岭站 393/164 = 239.6%）；要是掉到 100% 以下，就得查是不是大面积掉数了。
             </p>
           </div>
           <div class="doc-formula-card bad">
-            <h4>2. 坏数据率（里面掺了多少错数）</h4>
+            <h4 id="sec-5-1-2">2. 坏数据率（里面掺了多少错数）</h4>
             <div class="doc-formula-expr">坏数据率 = 坏数据数 / 有效量测数 × 100%</div>
             <p style="margin:0;font-size:12.5px;color:var(--doc-muted)">
               进求解器的有效测点里，有多少条因为偏差太大（默认超过 <code>3.0σ</code>）被揪出来判了坏数据。平时正常应该稳在 <code>0.00%</code>，一抬头就得去查哪块表漂了。
@@ -920,7 +1223,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           </div>
         </div>
 
-        <h3>5.2 SE 主画面（<code>/se-main.html</code>）</h3>
+        <h3 id="sec-5-2">5.2 SE 主画面（<code>/se-main.html</code>）</h3>
         <figure class="doc-shot">
           <img src="manual-shots/03-se-main.jpg" alt="状态估计 SE 主画面">
           <figcaption>图 5-1 状态估计 SE 主画面：上排看算前采集和参数，中间看补齐率/坏数据率双饼图与日级双轴曲线，下排看收敛结果和最大残差</figcaption>
@@ -931,14 +1234,14 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>下排 4 张卡（算后结果）</strong>：看收没收敛、花了零点几秒、电压/有功/无功/电流四类测点各自合格率是多少，最右下角直接把残差最大的前 5 个测点拎出来排队。</li>
         </ul>
 
-        <h3>5.3 在线潮流图与坏数据「方案 B」醒目告警（<code>/se-flow.html</code>）</h3>
+        <h3 id="sec-5-3">5.3 在线潮流图与坏数据「方案 B」醒目告警（<code>/se-flow.html</code>）</h3>
         <figure class="doc-shot">
           <img src="manual-shots/04-se-flow.jpg" alt="SE 在线潮流图">
           <figcaption>图 5-2 SE 在线潮流图：直接把电压、有功、无功、电流叠在秦岭站一次接线图上，滚轮能放大缩小</figcaption>
         </figure>
         <p>接线图不是死图片，是 <code>3020×1670</code> 矢量图，随便放大不模糊，也能切回看以前收敛过的断面。如果某个设备的测点被判成了<strong>坏数据</strong>，图上会自动触发<strong>方案 B 告警</strong>：坏点位置亮起红橙色快闪双圈脉冲标靶，同时拉出一条虚线连到侧边的局部放大画中画卡片，把实测值、估计值和偏差了几个 σ 摊开写清楚，不用自己在几百个设备里大海捞针。</p>
 
-        <h3>5.4 历史曲线与量测管理全套工具页</h3>
+        <h3 id="sec-5-4">5.4 历史曲线与量测管理全套工具页</h3>
         <figure class="doc-shot">
           <img src="manual-shots/05-se-curves.jpg" alt="SE 历史曲线">
           <figcaption>图 5-3 SE 历史曲线：看长期补齐率/坏数据率趋势，也能挑任意单个测点对比“实测值 vs 估计值”</figcaption>
@@ -961,7 +1264,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </figure>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 3】发现坏数据率升高，怎么一路查到底并屏蔽掉坏表计？</div>
+          <div class="doc-tutorial-hd" id="tut-3">【示例教学 3】发现坏数据率升高，怎么一路查到底并屏蔽掉坏表计？</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>遇到某块表计漂移导致坏数据告警时，快速定位、屏蔽坏点并验证恢复正常。</p>
           <ol>
             <li>
@@ -984,7 +1287,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </div>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 4】底部亮起黄色「基态滞后」怎么办？排查量测与伪量测兜底</div>
+          <div class="doc-tutorial-hd" id="tut-4">【示例教学 4】底部亮起黄色「基态滞后」怎么办？排查量测与伪量测兜底</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>明白为什么会报「无有效实时量测」，知道去哪查拒绝原因以及检修缺测时怎么用伪量测顶一下。</p>
           <ol>
             <li>
@@ -1008,7 +1311,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         <h2><span class="sec-no">06</span>潮流分析（LF）：算清全网电压与负载</h2>
         <p>状态估计把断面洗干净以后，就交给潮流分析来算整张交直流网的运行账：全网发了多少、用了多少、损耗多少、74 条母线哪几条偏高或偏低、哪条线路或换流器背的负荷最重。</p>
 
-        <h3>6.1 LF 主画面、在线潮流图与方式研究</h3>
+        <h3 id="sec-6-1">6.1 LF 主画面、在线潮流图与方式研究</h3>
         <figure class="doc-shot">
           <img src="manual-shots/09-lf-main.jpg" alt="潮流分析 LF 主画面">
           <figcaption>图 6-1 潮流分析 LF 主画面：左环看电压合格率，右环看负载安全率，中间看网损/负载与负荷/电压趋势，下排看越限排行</figcaption>
@@ -1028,7 +1331,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </ul>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 5】不碰真实库，用 LF「参数与方式」提前演练负荷上涨或支路停运</div>
+          <div class="doc-tutorial-hd" id="tut-5">【示例教学 5】不碰真实库，用 LF「参数与方式」提前演练负荷上涨或支路停运</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>在做站内倒闸操作或新接大功率科考设备前，先在软件里试算一遍会不会电压越限。</p>
           <ol>
             <li>
@@ -1056,7 +1359,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         <h2><span class="sec-no">07</span>静态安全（CA）：提前演练跳闸和暴风雪</h2>
         <p>潮流看的是“现在好不好”，静态安全看的是“万一出事扛不扛得住”。CA 会拿最新 LF 基态当底子，先查一遍眼下有没有越限（N-0），再把站里 64 个设备单故障（N-1）和 6 种南极极端天气扰动挨个试跑一遍，算出安全健康分，把最容易出问题的设备揪出来。</p>
 
-        <h3>7.1 CA 主画面、风险明细与预想故障集</h3>
+        <h3 id="sec-7-1">7.1 CA 主画面、风险明细与预想故障集</h3>
         <figure class="doc-shot">
           <img src="manual-shots/11-ca-main.jpg" alt="静态安全 CA 主画面">
           <figcaption>图 7-1 静态安全 CA 主画面：左环打分（如 70.9 分 C 级），右环分四级展示 158 项风险，下排列出最脆弱设备与高危排行</figcaption>
@@ -1071,7 +1374,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </figure>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 6】顺藤摸瓜找出最薄弱设备，并按现场定值校准安全限值</div>
+          <div class="doc-tutorial-hd" id="tut-6">【示例教学 6】顺藤摸瓜找出最薄弱设备，并按现场定值校准安全限值</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>面对上百条风险不抓瞎，快速锁定高频薄弱设备、跨模块核对数据并维护好安全上下限。</p>
           <ol>
             <li>
@@ -1099,7 +1402,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         <h2><span class="sec-no">08</span>态势预警（EW）：往后看 24 小时绿电撑多久</h2>
         <p>对孤岛运行的南极秦岭站来说，提前知道“夜里没太阳、风小了以后，电池能顶到几点”比事后告警值钱得多。态势预警直接接上站里的风电、光伏、负荷三大预测库，把每台储能电池当前的实时 SOC 和南极低温折减都算进去，往后连续推演 <strong>24 小时（每 15 分钟一个点，共 96 个点）</strong>。</p>
 
-        <h3>8.1 EW 主画面、态势推演工作台与绿电维生专页</h3>
+        <h3 id="sec-8-1">8.1 EW 主画面、态势推演工作台与绿电维生专页</h3>
         <figure class="doc-shot">
           <img src="manual-shots/13-ew-main.jpg" alt="态势预警 EW 主画面">
           <figcaption>图 8-1 态势预警 EW 主画面：左环直报绿电维生时长（7.5h），中间 96 点曲线直接标出 18:30 耗尽红线，下排展示 9 台储能实时 SOC 条与处置建议</figcaption>
@@ -1114,7 +1417,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </figure>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 7】预判今天几点电池见底，并用区间覆写测试“停掉部分负荷能多撑多久”</div>
+          <div class="doc-tutorial-hd" id="tut-7">【示例教学 7】预判今天几点电池见底，并用区间覆写测试“停掉部分负荷能多撑多久”</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>提前半天制定柴发/燃料电池启机和负荷削减计划，做到不手忙脚乱。</p>
           <ol>
             <li>
@@ -1133,7 +1436,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           </ol>
         </div>
 
-        <h3>8.2 预测源缺失告警与 LF → EW 全链路自动级联</h3>
+        <h3 id="sec-8-2">8.2 预测源缺失告警与 LF → EW 全链路自动级联</h3>
         <p>
           v2.1 版本打通了 <strong><code>SE → LF → CA → EW</code> 四级自动级联</strong>：在运行大屏或功能概要顶栏勾选 <code>LF→EW</code> 后，只要潮流（LF）或静态安全（CA）一算完，系统就会自动在后台拉起 EW 刷新未来 24 小时推演，也会按 <code>ew_para.do_cycle</code> 周期自动运行；哪怕当前实时潮流快照总负荷为 <code>0 kW</code>，只要母线电压收敛，EW 也能基于真实母线基态把未来 96 点的最大负载率和最低电压算清楚。
         </p>
@@ -1141,7 +1444,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           针对现场预测库断流问题，系统坚持<strong>“绝不编造假预测曲线”</strong>底线：一旦新能源、负荷、气象三大预测库部分缺失或全部缺失，EW 顶部立刻拉起黄/红色报警横幅（提供直达「参数与预测源」<code>/ew-config.html</code> 按钮），同时往风险明细写入 <code>Forecast</code> 告警、往运行日志记 <code>WARN/ERROR</code> 并同步上报至运行大屏跨模块告警区。
         </p>
 
-        <h3>8.3 氢能与电-热-冷精细耦合（CHP 协同维生）</h3>
+        <h3 id="sec-8-3">8.3 氢能与电-热-冷精细耦合（CHP 协同维生）</h3>
         <p>
           纯靠电化学储能硬扛，在极寒无光夜里往往只能撑 7～8 小时。系统现已直接只读对接秦岭站真实能量调度库（<code>sqldb/schedule/schedule.db</code>）和 AGC 库（<code>sqldb/agc/agc.db</code>）中的氢能与柔性采暖资产——包括 <strong>交流电制氢-1（15~104 kW）</strong>、<strong>集装格式储氢罐-1（容量 119.2 kg）</strong>、<strong>直流燃料电池-1（10~80 kW）</strong> 和 <strong>站区柔性电采暖负荷（12.1~45.4 kW）</strong>，在每 15 分钟步长里同屏算出三笔账：
         </p>
@@ -1155,7 +1458,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <figcaption>图 8-5 绿电维生页「氢能与电热冷 CHP 耦合」标签：同屏展示纯电储/电-氢/CHP 三组维生时长、5 条 96 点多能耦合曲线与可直接转指令的热电联供调度建议</figcaption>
         </figure>
 
-        <h3>8.4 与站内 AGC / 能量调度安全审批联动（半自动 / 闭环预留）</h3>
+        <h3 id="sec-8-4">8.4 与站内 AGC / 能量调度安全审批联动（半自动 / 闭环预留）</h3>
         <p>
           以前 CA 和 EW 算出来的“削减电采暖 / 启动柴发 / 抬升储能出力”只能人眼看、手工转达；现在点击左侧栏 <strong>态势预警 EW → 调度联动</strong>（<code>/dispatch.html</code>），系统实时只读感知站内 AGC（当前开环/闭环态与 fail-closed 闭锁保护清单）和 Schedule 可控设备台账（共 15 台真实可控设备），把风险处置建议变成一套带安全门禁的审批工单流：
         </p>
@@ -1166,7 +1469,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </ul>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 9】从风险预警一键转审批草案，走完安全门禁校验并导出控制报文</div>
+          <div class="doc-tutorial-hd" id="tut-8">【示例教学 9】从风险预警一键转审批草案，走完安全门禁校验并导出控制报文</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>把 CA/EW 的调度建议通过规范的审批和门禁把关变成可直接交给 AGC/调度系统的标准控制报文。</p>
           <ol>
             <li>
@@ -1180,13 +1483,13 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           </ol>
         </div>
 
-        <h3>8.5 多历史典型日模板库与离线实操演练</h3>
+        <h3 id="sec-8-5">8.5 多历史典型日模板库与离线实操演练</h3>
         <p>
           为了让新一批越冬队员出发前就能拿南极真实发生过的极端天气练手，系统新增了 <strong>历史典型日模板库</strong>（<code>/templates.html</code>）：一键扫描秦岭站真实历史预测库（按最新预报批次 <code>MAX(run_id)</code> 去重，绝不拿多批次平均削峰），自动挖掘出<strong>极昼高光伏日（743 W/m² / 光伏 79 kW）</strong>、<strong>暴风雪强风日（26.1 m/s 触发风机切出）</strong>、<strong>极寒高采暖日（-11.2℃）</strong>和<strong>极夜无光日（0 W/m²）</strong>四类典型日，也支持在态势推演页或模板库把当前实时断面一键沉淀成自定义模板、随时导入导出 JSON 培训包。
         </p>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 10】挖掘真实极端天气典型日、对比差异并加锁开展 EW 离线演练</div>
+          <div class="doc-tutorial-hd" id="tut-9">【示例教学 10】挖掘真实极端天气典型日、对比差异并加锁开展 EW 离线演练</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>在不干扰线上真实预测源配置的前提下，随时调出极昼/极夜/暴风雪典型日复盘演练，练完一键切回实时在线。</p>
           <ol>
             <li>
@@ -1203,7 +1506,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
       <!-- ==================== 第 9 章 ==================== -->
       <section class="doc-sec" id="sec-9">
         <h2><span class="sec-no">09</span>运行历史、系统设置、常用接口与排障</h2>
-        <h3>9.1 运行历史与系统设置</h3>
+        <h3 id="sec-9-1">9.1 运行历史与系统设置</h3>
         <figure class="doc-shot">
           <img src="manual-shots/15-runs.jpg" alt="PAS 运行历史">
           <figcaption>图 9-1 运行历史：把 SE、LF、CA 所有定时和人工算过的流水汇总在一张表里，点进去能看每次落库明细</figcaption>
@@ -1214,7 +1517,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </figure>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 8】交接班体检四库健康、调计算频率并导出本说明书</div>
+          <div class="doc-tutorial-hd" id="tut-10">【示例教学 8】交接班体检四库健康、调计算频率并导出本说明书</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>5 分钟完成班前平台巡检，并随时把最新图文版说明书打包带走。</p>
           <ol>
             <li>
@@ -1232,7 +1535,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           </ol>
         </div>
 
-        <h3>9.2 常用 REST API 速查（给二次开发和联调同事看）</h3>
+        <h3 id="sec-9-2">9.2 常用 REST API 速查（给二次开发和联调同事看）</h3>
         <table>
           <thead>
             <tr><th>请求方式与路径</th><th>拿来干嘛</th></tr>
@@ -1260,7 +1563,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           </tbody>
         </table>
 
-        <h3>9.3 现场碰到常见问题怎么查</h3>
+        <h3 id="sec-9-3">9.3 现场碰到常见问题怎么查</h3>
         <table>
           <thead>
             <tr><th>碰到什么情况</th><th>八成是什么原因</th><th>怎么处理</th></tr>
@@ -1297,7 +1600,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           为了让外部 AI 智能体与站内多位值班人员都能以统一、安全、互不干扰的方式调用 PAS 在线分析能力，平台在同端口内置了符合 <strong>Model Context Protocol（MCP <code>2025-03-26</code>）</strong> 的 Streamable HTTP 服务，并在 <code>v2.3</code> 全面升级了基于 <strong>DeepSeek + Agent Harness</strong> 的全站多用户高并发 AI 智能工作台。
         </p>
 
-        <h3>10.1 标准 MCP 服务封装（Streamable HTTP · 42 工具 · 安全分级）</h3>
+        <h3 id="sec-10-1">10.1 标准 MCP 服务封装（Streamable HTTP · 42 工具 · 安全分级）</h3>
         <p>
           PAS Web 启动时自动在同端口挂载标准 Streamable HTTP 端点 <code>POST /mcp</code>（以及便于反向代理统一放行的别名 <code>POST /api/mcp</code>），无需额外起网关进程；同时也支持通过 <code>python -m pas.mcp_server</code> 独立运行 <code>streamable-http</code> / <code>stdio</code> / <code>sse</code>。完整实现 <code>initialize</code>、<code>notifications/initialized</code>、<code>ping</code>、<code>tools/list</code>、<code>tools/call</code>、<code>resources/list</code>、<code>resources/read</code>、<code>prompts/list</code>、<code>prompts/get</code> 及 <code>DELETE /mcp</code> 会话释放。
         </p>
@@ -1343,7 +1646,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
   }
 }</code></pre>
 
-        <h3>10.2 全站 AI 智能工作台（自由缩放 · 主题跟随 · 历史侧栏 · 结果/分屏 · 排队与插入）</h3>
+        <h3 id="sec-10-2">10.2 全站 AI 智能工作台（自由缩放 · 主题跟随 · 历史侧栏 · 结果/分屏 · 排队与插入）</h3>
         <p>
           点击任意页面顶栏 <strong>「AI 助手」</strong>、右下角悬浮入口，或按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">Shift</span>+<span class="doc-kbd">K</span> 即可呼出新版 AI 工作台。工作台在交互体验上对标专业指令控制台，具备以下核心能力：
         </p>
@@ -1356,7 +1659,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>DeepSeek 双模型 + 无 Key 本地 Harness 兜底</strong>：支持 <code>deepseek-chat</code> 与 <code>deepseek-reasoner</code>（折叠思考链）、进程内零开销直调 42 个 MCP 工具及反引号设备名点击直达 360° 画像；南极断网或未配 Key 时由本地 Harness 自动编排真实巡检与电-氢-热耦合报告。</li>
         </ul>
 
-        <h3>10.3 多人高并发独立交互（≥ 50 人零冲突）与高危人工审批门禁</h3>
+        <h3 id="sec-10-3">10.3 多人高并发独立交互（≥ 50 人零冲突）与高危人工审批门禁</h3>
         <ul>
           <li><strong>50~100 人独立并发隔离架构</strong>：每个浏览器工位自动生成独立 <code>Client ID</code>（<code>pas-xxxxxxxx</code>，支持在设置面板自定义/切换）并通过 <code>X-PAS-Client-Id</code> 请求头与后端通信；后端将最大并发上限设为 <code>100</code>（Web 监听队列 <code>request_queue_size = 128</code>、SSE 超时 <code>180s</code>），会话、历史指令、活跃运行句柄与高危审批卡均按 <code>client_id</code> 独立分桶并采用每用户细粒度 <code>RLock</code>；对 42 个同步 MCP 工具实行元数据缓存与免 EventLoop 同步直调，经 55 人真实 HTTP SSE 并发压测验证零锁库、零串台、零越权。</li>
         </ul>
@@ -1365,7 +1668,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </div>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd">【示例教学 11】3 步用好全站 AI 工作台（缩放与分屏 → 排队/插入/删历史 → 主题同步与审批）</div>
+          <div class="doc-tutorial-hd" id="tut-11">【示例教学 11】3 步用好全站 AI 工作台（缩放与分屏 → 排队/插入/删历史 → 主题同步与审批）</div>
           <p class="doc-tut-goal"><strong>学完能做什么：</strong>在宽屏分屏下边盯执行轨迹边读结果报告，掌握指令排队、运行中插入、历史检索删除以及高危控机安全审批。</p>
           <ol>
             <li>
@@ -1387,7 +1690,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
       <section class="doc-sec" id="sec-11">
         <h2><span class="sec-no">11</span>项目总结与后续方向</h2>
 
-        <h3>11.1 现阶段落地了什么</h3>
+        <h3 id="sec-11-1">11.1 现阶段落地了什么</h3>
         <p>
           截至当前版本（<code>v2.3</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、对外开放标准 MCP 协议、内置支持 50~100 人独立高并发交互的 DeepSeek AI 工作台，并支持深度排障、控制审批与离线培训的综合在线分析软件：
         </p>
@@ -1401,7 +1704,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>标准 A4 打印文档随网站走</strong>：软件说明书直接挂进站点菜单，按 A4 纵向（210×297 mm、左侧 22mm 装订位、自动页眉页码）出版排版，内置 55 张真机截图与 11 个分步教学，随时导出离线 HTML 或 A4 矢量 PDF。</li>
         </ul>
 
-        <h3>11.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
+        <h3 id="sec-11-2">11.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
         <ol>
           <li><strong>宁可报警提示缺失，也绝不拿假数凑收敛</strong>：无论是 SE 无有效实时量测提示「基态滞后」，还是 EW 预测库缺失拉起红/黄报警横幅并记 <code>WARN/ERROR</code> 日志，系统始终坚持“零造假数据”底线，绝不伪造假曲线误导值班员。</li>
           <li><strong>离线演练必须加锁保护，否则几秒就被后台级联冲掉</strong>：打通 <code>LF→EW</code> 自动级联后，如果值班员正在复盘历史暴风雪模板，后台定时算完一轮 LF 就会顺手把 EW 画面刷回实时数据。为此专门加了 <code>replay_template_id</code> 演练保护锁，演练期自动挡住后台覆盖，点「恢复实时在线」才解锁。</li>
@@ -1410,7 +1713,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>50+ 人并发 AI 交互必须隔离分桶 + 同步直调 + 调大监听队列</strong>：Python 标准 <code>TCPServer</code> 默认监听队列仅 <code>5</code>，且 Windows 下多线程高频新建 <code>ProactorEventLoop</code> 会消耗大量 socketpair 句柄；通过提升 <code>request_queue_size = 128</code>、按 <code>client_id</code> 细粒度锁隔离持久化、缓存 MCP 工具元数据并同步直调 42 个工具，再辅以 Harness 人工门禁与后端 Safety Guard 硬拦截，最终做到 55 并发 HTTP SSE 压测 3 秒内 100% 零冲突通过。</li>
         </ol>
 
-        <h3>11.3 下一阶段演进方向</h3>
+        <h3 id="sec-11-3">11.3 下一阶段演进方向</h3>
         <ul>
           <li><strong>实网闭环联调验证</strong>：在现场完成站内 AGC 氢能设备物理边界核定与解闭锁后，通过已预留的 Webhook / 标准 JSON 控制协议开展半自动到受控闭环的现场实网联调。</li>
           <li><strong>站区冷/热管网水力热力精细潮流</strong>：在现有柔性电采暖与燃料电池 CHP 余热平衡模型基础上，进一步叠加站区供暖管道温降、蓄热水箱容积与室内温湿度实测闭环反馈。</li>
