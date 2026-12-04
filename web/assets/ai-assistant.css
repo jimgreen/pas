@@ -1,0 +1,941 @@
+/* PAS 全站 DeepSeek + Agent Harness AI 助手弹窗样式（100% 绑定全站 16 套 data-theme 变量） */
+
+/* 顶栏 AI 助手触发按钮 */
+.pas-ai-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-btn, 8px);
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--accent-soft, rgba(59, 130, 246, 0.12));
+  color: var(--accent, #3b82f6);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+  transition: background 160ms ease, border-color 160ms ease, transform 140ms ease, color 160ms ease;
+}
+
+.pas-ai-top-btn:hover {
+  background: var(--accent, #3b82f6);
+  border-color: var(--accent, #3b82f6);
+  color: var(--bg-canvas, #ffffff);
+}
+
+.pas-ai-top-btn svg {
+  flex: 0 0 auto;
+}
+
+.pas-ai-top-btn .pas-ai-kbd {
+  font-size: 10px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  opacity: 0.72;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.pas-ai-badge-dot {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--sem-danger, #f43f5e);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* 右下角微型悬浮唤起按钮 */
+.pas-ai-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 980;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid var(--accent, #3b82f6);
+  background: var(--bg-surface, rgba(15, 24, 48, 0.92));
+  color: var(--text-primary, #eef6ff);
+  backdrop-filter: var(--backdrop-blur, blur(12px));
+  -webkit-backdrop-filter: var(--backdrop-blur, blur(12px));
+  box-shadow: var(--shadow-card, 0 8px 24px rgba(0, 0, 0, 0.28));
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.pas-ai-fab:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-hover, #60a5fa);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.2));
+}
+
+.pas-ai-fab .pas-ai-fab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sem-ok, #14b8a6);
+  box-shadow: 0 0 8px var(--sem-ok, #14b8a6);
+}
+
+.pas-ai-fab.is-local .pas-ai-fab-dot {
+  background: var(--sem-warn, #f59e0b);
+  box-shadow: 0 0 8px var(--sem-warn, #f59e0b);
+}
+
+/* 弹窗主体（支持右侧停靠 / 居中宽屏 / 拖拽浮动） */
+.pas-ai-modal {
+  position: fixed;
+  z-index: 1200;
+  top: 50px;
+  right: 14px;
+  bottom: 14px;
+  width: min(500px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--radius-card, 13px);
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--bg-canvas, #0b1120);
+  color: var(--text-primary, #eef6ff);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--border-color, rgba(148, 163, 184, 0.16));
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease;
+}
+
+.pas-ai-modal.mode-center {
+  top: 5vh;
+  bottom: 5vh;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: min(880px, calc(100vw - 32px));
+}
+
+.pas-ai-modal.is-dragging {
+  transition: none !important;
+  user-select: none;
+}
+
+/* 顶部紧凑标题与控制栏（38px） */
+.pas-ai-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 10px;
+  background: var(--bg-surface, rgba(15, 24, 48, 0.88));
+  border-bottom: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
+  cursor: move;
+  user-select: none;
+}
+
+.pas-ai-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary, #eef6ff);
+  white-space: nowrap;
+}
+
+.pas-ai-brand svg {
+  color: var(--accent, #3b82f6);
+}
+
+.pas-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--sem-ok-bg, rgba(20, 184, 166, 0.14));
+  color: var(--sem-ok, #14b8a6);
+  border: 1px solid transparent;
+}
+
+.pas-ai-pill.is-local {
+  background: var(--sem-warn-bg, rgba(245, 158, 11, 0.14));
+  color: var(--sem-warn, #f59e0b);
+}
+
+.pas-ai-head-spacer {
+  flex: 1 1 auto;
+  min-width: 4px;
+}
+
+.pas-ai-model-sel {
+  height: 24px;
+  max-width: 148px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--bg-subtle, rgba(30, 41, 59, 0.7));
+  color: var(--text-primary, #eef6ff);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.pas-ai-model-sel option {
+  background: var(--bg-canvas, #0f172a);
+  color: var(--text-primary, #eef6ff);
+}
+
+.pas-ai-icon-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.pas-ai-icon-btn:hover,
+.pas-ai-icon-btn.is-active {
+  background: var(--accent-soft, rgba(59, 130, 246, 0.16));
+  color: var(--accent, #3b82f6);
+  border-color: var(--border-color, rgba(148, 163, 184, 0.26));
+}
+
+/* 二级紧凑上下文条（当前页面 + 工具数 + 会话切换） */
+.pas-ai-subbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.48));
+  border-bottom: 1px solid var(--border-color, rgba(148, 163, 184, 0.18));
+  font-size: 11.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.pas-ai-ctx-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pas-ai-ctx-tag strong {
+  color: var(--text-primary, #eef6ff);
+  font-weight: 600;
+}
+
+.pas-ai-session-sel {
+  margin-left: auto;
+  height: 24px;
+  line-height: 22px;
+  max-width: 170px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.24));
+  background: var(--bg-surface, rgba(15, 24, 48, 0.72));
+  color: var(--text-primary, #eef6ff);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pas-ai-session-sel option {
+  background: var(--bg-canvas, #0f172a);
+  color: var(--text-primary, #eef6ff);
+}
+
+/* 内置设置面板（可切换，不叠模态） */
+.pas-ai-settings {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-canvas, #0b1120);
+}
+
+.pas-ai-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pas-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pas-ai-field.is-full {
+  grid-column: 1 / -1;
+}
+
+.pas-ai-field label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.pas-ai-field input,
+.pas-ai-field select {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--bg-surface, rgba(15, 24, 48, 0.72));
+  color: var(--text-primary, #eef6ff);
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.pas-ai-field select option {
+  background: var(--bg-canvas, #0f172a);
+  color: var(--text-primary, #eef6ff);
+}
+
+.pas-ai-field input:focus,
+.pas-ai-field select:focus {
+  outline: none;
+  border-color: var(--accent, #3b82f6);
+  box-shadow: 0 0 0 2px var(--accent-soft, rgba(59, 130, 246, 0.2));
+}
+
+.pas-ai-key-row {
+  display: flex;
+  gap: 6px;
+}
+
+.pas-ai-key-row input {
+  flex: 1 1 auto;
+}
+
+.pas-ai-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.pas-ai-btn {
+  height: 29px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.3));
+  background: var(--bg-surface, rgba(15, 24, 48, 0.72));
+  color: var(--text-primary, #eef6ff);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pas-ai-btn:hover {
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent, #3b82f6);
+}
+
+.pas-ai-btn.primary {
+  background: var(--accent, #3b82f6);
+  border-color: var(--accent, #3b82f6);
+  color: var(--bg-canvas, #ffffff);
+}
+
+.pas-ai-btn.primary:hover {
+  background: var(--accent-hover, #2563eb);
+  color: var(--bg-canvas, #ffffff);
+}
+
+.pas-ai-btn.danger {
+  background: var(--sem-danger-bg, rgba(244, 63, 94, 0.16));
+  border-color: var(--sem-danger, #f43f5e);
+  color: var(--sem-danger, #f43f5e);
+}
+
+.pas-ai-btn.danger:hover {
+  background: var(--sem-danger, #f43f5e);
+  color: #ffffff;
+}
+
+.pas-ai-test-msg {
+  font-size: 12px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.45));
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
+  color: var(--text-secondary, #94a3b8);
+}
+
+.pas-ai-test-msg.is-ok {
+  background: var(--sem-ok-bg, rgba(20, 184, 166, 0.14));
+  border-color: var(--sem-ok, #14b8a6);
+  color: var(--sem-ok, #14b8a6);
+}
+
+.pas-ai-test-msg.is-err {
+  background: var(--sem-danger-bg, rgba(244, 63, 94, 0.14));
+  border-color: var(--sem-danger, #f43f5e);
+  color: var(--sem-danger, #f43f5e);
+}
+
+/* 消息对话主区 */
+.pas-ai-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-color, rgba(148, 163, 184, 0.35)) transparent;
+}
+
+.pas-ai-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.pas-ai-body::-webkit-scrollbar-thumb {
+  background: var(--border-color, rgba(148, 163, 184, 0.32));
+  border-radius: 999px;
+}
+
+/* 欢迎空态卡片（精简工程动作矩阵，零废话） */
+.pas-ai-empty {
+  margin: auto 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.32));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pas-ai-empty-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary, #eef6ff);
+}
+
+.pas-ai-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pas-ai-quick-card {
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.24));
+  background: var(--bg-surface, rgba(15, 24, 48, 0.7));
+  color: var(--text-primary, #eef6ff);
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.pas-ai-quick-card:hover {
+  border-color: var(--accent, #3b82f6);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.14));
+}
+
+.pas-ai-quick-card span {
+  font-weight: 600;
+}
+
+.pas-ai-quick-card small {
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+/* 单条消息气泡 */
+.pas-ai-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.pas-ai-msg.role-user {
+  align-items: flex-end;
+}
+
+.pas-ai-msg.role-user .pas-ai-bubble {
+  max-width: 88%;
+  padding: 7px 11px;
+  border-radius: 10px 10px 3px 10px;
+  background: var(--accent-soft, rgba(59, 130, 246, 0.16));
+  border: 1px solid var(--accent, rgba(59, 130, 246, 0.4));
+  color: var(--text-primary, #eef6ff);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.pas-ai-msg.role-assistant .pas-ai-bubble {
+  padding: 9px 11px;
+  border-radius: 3px 10px 10px 10px;
+  background: var(--bg-surface, rgba(15, 24, 48, 0.72));
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
+  color: var(--text-primary, #eef6ff);
+  font-size: 12.5px;
+  word-break: break-word;
+}
+
+/* 思考链（deepseek-reasoner）折叠框 */
+.pas-ai-think {
+  border-radius: 7px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.42));
+  font-size: 11.5px;
+  color: var(--text-secondary, #94a3b8);
+  overflow: hidden;
+}
+
+.pas-ai-think summary {
+  padding: 4px 8px;
+  cursor: pointer;
+  font-weight: 600;
+  user-select: none;
+}
+
+.pas-ai-think pre {
+  margin: 0;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--border-color, rgba(148, 163, 184, 0.14));
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 11.5px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+/* Harness 工具调用轨迹列表 */
+.pas-ai-traces {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pas-ai-trace {
+  border-radius: 7px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.4));
+  font-size: 11.5px;
+  overflow: hidden;
+}
+
+.pas-ai-trace summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.pas-ai-trace summary::-webkit-details-marker {
+  display: none;
+}
+
+.pas-ai-trace-name {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-weight: 600;
+  color: var(--text-primary, #eef6ff);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pas-ai-risk-tag {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.pas-ai-risk-tag.r-read_only {
+  background: var(--sem-ok-bg, rgba(20, 184, 166, 0.14));
+  color: var(--sem-ok, #14b8a6);
+}
+
+.pas-ai-risk-tag.r-compute {
+  background: var(--accent-soft, rgba(59, 130, 246, 0.14));
+  color: var(--accent, #3b82f6);
+}
+
+.pas-ai-risk-tag.r-high_risk_write {
+  background: var(--sem-warn-bg, rgba(245, 158, 11, 0.16));
+  color: var(--sem-warn, #f59e0b);
+}
+
+.pas-ai-risk-tag.r-high_risk_control {
+  background: var(--sem-danger-bg, rgba(244, 63, 94, 0.16));
+  color: var(--sem-danger, #f43f5e);
+}
+
+.pas-ai-trace-ms {
+  margin-left: auto;
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.pas-ai-trace-detail {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border-color, rgba(148, 163, 184, 0.16));
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+/* 高危操作待确认卡片（HITL 安全门禁） */
+.pas-ai-approval {
+  border-radius: 9px;
+  border: 1px solid var(--sem-danger, #f43f5e);
+  border-left-width: 3px;
+  background: var(--sem-danger-bg, rgba(244, 63, 94, 0.1));
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pas-ai-approval.r-high_risk_write {
+  border-color: var(--sem-warn, #f59e0b);
+  background: var(--sem-warn-bg, rgba(245, 158, 11, 0.1));
+}
+
+.pas-ai-approval-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary, #eef6ff);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pas-ai-approval-args {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-canvas, rgba(7, 11, 26, 0.55));
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text-primary, #eef6ff);
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.pas-ai-approval-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Markdown 内容富排版 */
+.pas-ai-md h3,
+.pas-ai-md h4 {
+  margin: 6px 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary, #eef6ff);
+}
+
+.pas-ai-md p {
+  margin: 0 0 5px;
+}
+
+.pas-ai-md p:last-child {
+  margin-bottom: 0;
+}
+
+.pas-ai-md ul,
+.pas-ai-md ol {
+  margin: 3px 0 6px;
+  padding-left: 18px;
+}
+
+.pas-ai-md li {
+  margin-bottom: 2px;
+}
+
+.pas-ai-md blockquote {
+  margin: 6px 0 0;
+  padding: 5px 9px;
+  border-left: 3px solid var(--accent, #3b82f6);
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.45));
+  border-radius: 0 6px 6px 0;
+  font-size: 11.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+
+.pas-ai-md code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.6));
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--accent, #67e8f9);
+}
+
+.pas-ai-md .pas-ai-dev-chip {
+  cursor: pointer;
+  border: 1px solid var(--border-color, rgba(103, 232, 249, 0.35));
+  transition: background 120ms ease;
+}
+
+.pas-ai-md .pas-ai-dev-chip:hover {
+  background: var(--accent-soft, rgba(59, 130, 246, 0.22));
+}
+
+.pas-ai-md pre.pas-ai-code {
+  position: relative;
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: var(--bg-canvas, #070b1a);
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  overflow-x: auto;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.pas-ai-md pre.pas-ai-code code {
+  background: transparent;
+  padding: 0;
+  color: var(--text-primary, #eef6ff);
+}
+
+.pas-ai-md table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 11.5px;
+  table-layout: auto;
+}
+
+.pas-ai-md th,
+.pas-ai-md td {
+  padding: 4px 6px;
+  height: auto;
+  vertical-align: middle;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.2));
+  white-space: normal;
+  text-align: left;
+}
+
+.pas-ai-md th {
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.55));
+  color: var(--text-secondary, #94a3b8);
+  font-weight: 600;
+}
+
+.pas-ai-md tbody tr:nth-child(even) {
+  background: var(--table-stripe, rgba(255, 255, 255, 0.02));
+}
+
+.pas-ai-md a {
+  color: var(--accent, #3b82f6);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 底部快捷指令条 + 输入区 */
+.pas-ai-foot {
+  flex: 0 0 auto;
+  padding: 7px 10px 9px;
+  background: var(--bg-surface, rgba(15, 24, 48, 0.88));
+  border-top: 1px solid var(--border-color, rgba(148, 163, 184, 0.22));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pas-ai-chips {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.pas-ai-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.pas-ai-chip {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--bg-subtle, rgba(26, 40, 74, 0.45));
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.pas-ai-chip:hover {
+  border-color: var(--accent, #3b82f6);
+  color: var(--accent, #3b82f6);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.14));
+}
+
+.pas-ai-input-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.pas-ai-textarea {
+  flex: 1 1 auto;
+  min-height: 36px;
+  max-height: 110px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+  background: var(--bg-canvas, rgba(7, 11, 26, 0.72));
+  color: var(--text-primary, #eef6ff);
+  font: inherit;
+  font-size: 12.5px;
+  resize: none;
+  line-height: 1.45;
+}
+
+.pas-ai-textarea:focus {
+  outline: none;
+  border-color: var(--accent, #3b82f6);
+  box-shadow: 0 0 0 2px var(--accent-soft, rgba(59, 130, 246, 0.18));
+}
+
+.pas-ai-send-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 1px solid var(--accent, #3b82f6);
+  background: var(--accent, #3b82f6);
+  color: var(--bg-canvas, #ffffff);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.pas-ai-send-btn.is-stop {
+  background: var(--sem-danger, #f43f5e);
+  border-color: var(--sem-danger, #f43f5e);
+  color: #ffffff;
+}
+
+.pas-ai-msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--text-secondary, #94a3b8);
+  padding: 0 2px;
+}
+
+.pas-ai-copy-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 10.5px;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.pas-ai-copy-btn:hover {
+  color: var(--accent, #3b82f6);
+  background: var(--accent-soft, rgba(59, 130, 246, 0.12));
+}
+
+@media (max-width: 720px) {
+  .pas-ai-modal,
+  .pas-ai-modal.mode-center {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    transform: none;
+  }
+  .pas-ai-quick-grid,
+  .pas-ai-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .pas-ai-top-btn .pas-ai-kbd {
+    display: none;
+  }
+}

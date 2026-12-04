@@ -148,6 +148,8 @@ class PasWebApp:
         self._daemon_lock = threading.RLock()
         self._mcp_handler: Any = None
         self._mcp_lock = threading.Lock()
+        self._ai_harness: Any = None
+        self._ai_lock = threading.Lock()
         reg_ew = getattr(self.scheduler, "register_ew_runner", None)
         if callable(reg_ew):
             reg_ew(lambda source="schedule": self._execute_ew_run(source=source))
@@ -161,6 +163,16 @@ class PasWebApp:
 
                     self._mcp_handler = PasStreamableHttpHandler(self)
         return self._mcp_handler
+
+    def ai_harness(self) -> Any:
+        """懒加载进程内 DeepSeek + Agent Harness AI 助手引擎。"""
+        if self._ai_harness is None:
+            with self._ai_lock:
+                if self._ai_harness is None:
+                    from .ai_harness import PasAiHarness
+
+                    self._ai_harness = PasAiHarness(self)
+        return self._ai_harness
 
     def start_daemon(self) -> bool:
         """Start periodic scheduling once and report whether it is running."""
@@ -2309,6 +2321,16 @@ class PasWebApp:
                 if data is None:
                     return {"ok": False, "error": "dbdef_table_not_found"}
                 return {"ok": True, "data": data}
+        if parsed.path == "/api/ai/status":
+            return {"ok": True, "data": self.ai_harness().get_public_status()}
+        if parsed.path == "/api/ai/sessions":
+            return {"ok": True, "data": self.ai_harness().list_sessions()}
+        if parsed.path.startswith("/api/ai/sessions/"):
+            sid = unquote(parsed.path[len("/api/ai/sessions/"):]).strip("/")
+            sess = self.ai_harness().get_session(sid)
+            if sess is None:
+                return {"ok": False, "error": "session_not_found"}
+            return {"ok": True, "data": sess}
         if parsed.path == "/api/config":
             tasks = {name: {"name": name, "enabled": bool(getattr(task, "enabled", False)), "period_seconds": float(getattr(task, "period_seconds", 0)), "model_file": str(getattr(task, "model_file", None)) if getattr(task, "model_file", None) else None, "measurement_file": str(getattr(task, "measurement_file", None)) if getattr(task, "measurement_file", None) else None, "parameter_file": str(getattr(task, "parameter_file", None)) if getattr(task, "parameter_file", None) else None, "limit_file": str(getattr(task, "limit_file", None)) if getattr(task, "limit_file", None) else None, "scan_n1": bool(getattr(task, "scan_n1", True))} for name, task in self.config.tasks.items()}
             result_databases = {name: str(path) for name, path in getattr(self.config, "databases", {}).items()}
@@ -2316,7 +2338,24 @@ class PasWebApp:
                 result_databases = {name: str(repository.path) for name, repository in getattr(self.repository, "repositories", {}).items()}
             control = getattr(self.repository, "control", None)
             control_database = getattr(self.config, "database", None) or getattr(control, "path", None)
-            config_rows = self.repository.list_config() if callable(getattr(self.repository, "list_config", None)) else []
+            raw_config_rows = self.repository.list_config() if callable(getattr(self.repository, "list_config", None)) else []
+            config_rows = []
+            for row in raw_config_rows:
+                if isinstance(row, dict) and (row.get("config_key") or row.get("key")) == "ai.assistant.config":
+                    safe_row = dict(row)
+                    val = safe_row.get("value")
+                    if isinstance(val, dict) and val.get("api_key"):
+                        safe_val = dict(val)
+                        safe_val["api_key"] = "••••(configured)"
+                        safe_row["value"] = safe_val
+                    config_rows.append(safe_row)
+                elif isinstance(row, dict) and (row.get("config_key") or row.get("key")) == "ai.assistant.sessions":
+                    safe_row = dict(row)
+                    val = safe_row.get("value")
+                    safe_row["value"] = {"sessions_count": len(val) if isinstance(val, list) else 0}
+                    config_rows.append(safe_row)
+                else:
+                    config_rows.append(row)
             workspace = {key: str(getattr(self.config, key, None) or "") for key in
                          ("workspace_root", "runtime", "scenario", "workspace_directory")}
             for field in ('scada_source_file','point_catalog_file'):
@@ -2787,6 +2826,32 @@ class PasWebApp:
                 "error": None if all_ok else "部分分析任务执行失败",
                 "data": {"results": result, "execution_source": "manual"},
             }
+        if path == "/api/ai/config":
+            return {"ok": True, "data": self.ai_harness().save_config(payload)}
+        if path == "/api/ai/config/test":
+            res = self.ai_harness().test_connection(payload)
+            return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
+        if path == "/api/ai/chat":
+            res = self.ai_harness().chat_sync(
+                message=str(payload.get("message") or ""),
+                session_id=payload.get("session_id"),
+                page_context=payload.get("page_context") or {
+                    "page_path": payload.get("page_path") or "",
+                    "page_title": payload.get("page_title") or "",
+                    "lang": payload.get("lang") or "zh-CN",
+                },
+            )
+            return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
+        if path.startswith("/api/ai/approvals/") and path.endswith("/decide"):
+            parts = path.strip("/").split("/")
+            if len(parts) == 5 and parts[0] == "api" and parts[1] == "ai" and parts[2] == "approvals" and parts[4] == "decide":
+                aid = unquote(parts[3])
+                res = self.ai_harness().decide_approval_sync(
+                    approval_id=aid,
+                    approved=bool(payload.get("approved", False)),
+                    actor=str(payload.get("actor") or "值班员"),
+                )
+                return {"ok": bool(res.get("ok")), "data": res, "error": res.get("error")}
         if path == "/api/actions/daemon/start":
             return {"ok": True, "data": {"running": self.start_daemon()}}
         if path == "/api/actions/daemon/stop":
@@ -2879,6 +2944,9 @@ class PasWebApp:
                 if oid is None:
                     return {"ok": False, "error": "invalid_id"}
                 return {"ok": True, "data": {"deleted": self._lf_repo().lf_override_delete(oid), "id": oid}}
+            if len(parts) == 4 and parts[:3] == ["api", "ai", "sessions"]:
+                sid = unquote(parts[3])
+                return {"ok": True, "data": {"deleted": self.ai_harness().delete_session(sid), "session_id": sid}}
             if len(parts) == 5 and parts[:4] == ["api", "ca", "contingencies", "defs"]:
                 cid = _int_path(parts[4])
                 if cid is None:
@@ -3289,8 +3357,65 @@ class PasWebApp:
                     ctype = f"{ctype}; charset=utf-8"
                 self._send_bytes(path.read_bytes(), ctype, etag=etag, cache_control="no-cache")
 
+            def _serve_ai_sse(self, events_iter):
+                self.close_connection = True
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.send_header("X-Accel-Buffering", "no")
+                self.end_headers()
+                try:
+                    for ev_name, data in events_iter:
+                        payload_str = json.dumps(_sanitize_json(data), ensure_ascii=False, allow_nan=False, default=str)
+                        chunk = f"event: {ev_name}\ndata: {payload_str}\n\n".encode("utf-8")
+                        self.wfile.write(chunk)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError, OSError):
+                    pass
+
             def do_POST(self):  # noqa: N802
                 parsed_post = urlparse(self.path)
+                if parsed_post.path == "/api/ai/chat/stream":
+                    try:
+                        size = min(int(self.headers.get("Content-Length", "0")), 1_000_000)
+                        payload = json.loads(self.rfile.read(size) or b"{}")
+                        if not isinstance(payload, dict):
+                            raise ValueError("payload_must_be_object")
+                    except (ValueError, json.JSONDecodeError) as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 400)
+                        return
+                    ctx = payload.get("page_context") or {
+                        "page_path": payload.get("page_path") or "",
+                        "page_title": payload.get("page_title") or "",
+                        "lang": payload.get("lang") or "zh-CN",
+                    }
+                    events = app.ai_harness().stream_chat(
+                        message=str(payload.get("message") or ""),
+                        session_id=payload.get("session_id"),
+                        page_context=ctx,
+                    )
+                    self._serve_ai_sse(events)
+                    return
+                if parsed_post.path.startswith("/api/ai/approvals/") and parsed_post.path.endswith("/decide/stream"):
+                    parts = parsed_post.path.strip("/").split("/")
+                    if len(parts) == 6 and parts[:3] == ["api", "ai", "approvals"] and parts[4:] == ["decide", "stream"]:
+                        try:
+                            size = min(int(self.headers.get("Content-Length", "0")), 1_000_000)
+                            payload = json.loads(self.rfile.read(size) or b"{}")
+                            if not isinstance(payload, dict):
+                                raise ValueError("payload_must_be_object")
+                        except (ValueError, json.JSONDecodeError) as exc:
+                            self._send_json({"ok": False, "error": str(exc)}, 400)
+                            return
+                        aid = unquote(parts[3])
+                        events = app.ai_harness().stream_decide_approval(
+                            approval_id=aid,
+                            approved=bool(payload.get("approved", False)),
+                            actor=str(payload.get("actor") or "值班员"),
+                        )
+                        self._serve_ai_sse(events)
+                        return
                 if parsed_post.path in {"/mcp", "/api/mcp"}:
                     try:
                         size = min(int(self.headers.get("Content-Length", "0")), 2_000_000)

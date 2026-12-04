@@ -3255,6 +3255,24 @@
     enhanceVisualIcons();
     mountCenterCrest();
     applyLegacyI18n(getLang());
+    mountAiAssistantAssets();
+  }
+
+  function mountAiAssistantAssets() {
+    if (!document.getElementById('pas-ai-css')) {
+      const link = document.createElement('link');
+      link.id = 'pas-ai-css';
+      link.rel = 'stylesheet';
+      link.href = '/assets/ai-assistant.css?v=20261204';
+      document.head.appendChild(link);
+    }
+    if (!document.getElementById('pas-ai-js') && !window.PAS_AI_ASSISTANT) {
+      const s = document.createElement('script');
+      s.id = 'pas-ai-js';
+      s.src = '/assets/ai-assistant.js?v=20261204';
+      s.defer = true;
+      document.head.appendChild(s);
+    }
   }
 
   // 全局委托：点击任何 data-pas-device 元素直接打开 360° 设备抽屉；点击外部时关闭侧栏浮出菜单

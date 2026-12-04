@@ -465,7 +465,7 @@
         vertical-align: bottom;
       }
       @top-right {
-        content: "南极秦岭站 · A4 打印版 v2.1";
+        content: "南极秦岭站 · A4 打印版 v2.2";
         font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
         font-size: 8.2pt;
         color: #64748b;
@@ -583,13 +583,13 @@
       <div>
         <div class="doc-cover-top">
           <span class="doc-cover-badge">POWER ANALYSIS SERVICE · 用户使用手册</span>
-          <span class="doc-cover-code">文档编号：PAS-UM-2.1-A4</span>
+          <span class="doc-cover-code">文档编号：PAS-UM-2.2-A4</span>
         </div>
 
         <div class="doc-cover-hero">
           <p class="doc-cover-kicker">南极秦岭站综合能量管理系统 · 配套软件文档</p>
           <h1>PAS 在线分析平台<br>软件使用说明书</h1>
-          <p class="doc-sub">交直流微电网在线状态估计（SE）、潮流分析（LF）、静态安全评估（CA）、未来 24 小时态势预警与氢能热电耦合（EW）、AGC 调度安全审批联动及历史典型日模板库使用指南</p>
+          <p class="doc-sub">交直流微电网在线状态估计（SE）、潮流分析（LF）、静态安全评估（CA）、未来 24 小时态势预警与氢能热电耦合（EW）、AGC 调度安全审批联动、历史典型日模板库、标准 MCP 服务与 DeepSeek AI 助手使用指南</p>
         </div>
 
         <div class="doc-meta-grid">
@@ -599,15 +599,15 @@
           </div>
           <div class="doc-meta-item">
             <span>软件与文档版本</span>
-            <strong>v2.1（标准 A4 出版打印版）</strong>
+            <strong>v2.2（标准 A4 出版打印版 · Python ≥ 3.11）</strong>
           </div>
           <div class="doc-meta-item">
-            <span>核心分析模块</span>
-            <strong>SE · LF · CA · EW · 电-氢-热 CHP · AGC 联动</strong>
+            <span>核心分析与智能模块</span>
+            <strong>SE · LF · CA · EW · CHP · AGC · MCP · AI 助手</strong>
           </div>
           <div class="doc-meta-item">
             <span>内容规模</span>
-            <strong>10 章正文 · 53 张实景截图 · 10 个分步教学</strong>
+            <strong>11 章正文 · 55 张实景截图 · 11 个分步教学</strong>
           </div>
           <div class="doc-meta-item">
             <span>纸张与装订规格</span>
@@ -626,7 +626,7 @@
           <span>本手册按标准 A4 幅面排版，支持双面或单面激光打印并沿左侧装订归档</span>
         </div>
         <div style="text-align:right">
-          <strong>v2.1 · A4 Edition</strong>
+          <strong>v2.2 · A4 Edition</strong>
           <span>全真机实景配图 · 随系统同步维护</span>
         </div>
       </div>
@@ -646,7 +646,8 @@
           <li><a href="#sec-7">第 7 章　静态安全（CA）：提前演练跳闸和暴风雪</a><span>07</span></li>
           <li><a href="#sec-8">第 8 章　态势预警（EW）：往后看 24 小时绿电撑多久</a><span>08</span></li>
           <li><a href="#sec-9">第 9 章　运行历史、系统设置、常用接口与排障</a><span>09</span></li>
-          <li><a href="#sec-10">第 10 章　项目总结与后续方向</a><span>10</span></li>
+          <li><a href="#sec-10">第 10 章　标准 MCP 服务与全站 AI 助手（DeepSeek + Harness）</a><span>10</span></li>
+          <li><a href="#sec-11">第 11 章　项目总结与后续方向</a><span>11</span></li>
         </ul>
         <p class="doc-toc-note">
           <strong>打印与装订提示：</strong>本说明书已按 A4 纵向（210 × 297 mm）预排分页——封面独立成页、目录独立成页、各章均自动另起新页，并在正文页脚自动标注「第 X 页 / 共 Y 页」。在浏览器中按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">P</span> 打印时，建议勾选「背景图形」，纸张选 A4、缩放选「默认（100%）」、页眉页脚选关闭（使用文档内置页眉页码）。
@@ -791,8 +792,11 @@
       <section class="doc-sec" id="sec-3">
         <h2><span class="sec-no">03</span>安装启动与顺手的界面操作</h2>
         <h3>3.1 常用启动命令（复制就能跑）</h3>
-        <p>电脑上装好 <strong>Python 3.11 及以上</strong>（执行 <code>pip install -r requirements.txt</code> 安装 NumPy、SciPy 与 MCP 依赖），在配置文件里指好内核路径（或设环境变量 <code>PAS_KERNEL_ROOT</code>），常用命令就下面 5 条：</p>
-        <pre><code># 1. 首次部署：建表并同步 RTDB 结构定义（反复执行安全，不会清已有数据）
+        <p>电脑上装好 <strong>Python 3.11 及以上</strong>（项目已通过 <code>pyproject.toml</code> 与 <code>requirements.txt</code> 锁定 <code>requires-python = "&gt;=3.11"</code>，执行 <code>pip install -r requirements.txt</code> 即可一键装齐 NumPy、SciPy 与官方 MCP 依赖），在配置文件里指好内核路径（或设环境变量 <code>PAS_KERNEL_ROOT</code>），常用命令如下：</p>
+        <pre><code># 0. 安装依赖（Python 3.11+，推荐在独立虚拟环境 .venv 中运行）
+pip install -r requirements.txt
+
+# 1. 首次部署：建表并同步 RTDB 结构定义（反复执行安全，不会清已有数据）
 python -m pas.cli init-db --config config.example.json --workspace-root D:/codex/workspace --runtime realtime --scenario qinling
 
 # 2. 手工按 SE → LF → CA 顺序完整跑一遍（调试或巡检用）
@@ -801,10 +805,14 @@ python -m pas.cli run-once --config config.example.json
 # 3. 只跑后台定时计算、不开网页（按 Ctrl+C 安全退出）
 python -m pas.cli daemon --config config.example.json
 
-# 4. 启动完整 Web 平台（推荐日常使用，启动后会自动恢复后台定时计算）
+# 4. 启动完整 Web 平台（同端口自动挂载 /mcp、/api/mcp 与全站 AI 助手，推荐日常使用）
 python -m pas.webapp --config config.example.json --workspace-root D:/codex/workspace --runtime realtime --scenario qinling --host 127.0.0.1 --port 8091
 
-# 5. 如果用外部 SQLite 工具改过表结构，跑这条把 RTDB 元数据补齐
+# 5. 如需查看 MCP 42 工具目录或独立启动 Streamable HTTP 网关（端口 8092）
+python -m pas.mcp_server --list-tools
+python -m pas.mcp_server --transport streamable-http --host 127.0.0.1 --port 8092 --base-url http://127.0.0.1:8091
+
+# 6. 如果用外部 SQLite 工具改过表结构，跑这条把 RTDB 元数据补齐
 python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
 
         <h3>3.2 几个每天都会用到的顺手操作</h3>
@@ -813,11 +821,12 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
             <tr><th>功能</th><th>在哪点 / 按什么键</th><th>实际用处</th></tr>
           </thead>
           <tbody>
+            <tr><td><strong>全站 AI 助手弹窗</strong></td><td>顶栏「AI 助手」按钮、右下角浮标或 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">J</span></td><td>在全站任意 36 个页面随时呼出基于 DeepSeek + Agent Harness 的工程智能助手，自动识别当前页面、实时调用 42 个 MCP 工具做巡检/耦合诊断，并对高危写配置/控机操作执行人工强确认门禁。</td></tr>
             <tr><td><strong>左侧栏随心收放</strong></td><td>左栏最上方 3 个小图标、拖右边缘、拖菜单顺序</td><td>嫌左栏占地方可以缩成 56px 图标条或直接隐藏；宽窄能鼠标拖着调（双击恢复默认）；常用模块还能拖到上面，刷新不丢。</td></tr>
             <tr><td><strong>16 套主题 + 中英俄三语</strong></td><td>右上角地球/外观按钮</td><td>大屏黑底看久了刺眼？切「极简明亮」或「护眼暖纸」；夜班值守切「极光仙境」或「精密暗黑」；外方专家来参观一键切英文或俄文。</td></tr>
             <tr><td><strong>改顶栏正中站名</strong></td><td>直接点顶栏正中「南极秦岭站综合能量管理系统」</td><td>换站部署或演示时，不用改代码，弹窗里直接改标题并存库，全站所有页面一起变。</td></tr>
-            <tr><td><strong>点设备名看 360° 档案</strong></td><td>点告警表/越限表里任意蓝字设备名</td><td>不用在 SE、LF、CA 几个页面间来回切，右边直接拉出一个抽屉把这台设备的所有数据摆一块儿。</td></tr>
-            <tr><td><strong>四个高频快捷键</strong></td><td><span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">K</span> / <span class="doc-kbd">F</span> / <span class="doc-kbd">R</span> / <span class="doc-kbd">Esc</span></td><td><code>Ctrl+K</code> 搜任意页面或设备直达；<code>F</code> 一键全屏投大屏/退出；<code>R</code> 刷新当前页；<code>Esc</code> 关闭弹窗或图片预览。</td></tr>
+            <tr><td><strong>点设备名看 360° 档案</strong></td><td>点告警表/越限表或 AI 回复里任意设备名</td><td>不用在 SE、LF、CA 几个页面间来回切，右边直接拉出一个抽屉把这台设备的所有数据摆一块儿。</td></tr>
+            <tr><td><strong>五个高频快捷键</strong></td><td><span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">J</span> / <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">K</span> / <span class="doc-kbd">F</span> / <span class="doc-kbd">R</span> / <span class="doc-kbd">Esc</span></td><td><code>Ctrl+J</code> 呼出/收起 AI 助手；<code>Ctrl+K</code> 搜任意页面或设备直达；<code>F</code> 一键全屏投大屏/退出；<code>R</code> 刷新当前页；<code>Esc</code> 关闭弹窗或图片预览。</td></tr>
           </tbody>
         </table>
       </section>
@@ -1217,7 +1226,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
               <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-8-2.jpg" alt="教学8 步骤2 在线调整周期调度参数"><figcaption>步骤 8-2：在系统设置「调度参数」页签在线调整各模块计算周期与启停开关</figcaption></figure>
             </li>
             <li>
-              新同事入职或要交项目文档时，点左侧最底下的 <strong>软件说明书</strong>（<code>/manual.html</code>）：点 <strong>下载 PDF</strong> 导出能直接打印装订的 A4 矢量图文版，点 <strong>下载 HTML</strong> 导出一个带齐全部 48 张图的单文件网页（没网双击浏览器也能看）。
+              新同事入职或要交项目文档时，点左侧最底下的 <strong>软件说明书</strong>（<code>/manual.html</code>）：点 <strong>下载 PDF</strong> 导出能直接打印装订的 A4 矢量图文版，点 <strong>下载 HTML</strong> 导出一个带齐全部 55 张图的单文件网页（没网双击浏览器也能看）。
               <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-8-3.jpg" alt="教学8 步骤3 在软件说明书页一键下载 PDF 与 HTML"><figcaption>步骤 8-3：在软件说明书页顶栏一键下载 A4 矢量 PDF 或离线单文件 HTML</figcaption></figure>
             </li>
           </ol>
@@ -1241,7 +1250,11 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
             <tr><td><code>GET /api/events?poll=1</code></td><td>极轻量的短连接运行版本号探测，避免占满浏览器 HTTP/1.1 的 6 条并发连接</td></tr>
             <tr><td><code>GET /api/health</code> / <code>GET /api/config</code></td><td>查四库健康、输入源就绪情况与当前场景工作目录</td></tr>
             <tr><td><code>GET /api/report/snapshot</code></td><td>实时生成并下载单文件 HTML 综合快照报告</td></tr>
-            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 53 张图）或 A4 矢量 PDF 版</td></tr>
+            <tr><td><code>POST /mcp</code> / <code>POST /api/mcp</code> / <code>DELETE /mcp</code></td><td>标准 MCP（<code>2025-03-26</code>）Streamable HTTP 端点，支持 <code>initialize / tools / resources / prompts</code> 与会话管理</td></tr>
+            <tr><td><code>GET /api/mcp/info</code></td><td>查询全部 42 个 MCP 工具清单、4 档风险分级统计、6 个只读资源与 3 个运维 Prompt</td></tr>
+            <tr><td><code>GET /api/ai/status</code> / <code>POST /api/ai/config(/test)</code></td><td>查询 AI 助手配置态（密钥脱敏）、保存 DeepSeek 与 Harness 策略、执行连通性探测</td></tr>
+            <tr><td><code>POST /api/ai/chat/stream</code> / <code>/api/ai/approvals/{id}/decide/stream</code></td><td>SSE 实时流式推送思考链、MCP 工具轨迹、高危待审批卡片与 Markdown 正文增量</td></tr>
+            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 55 张图）或 A4 矢量 PDF 版</td></tr>
           </tbody>
         </table>
 
@@ -1275,46 +1288,137 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </table>
       </section>
 
-      <!-- ==================== 第 10 章（新增） ==================== -->
+      <!-- ==================== 第 10 章（新增：标准 MCP 服务与全站 AI 助手） ==================== -->
       <section class="doc-sec" id="sec-10">
-        <h2><span class="sec-no">10</span>项目总结与后续方向</h2>
-
-        <h3>10.1 现阶段落地了什么</h3>
+        <h2><span class="sec-no">10</span>标准 MCP 服务与全站 AI 助手（DeepSeek + Harness）</h2>
         <p>
-          截至当前版本（<code>v2.1</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、也能给工程师做深度排障、控制审批和离线培训的综合在线分析软件：
+          为了让外部 AI 智能体与站内值班人员都能以统一、安全、可审计的方式调用 PAS 在线分析能力，<code>v2.2</code> 新增了符合 <strong>Model Context Protocol（MCP <code>2025-03-26</code>）</strong> 的同端口 Streamable HTTP 服务，并在 Web 全站 36 个页面内置了基于 <strong>DeepSeek + Agent Harness</strong> 的可交互 AI 助手弹窗。
+        </p>
+
+        <h3>10.1 标准 MCP 服务封装（Streamable HTTP · 42 工具 · 安全分级）</h3>
+        <p>
+          PAS Web 启动时自动在同端口挂载标准 Streamable HTTP 端点 <code>POST /mcp</code>（以及便于反向代理统一放行的别名 <code>POST /api/mcp</code>），无需额外起网关进程；同时也支持通过 <code>python -m pas.mcp_server</code> 独立运行 <code>streamable-http</code> / <code>stdio</code> / <code>sse</code>。完整实现 <code>initialize</code>、<code>notifications/initialized</code>、<code>ping</code>、<code>tools/list</code>、<code>tools/call</code>、<code>resources/list</code>、<code>resources/read</code>、<code>prompts/list</code>、<code>prompts/get</code> 及 <code>DELETE /mcp</code> 会话释放。
+        </p>
+        <table>
+          <thead>
+            <tr><th>风险分级徽标</th><th>数量</th><th>官方 <code>ToolAnnotations</code> 特征</th><th>代表工具（统一 <code>pas_&lt;模块&gt;_&lt;动作&gt;</code> 前缀）</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>[只读]</strong></td>
+              <td>20</td>
+              <td><code>readOnlyHint=true</code>，无副作用</td>
+              <td><code>pas_pipeline_status</code>、<code>pas_system_health</code>、<code>pas_se_overview</code>、<code>pas_lf_home</code>、<code>pas_ca_risks</code>、<code>pas_ew_coupling</code>、<code>pas_dispatch_overview</code>、<code>pas_templates_list</code></td>
+            </tr>
+            <tr>
+              <td><strong>[触发计算]</strong></td>
+              <td>7</td>
+              <td><code>readOnlyHint=false, destructiveHint=false</code></td>
+              <td><code>pas_pipeline_trigger</code>、<code>pas_pipeline_run_chain</code>、<code>pas_ew_run</code>、<code>pas_dispatch_generate_drafts</code>、<code>pas_dispatch_create_order</code>、<code>pas_templates_discover</code>、<code>pas_templates_capture_live</code></td>
+            </tr>
+            <tr>
+              <td><strong>[高危·写配置]</strong></td>
+              <td>11</td>
+              <td><code>destructiveHint=true, openWorldHint=false</code></td>
+              <td><code>pas_pipeline_cascade</code>、<code>pas_se_params</code>、<code>pas_lf_params</code>、<code>pas_lf_overrides</code>、<code>pas_ca_params</code>、<code>pas_weather_set</code>、<code>pas_ew_params</code>、<code>pas_templates_replay</code>、<code>pas_templates_restore_live</code></td>
+            </tr>
+            <tr>
+              <td><strong>[高危·控机]</strong></td>
+              <td>4</td>
+              <td><code>destructiveHint=true, openWorldHint=true</code></td>
+              <td><code>pas_dispatch_transition_order</code>（审批/下发）、<code>pas_dispatch_batch_transition</code>（批量审批）、<code>pas_dispatch_update_config</code>（切控机模式）、<code>pas_api_request</code>（仅限 <code>/api/</code>）</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>此外提供 <strong>6 个只读上下文资源</strong>（<code>pas://status/pipeline</code>、<code>pas://status/weather</code>、<code>pas://ew/coupling</code>、<code>pas://dispatch/overview</code>、<code>pas://templates/list</code>、<code>pas://system/health</code>）和 <strong>3 个值班运维 Prompt</strong>（<code>pas_shift_handover</code>、<code>pas_risk_to_dispatch</code>、<code>pas_polar_drill</code>）。外部客户端可直接参考项目根目录 <code>mcp_config.example.json</code> 接入：</p>
+        <pre><code>{
+  "mcpServers": {
+    "pas-online-analysis": {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:8091/mcp",
+      "headers": { "Accept": "application/json, text/event-stream" }
+    }
+  }
+}</code></pre>
+
+        <h3>10.2 全站 AI 助手弹窗（DeepSeek + Agent Harness 执行底座）</h3>
+        <p>
+          点击任意页面顶栏 <strong>「AI 助手 ^J」</strong>、右下角悬浮入口，或按快捷键 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">J</span> 即可呼出 AI 助手弹窗。弹窗完整适配全站 16 套浅色/暗黑/科幻主题与中/英/俄三语，支持<strong>右侧停靠（不遮挡主画布）</strong>、<strong>居中宽屏</strong>一键切换及标题栏鼠标拖拽。
         </p>
         <ul>
-          <li><strong>四级自动级联、落库规范</strong>：全面打通 <code>SE → LF → CA → EW</code> 四大在线分析模块（含 <code>LF→EW</code> 自动级联与后台周期调度），统一以场景工作目录管理只读模型/量测和四库结果，全部计算结果同步回写通用分析表与 42 张标准 <code>dbdef</code> 业务表，并在同一事务里保持 RTDB 内置结构一致。</li>
-          <li><strong>氢能与电-热-冷精细耦合</strong>：只读接通站内真实 <code>schedule.db</code> 与 <code>agc.db</code> 氢能（119.2 kg 储氢罐、电制氢、燃料电池）及柔性电采暖资产，同屏给出纯电储（<code>7.5h</code>）、电-氢联合（<code>16.5h</code>）与电-氢-热 CHP 协同（<code>24.0h</code>）三组维生时长与余热采暖调度建议。</li>
-          <li><strong>AGC / 能量调度安全审批与闭环预留</strong>：支持从 CA/EW 风险一键转控制草案、全流程安全门禁（物理边界 + AGC fail-closed 闭锁拦截 + 可选双人复核）、单条/批量审批签发、在线预览与导出标准 JSON 协议报文（<code>PAS-AGC-SCHEDULE-CTRL-V1</code>），并预留 Webhook 闭环对接通道。</li>
-          <li><strong>多历史典型日模板库与离线演练</strong>：按最新预测批次自动从真实历史库挖掘极昼（743 W/m²）、暴风雪（26.1 m/s）、极寒（-11.2℃）、极夜（0 W/m²）四大极值日，支持当前断面一键沉淀、异日横向对比、加锁载入 EW 离线演练及 JSON 培训包导入导出。</li>
-          <li><strong>标准 A4 打印文档随网站走</strong>：软件说明书直接挂进站点菜单，按 A4 纵向（210×297 mm、左侧 22mm 装订位、自动页眉页码）出版排版，内置 53 张真机截图与 10 个分步教学，随时导出离线 HTML 或 A4 矢量 PDF。</li>
+          <li><strong>DeepSeek 双模型流式推理</strong>：原生对接 DeepSeek OpenAI 兼容流式协议，支持在 <code>deepseek-chat</code>（DeepSeek-V3，高速多步工具调用）与 <code>deepseek-reasoner</code>（DeepSeek-R1，附带可折叠 <code>reasoning_content</code> 深度思考链）间即时切换；支持在弹窗齿轮设置里填写 API Key（存库并全链路脱敏）或通过服务端环境变量 <code>DEEPSEEK_API_KEY</code> 注入，也兼容自定义 OpenAI 网关。</li>
+          <li><strong>页面感知上下文与 42 工具零拷贝直连</strong>：Agent Harness 自动识别操作员当前所在页面（大屏、SE、LF、CA、EW、AGC 调度、典型日模板库）并推送对应高频快捷指令，在进程内零开销调用全部 42 个 MCP 工具，将每次调用的风险徽标、耗时（ms）、入参与 JSON 摘要实时折叠呈现于对话气泡上方。</li>
+          <li><strong>无 Key 离线本地 Harness 兜底</strong>：即使在南极断网或尚未配置 DeepSeek API Key 的场景下，依然可以直接点击快捷指令或输入关键字，由本地 Harness 规则编排自动调用真实 MCP 工具生成全站交接班巡检、24h 电-氢-热维生分析、AGC 队列核查与四库健康体检报告。</li>
+          <li><strong>与主界面真联动</strong>：AI 回复中反引号标注的设备名（如 <code>电化学储能-1</code>）可直接点击弹出右侧 360° 设备档案抽屉；站内链接可直接跳转；AI 执行完写操作或控制草案生成后，自动温和触发当前页面数据刷新。</li>
         </ul>
 
-        <h3>10.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
+        <h3>10.3 高危操作人工审批门禁（Human-in-the-Loop）</h3>
+        <div class="doc-callout warn">
+          <strong>安全底线：</strong>当 DeepSeek 意图调用任意 <code>[高危·写配置]</code>（如改算法参数、切换气象、加锁回放典型日）或 <code>[高危·控机]</code>（如批准/签发 AGC 控制指令、修改闭环策略）工具时，Agent Harness 会<strong>强制暂停执行</strong>，在弹窗中呈现带红色/琥珀边条的高危确认卡片（完整列出目标对象、风险徽标与 JSON 参数），必须由值班员显式点击「确认执行」才真正落地；若点击「拒绝」，Harness 会将拒签结论回传模型，绝不绕过后台 Safety Guard 与 AGC fail-closed 闭锁边界。
+        </div>
+
+        <div class="doc-tutorial">
+          <div class="doc-tutorial-hd">【示例教学 11】3 步用好全站 AI 助手（DeepSeek 配置 → 耦合诊断 → 安全审批）</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>快速配置 DeepSeek 模型，借助 Harness 自动调用工具排查 24h 维生与风险，并在安全门禁保护下协同完成调控。</p>
+          <ol>
+            <li>
+              在运行大屏或任意页面按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">J</span> 呼出 AI 助手弹窗。如需启用 DeepSeek 自主多步推理，点右上角齿轮图标填入 <code>DeepSeek API Key</code>（默认地址 <code>https://api.deepseek.com</code>），选定模型与安全门禁策略后点 <strong>测试连接</strong> 并保存。
+            </li>
+            <li>
+              在对话区点击页面快捷指令 <strong>「24h 氢热电耦合分析」</strong>（或自由输入排查问题），观察顶部折叠轨迹依次完成 <code>pas_ew_coupling</code> / <code>pas_ew_risks</code> 工具调用并流式输出三档维生时长对比表；可点右上角停靠图标切换居中宽屏模式，展开任意工具卡片核对原始 JSON。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/ai-assistant-widescreen-dark.png" alt="教学11 步骤2 AI助手居中宽屏与MCP工具轨迹"><figcaption>步骤 11-1：居中宽屏模式下的 AI 助手弹窗，展示实时 MCP 工具调用轨迹、24h 氢热电分析表与原始 JSON 溯源</figcaption></figure>
+            </li>
+            <li>
+              切换到 <strong>AGC / 调度联动（<code>/dispatch.html</code>）</strong> 或浅色主题后再次打开弹窗，快捷指令会自动切为 AGC 专属任务（核查闭锁队列、风险转调控草案）。若指示 AI 批准或下发高危控制工单，Harness 会自动拦截并弹出高危确认卡，核对参数无误点击「确认执行」后自动回写工单状态并刷新主界面。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/ai-assistant-dispatch-light.png" alt="教学11 步骤3 浅色主题与AGC调度页上下文快捷卡片"><figcaption>步骤 11-2：浅色主题下在 AGC 调度页打开 AI 助手，自动感知页面上下文切换专属快捷指令卡，深浅双主题零穿帮</figcaption></figure>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ==================== 第 11 章 ==================== -->
+      <section class="doc-sec" id="sec-11">
+        <h2><span class="sec-no">11</span>项目总结与后续方向</h2>
+
+        <h3>11.1 现阶段落地了什么</h3>
+        <p>
+          截至当前版本（<code>v2.2</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、对外开放标准 MCP 协议、内置 DeepSeek 智能协同助手，并支持深度排障、控制审批与离线培训的综合在线分析软件：
+        </p>
+        <ul>
+          <li><strong>Python 3.11+ 规范工程化基线</strong>：通过 <code>pyproject.toml</code> 与 <code>requirements.txt</code> 统一锁定 <code>requires-python = "&gt;=3.11"</code>（与混合电力计算内核一致），并在真实 Python 3.11.9 环境下通过全量 45 项核心、MCP 与 AI Harness 自动化测试验证。</li>
+          <li><strong>四级自动级联、落库规范</strong>：全面打通 <code>SE → LF → CA → EW</code> 四大在线分析模块（含 <code>LF→EW</code> 自动级联与后台周期调度），统一以场景工作目录管理只读模型/量测和四库结果，全部计算结果同步回写通用分析表与 42 张标准 <code>dbdef</code> 业务表，并在同一事务里保持 RTDB 内置结构一致。</li>
+          <li><strong>氢能与电-热-冷精细耦合</strong>：只读接通站内真实 <code>schedule.db</code> 与 <code>agc.db</code> 氢能（119.2 kg 储氢罐、电制氢、燃料电池）及柔性电采暖资产，同屏给出纯电储（<code>7.54h</code>）、电-氢联合（<code>17.25h</code>）与电-氢-热 CHP 协同（<code>24.0h</code>）三组维生时长与余热采暖调度建议。</li>
+          <li><strong>AGC / 能量调度安全审批与闭环预留</strong>：支持从 CA/EW 风险一键转控制草案、全流程安全门禁（物理边界 + AGC fail-closed 闭锁拦截 + 可选双人复核）、单条/批量审批签发、在线预览与导出标准 JSON 协议报文（<code>PAS-AGC-SCHEDULE-CTRL-V1</code>），并预留 Webhook 闭环对接通道。</li>
+          <li><strong>多历史典型日模板库与离线演练</strong>：按最新预测批次自动从真实历史库挖掘极昼（743 W/m²）、暴风雪（26.1 m/s）、极寒（-11.2℃）、极夜（0 W/m²）四大极值日，支持当前断面一键沉淀、异日横向对比、加锁载入 EW 离线演练及 JSON 培训包导入导出。</li>
+          <li><strong>标准 Streamable HTTP MCP 服务与全站 AI 助手</strong>：同端口挂载 <code>POST /mcp</code> 与 <code>POST /api/mcp</code> 开放 42 个分模块工具（带 4 档风险标注与 <code>ToolAnnotations</code>）、6 个只读资源与 3 个运维 Prompt；全站 36 页内置基于 DeepSeek + Agent Harness 的 AI 助手弹窗，支持 SSE 流式思考链、工具轨迹溯源、高危动作人工强确认与无 Key 离线兜底。</li>
+          <li><strong>标准 A4 打印文档随网站走</strong>：软件说明书直接挂进站点菜单，按 A4 纵向（210×297 mm、左侧 22mm 装订位、自动页眉页码）出版排版，内置 55 张真机截图与 11 个分步教学，随时导出离线 HTML 或 A4 矢量 PDF。</li>
+        </ul>
+
+        <h3>11.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
         <ol>
           <li><strong>宁可报警提示缺失，也绝不拿假数凑收敛</strong>：无论是 SE 无有效实时量测提示「基态滞后」，还是 EW 预测库缺失拉起红/黄报警横幅并记 <code>WARN/ERROR</code> 日志，系统始终坚持“零造假数据”底线，绝不伪造假曲线误导值班员。</li>
           <li><strong>离线演练必须加锁保护，否则几秒就被后台级联冲掉</strong>：打通 <code>LF→EW</code> 自动级联后，如果值班员正在复盘历史暴风雪模板，后台定时算完一轮 LF 就会顺手把 EW 画面刷回实时数据。为此专门加了 <code>replay_template_id</code> 演练保护锁，演练期自动挡住后台覆盖，点「恢复实时在线」才解锁。</li>
           <li><strong>历史库聚合不能直接 <code>AVG</code> 跨批次混平均，必须按 <code>MAX(run_id)</code> 去重</strong>：预测库里同一个未来时刻会被滚动预测很多次，直接按时刻取平均会把 26.1 m/s 的暴风雪峰值糊平。改成只取每时刻最新批次 <code>MAX(run_id)</code> 后，极端天气原貌才真正还原出来。</li>
-          <li><strong>大库并发优化：短连接探测 + 写失效 TTL 缓存 + inode 级 DDL 缓存</strong>：用 <code>/api/events?poll=1</code> 根治 HTTP/1.1 六连接池卡死；用文件 <code>inode</code> 缓存建表迁移避免重复 <code>PRAGMA</code>（也避开了 Python 连接内存地址复用的隐蔽坑）；剥离双份 <code>*_json</code> 冗余字段并给 <code>/api/pipeline/status</code> 加 2 秒写失效缓存，使大屏热读响应提速超 70%、耦合接口载荷瘦身 60%。</li>
+          <li><strong>大库并发优化与 GB 级健康快检</strong>：用 <code>/api/events?poll=1</code> 根治 HTTP/1.1 六连接池卡死；用文件 <code>inode</code> 缓存建表迁移避免重复 <code>PRAGMA</code>；剥离双份 <code>*_json</code> 冗余字段并给 <code>/api/pipeline/status</code> 加 2 秒写失效缓存；为 <code>pas_system_health</code> 默认启用 <code>lite=1</code> 轻量体检，避免对 4GB+ <code>ca.db</code> 触发全表深检阻塞，实机响应稳定在 60ms 内。</li>
+          <li><strong>AI 控机必须走 Harness 人工门禁 + 后端双锁</strong>：大模型能大幅提升巡检与归因效率，但不能直接越权下发控机指令；通过 Harness 拦截生成确认卡、<code>/api/config</code> 密钥全链路脱敏与后端 Safety Guard 硬拦截，确保“提效不失控”。</li>
         </ol>
 
-        <h3>10.3 下一阶段演进方向</h3>
+        <h3>11.3 下一阶段演进方向</h3>
         <ul>
           <li><strong>实网闭环联调验证</strong>：在现场完成站内 AGC 氢能设备物理边界核定与解闭锁后，通过已预留的 Webhook / 标准 JSON 控制协议开展半自动到受控闭环的现场实网联调。</li>
           <li><strong>站区冷/热管网水力热力精细潮流</strong>：在现有柔性电采暖与燃料电池 CHP 余热平衡模型基础上，进一步叠加站区供暖管道温降、蓄热水箱容积与室内温湿度实测闭环反馈。</li>
-          <li><strong>越冬运维考核与演练评分报告</strong>：基于历史典型日模板库自动记录值班员在离线演练中采取的减载、启氢、启柴发操作序列，自动生成操作复盘评分单便于年度培训归档。</li>
+          <li><strong>越冬运维考核与演练评分报告</strong>：基于历史典型日模板库与 AI 助手审计轨迹，自动记录值班员在离线演练中采取的减载、启氢、启柴发操作序列，生成操作复盘评分单便于年度培训归档。</li>
         </ul>
 
         <div class="doc-callout ok">
-          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护（当前为标准 A4 打印版 <code>v2.1</code>）。点页面右上角 <strong>下载 HTML</strong> 会把全部 53 张实景截图一起打进单个网页文件，拷到没网的电脑上双击即可阅览和打印；点 <strong>下载 PDF</strong> 会直接导出带独立封面、目录与自动页眉页码的 A4 矢量文档，方便双面激光打印装订归档。
+          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护（当前为标准 A4 打印版 <code>v2.2</code>）。点页面右上角 <strong>下载 HTML</strong> 会把全部 55 张实景截图一起打进单个网页文件，拷到没网的电脑上双击即可阅览和打印；点 <strong>下载 PDF</strong> 会直接导出带独立封面、目录与自动页眉页码的 A4 矢量文档，方便双面激光打印装订归档。
         </div>
       </section>
     </div>
 
     <footer class="doc-foot">
       <span>南极秦岭站综合能量管理系统 · PAS 在线分析平台软件使用说明书</span>
-      <span>版本 v2.1 (A4) · 10 章正文 · 53 张真机操作截图 · 10 个分步图解示例教学</span>
+      <span>版本 v2.2 (A4) · 11 章正文 · 55 张真机操作截图 · 11 个分步图解示例教学</span>
     </footer>
   </article>
 </body>
