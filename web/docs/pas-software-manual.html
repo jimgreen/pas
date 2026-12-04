@@ -489,7 +489,16 @@
     .doc-tutorial ol { margin: 5px 0 6px; }
     .doc-tutorial li { margin: 4px 0; }
     .doc-tutorial .doc-tut-goal { margin: 0 0 7px; font-size: 9.3pt; color: #14532d; }
+    img {
+      max-width: 100%;
+      height: auto;
+      box-sizing: border-box;
+    }
     figure.doc-shot {
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
       margin: 10px 0 13px;
       padding: 6px;
       border: 1px solid var(--doc-border);
@@ -499,28 +508,58 @@
     }
     figure.doc-shot img {
       display: block;
-      width: 100%;
-      max-height: 98mm;
+      width: auto;
+      max-width: 100% !important;
+      max-height: 92mm;
       object-fit: contain;
       height: auto;
       border-radius: 2px;
       border: 1px solid #cbd5e1;
       margin: 0 auto;
+      box-sizing: border-box;
     }
     figure.doc-shot figcaption {
       margin-top: 5px;
       font-size: 8.8pt;
       color: var(--doc-muted);
       font-weight: 600;
+      word-break: break-word;
     }
     figure.doc-shot.doc-step-shot {
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
       margin: 6px 0 10px;
       padding: 5px;
       background: #ffffff;
       border-radius: 4px;
     }
-    figure.doc-shot.doc-step-shot img { max-height: 86mm; }
+    figure.doc-shot.doc-step-shot img {
+      width: auto;
+      max-width: 100% !important;
+      max-height: 78mm;
+      height: auto;
+    }
     figure.doc-shot.doc-step-shot figcaption { margin-top: 4px; font-size: 8.5pt; }
+    .doc-shot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 10px 0 14px;
+      width: 100%;
+      max-width: 100%;
+    }
+    .doc-shot-grid figure.doc-shot {
+      margin: 0;
+      min-width: 0;
+      padding: 5px;
+    }
+    .doc-shot-grid figure.doc-shot img {
+      max-height: 54mm;
+    }
+    .doc-shot-grid figure.doc-shot figcaption {
+      font-size: 8.2pt;
+    }
     .doc-formula-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -690,9 +729,33 @@
       }
       .doc-tutorial { break-inside: auto; page-break-inside: auto; }
       .doc-tutorial li { break-inside: avoid; page-break-inside: avoid; }
-      figure.doc-shot { padding: 4px; margin: 7px 0 9px; }
-      figure.doc-shot img { max-height: 92mm; width: auto; max-width: 100%; }
-      figure.doc-shot.doc-step-shot img { max-height: 80mm; }
+      figure.doc-shot {
+        width: 100% !important;
+        max-width: 100% !important;
+        overflow: hidden;
+        padding: 4px;
+        margin: 7px 0 9px;
+      }
+      figure.doc-shot img {
+        width: auto !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 86mm;
+        object-fit: contain;
+      }
+      figure.doc-shot.doc-step-shot img {
+        width: auto !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 74mm;
+      }
+      .doc-shot-grid {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .doc-shot-grid figure.doc-shot img {
+        max-height: 50mm;
+      }
       .doc-foot { padding: 10px 0 0; margin-top: 14px; background: transparent; }
       .doc-cover::before, .doc-cover-badge, h2 .sec-no, .toc-l1 .toc-no, .doc-callout, .doc-tutorial, th, pre, .doc-meta-item {
         -webkit-print-color-adjust: exact;
@@ -749,7 +812,7 @@
           </div>
           <div class="doc-meta-item">
             <span>内容规模</span>
-            <strong>11 章正文 · 55 张实景截图 · 11 个分步教学</strong>
+            <strong>11 章正文 · 64 张实景截图 · 11 个分步教学</strong>
           </div>
           <div class="doc-meta-item">
             <span>纸张与装订规格</span>
@@ -932,7 +995,7 @@
               <li class="toc-l2">
                 <div class="toc-l2-row"><a href="#sec-10-3">10.3 多人高并发独立交互（≥ 50 人零冲突）与高危人工审批门禁</a></div>
                 <ul class="toc-sub3">
-                  <li class="toc-l3 is-tut"><a href="#tut-11">【示例教学 11】3 步用好全站 AI 工作台（缩放与分屏 → 排队/插入/删历史 → 主题同步与审批）</a></li>
+                  <li class="toc-l3 is-tut"><a href="#tut-11">【示例教学 11】5 步玩转全站 AI 工作台（工位与设置 → 分屏/结果页 → 排队与插入 → 删历史 → 换肤与审批）</a></li>
                 </ul>
               </li>
             </ul>
@@ -1132,6 +1195,24 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
             <tr><td><strong>高频快捷键组合</strong></td><td><span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">Shift</span>+<span class="doc-kbd">K</span> / <span class="doc-kbd">Alt</span>+<span class="doc-kbd">←/→</span> / <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">K</span> / <span class="doc-kbd">F</span> / <span class="doc-kbd">Esc</span></td><td><code>Ctrl+Shift+K</code> 呼出 AI 工作台；<code>Alt+←/→</code> 翻阅历史结果页；<code>Ctrl+K</code> 搜任意页面或设备直达；<code>F</code> 一键全屏投大屏；<code>Esc</code> 逐层关闭全屏/设置/弹窗。</td></tr>
           </tbody>
         </table>
+        <div class="doc-shot-grid">
+          <figure class="doc-shot">
+            <img src="manual-shots/op-3-2-theme-lang.png" alt="顶栏16套主题预设与中英俄三语即时切换浮层">
+            <figcaption>操作实景 3-1：点击顶栏外观图标即时切换中/英/俄三语与 16 套主题预设</figcaption>
+          </figure>
+          <figure class="doc-shot">
+            <img src="manual-shots/op-3-2-branding.png" alt="顶栏正中自定义站名与徽标设置弹窗">
+            <figcaption>操作实景 3-2：点击顶栏正中站名打开「顶栏主标题定制」弹窗并持久存库</figcaption>
+          </figure>
+          <figure class="doc-shot">
+            <img src="manual-shots/op-3-2-cmdk.png" alt="Ctrl+K全站命令面板快速搜索页面与设备360度档案">
+            <figcaption>操作实景 3-3：按 Ctrl+K 呼出全局快搜面板，输入关键词直达页面或设备 360° 档案</figcaption>
+          </figure>
+          <figure class="doc-shot">
+            <img src="manual-shots/op-3-2-sidebar-rail.png" alt="左侧导航栏折叠为56px紧凑图标条扩大主画布">
+            <figcaption>操作实景 3-4：点击左侧栏顶部折叠按钮切换为 56px 图标条，释放更多画布面积</figcaption>
+          </figure>
+        </div>
       </section>
 
       <!-- ==================== 第 4 章 ==================== -->
@@ -1498,6 +1579,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
             </li>
             <li>
               点右上角 <strong>一键载入 EW 离线演练</strong>，系统会立刻用该典型日的 96 点曲线跑完一整套电-氢-热与 N-1 演练，并自动开启<strong>演练保护锁</strong>（后台定时调度和 <code>LF→EW</code> 级联在此期间不会覆盖你的演练画面）；此时点击右下角的快捷链接即可跳转「态势推演」「电-氢-热维生」或「调度联动」继续演练。演练结束后，点顶栏 <strong>恢复实时在线</strong> 即可自动解锁并切回秦岭站实时预测源。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-10-2-replay-lock.png" alt="教学10 步骤2 载入典型日后EW主画面顶部的离线演练保护锁横幅与恢复实时在线按钮"><figcaption>步骤 10-2：载入典型日后 EW 主画面顶部自动亮起「离线典型日演练模式」保护锁横幅，演练完成点右上角「恢复实时在线」解锁</figcaption></figure>
             </li>
           </ol>
         </div>
@@ -1559,7 +1641,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
             <tr><td><code>POST /api/ai/chat/stream</code> / <code>/api/ai/approvals/{id}/decide/stream</code></td><td>按工位隔离的 SSE 流式接口，实时推送思考链、MCP 工具轨迹、进度、<code>steer_applied</code> 与高危审批卡</td></tr>
             <tr><td><code>GET/DELETE /api/ai/commands</code> / <code>POST /api/ai/commands/delete</code></td><td>按工位独立查询、关键词/状态检索、单条删除、批量删除与清空历史指令（硬保护运行中指令不可删除）</td></tr>
             <tr><td><code>POST /api/ai/runs/{run_id}/steer</code> / <code>.../cancel</code></td><td>向当前工位运行中的任务实时插入补充/修正指令（Steer）或安全中止执行（Cancel），严格拦截跨用户越权</td></tr>
-            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 55 张图）或 A4 矢量 PDF 版</td></tr>
+            <tr><td><code>GET /api/manual/download?format=html|pdf</code></td><td>下载本说明书的离线 HTML 版（已内联全部 64 张图）或 A4 矢量 PDF 版</td></tr>
           </tbody>
         </table>
 
@@ -1668,19 +1750,37 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </div>
 
         <div class="doc-tutorial">
-          <div class="doc-tutorial-hd" id="tut-11">【示例教学 11】3 步用好全站 AI 工作台（缩放与分屏 → 排队/插入/删历史 → 主题同步与审批）</div>
-          <p class="doc-tut-goal"><strong>学完能做什么：</strong>在宽屏分屏下边盯执行轨迹边读结果报告，掌握指令排队、运行中插入、历史检索删除以及高危控机安全审批。</p>
+          <div class="doc-tutorial-hd" id="tut-11">【示例教学 11】5 步玩转全站 AI 工作台（工位与设置 → 分屏/结果页 → 排队与插入 → 删历史 → 换肤与审批）</div>
+          <p class="doc-tut-goal"><strong>学完能做什么：</strong>在多人并发隔离下完成模型/工位配置、宽屏分屏与独立结果直览、指令排队与运行中插入、历史检索删除及主画面主题实时同步。</p>
           <ol>
             <li>
-              在运行大屏或任意页面点击 <strong>「AI 助手」</strong>（或按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">Shift</span>+<span class="doc-kbd">K</span>）呼出 AI 工作台。按需拖拽四边/四角调节窗口大小；点右上角齿轮可填入 <code>DeepSeek API Key</code>、查看实时并发数（<code>0/100</code>）或切换独立工位 <code>Client ID</code>。
+              <strong>呼出工作台、调节尺寸与配置工位/模型：</strong>在运行大屏或任意页面点击 <strong>「AI 助手」</strong>（或按 <span class="doc-kbd">Ctrl</span>+<span class="doc-kbd">Shift</span>+<span class="doc-kbd">K</span>）呼出 AI 工作台，可自由拖拽四边/四角调整尺寸；点顶栏右上角齿轮 <code>⚙</code> 打开设置面板，查看或切换当前独立工位 <code>Client ID</code>（多人隔离键），按需填入 <code>DeepSeek API Key</code>、选定推理模型与安全门禁策略并点 <strong>测试连接</strong> 保存。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-11-1-settings.png" alt="教学11 步骤1 AI工作台齿轮设置面板与多用户独立工位Client ID配置"><figcaption>步骤 11-1：AI 工作台齿轮设置面板，展示独立工位 Client ID 换新/切换、DeepSeek API Key、模型、安全门禁与测试连接</figcaption></figure>
             </li>
             <li>
-              发送「巡检氢能与热电耦合维生时长」与「查询全站流水线状态」，在顶部页签切至 <strong>「分屏」</strong>，即可同时浏览左侧历史指令、中间工具步骤卡片与右侧独立结果报告；执行期间继续输入会自动进入底部「等候序列」排队，点 <strong>「插入当前」</strong> 可实时修正当前任务；悬停历史项点 <code>✕</code> 或右键可弹出主题化模态确认框安全删除单条/筛选/全部历史。
-              <figure class="doc-shot doc-step-shot"><img src="manual-shots/ai-assistant-widescreen-dark.png" alt="教学11 步骤2 深色主题下AI工作台三栏分屏与独立结果页"><figcaption>步骤 11-1：极光仙境深色主题下的新版 AI 工作台三栏分屏视图，展示左侧历史指令检索、中间步骤流与右侧纯净结果报告及并发/工位状态</figcaption></figure>
+              <strong>发送指令、三栏分屏与独立「结果」直览页翻页：</strong>发送「巡检氢能与热电耦合维生时长」与「分析极地典型日模板库清单」，在顶部页签切至 <strong>「分屏」</strong> 即可同屏查看左侧历史指令、中间工具步骤卡片与右侧结果报告；切至 <strong>「结果」</strong> 页签则进入纯净全视口报告阅读页，支持 <code>1 / 2</code> 上下一份翻页（<span class="doc-kbd">Alt</span>+<span class="doc-kbd">←/→</span>）、复制、下载、打印/另存 PDF 与全屏。
+              <div class="doc-shot-grid">
+                <figure class="doc-shot">
+                  <img src="manual-shots/ai-assistant-widescreen-dark.png" alt="教学11 步骤2A 深色主题下AI工作台三栏分屏视图">
+                  <figcaption>步骤 11-2A：宽屏「分屏」三栏视图（左侧历史指令 + 中间工具步骤 + 右侧结果报告）</figcaption>
+                </figure>
+                <figure class="doc-shot">
+                  <img src="manual-shots/tut-11-2-result-view.png" alt="教学11 步骤2B AI工作台独立结果直览页与翻页工具栏">
+                  <figcaption>步骤 11-2B：独立「结果」直览页，纯净呈现报告表格与翻页/下载/打印/全屏工具栏</figcaption>
+                </figure>
+              </div>
             </li>
             <li>
-              在顶栏切换主画面为 <strong>「极简明亮」</strong> 浅色主题，AI 工作台外框、历史侧栏、步骤卡片与结果页立即实时跟随换肤且对比度清晰；若请求批准或下发高危调度工单，Harness 将自动拦截生成待确认卡片，核对参数无误后点击「确认执行」完成安全闭环。
-              <figure class="doc-shot doc-step-shot"><img src="manual-shots/ai-assistant-dispatch-light.png" alt="教学11 步骤3 浅色主题实时跟随同步效果"><figcaption>步骤 11-2：主画面切换至极简明亮浅色主题后，AI 工作台与历史侧栏、步骤卡片及独立结果页 100% 实时跟随换肤</figcaption></figure>
+              <strong>指令排队（等候序列）、运行中「插入当前」与「中止」：</strong>在较耗时指令（如「查询全站流水线状态」）执行期间继续发送多条新指令，它们会自动进入底部可折叠 <strong>「⏳ 等候序列」</strong> 托盘；每条排队项均支持拖拽/上下移排序、撤回输入框编辑、删除或点 <strong>「插入当前」</strong> 实时注入当前推理流程，底部随时可点红色 <strong>「中止」</strong> 安全打断执行。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-11-4-queue-steer.png" alt="教学11 步骤3 AI工作台执行中底部等候序列排队托盘与插入当前/中止操作栏"><figcaption>步骤 11-3：任务执行中连续发送新指令自动进入底部「等候序列 (2)」，支持排序、撤回编辑、删除、实时「插入当前」与「中止」</figcaption></figure>
+            </li>
+            <li>
+              <strong>历史指令检索过滤与安全删除（模态二次确认）：</strong>在左侧历史指令栏输入关键词或按时间/状态筛选，悬停目标条目点击删除 <code>✕</code>（或右键调出批量删当前筛选/清空历史菜单），弹出主题化模态二次确认框（默认聚焦「取消」防误操作，运行中指令受保护置灰禁删），点「确认删除」同步清理后端历史。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/tut-11-3-delete-confirm.png" alt="教学11 步骤4 历史指令删除触发的主题化模态二次确认弹窗"><figcaption>步骤 11-4：点击左侧历史删除按钮弹出主题化模态二次确认框，默认聚焦取消项、运行中指令自动禁删</figcaption></figure>
+            </li>
+            <li>
+              <strong>主画面深浅主题 100% 同步换肤与高危审批门禁：</strong>在顶栏将主画面切换为 <strong>「极简明亮」</strong> 浅色主题，AI 工作台外框、历史侧栏、步骤卡片与独立结果页立即跟随换肤且对比度清晰；若要求 AI 批准或下发高危调度工单，Harness 将自动拦截生成高危确认卡片，仅限本人核对参数后点击「确认执行」方可落地。
+              <figure class="doc-shot doc-step-shot"><img src="manual-shots/ai-assistant-dispatch-light.png" alt="教学11 步骤5 浅色主题实时跟随同步效果"><figcaption>步骤 11-5：主画面切换至极简明亮浅色主题后，AI 工作台与历史侧栏、步骤卡片及独立结果页 100% 实时跟随换肤</figcaption></figure>
             </li>
           </ol>
         </div>
@@ -1701,7 +1801,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>AGC / 能量调度安全审批与闭环预留</strong>：支持从 CA/EW 风险一键转控制草案、全流程安全门禁（物理边界 + AGC fail-closed 闭锁拦截 + 可选双人复核）、单条/批量审批签发、在线预览与导出标准 JSON 协议报文（<code>PAS-AGC-SCHEDULE-CTRL-V1</code>），并预留 Webhook 闭环对接通道。</li>
           <li><strong>多历史典型日模板库与离线演练</strong>：按最新预测批次自动从真实历史库挖掘极昼（743 W/m²）、暴风雪（26.1 m/s）、极寒（-11.2℃）、极夜（0 W/m²）四大极值日，支持当前断面一键沉淀、异日横向对比、加锁载入 EW 离线演练及 JSON 培训包导入导出。</li>
           <li><strong>标准 Streamable HTTP MCP 服务与多人高并发 AI 工作台</strong>：同端口挂载 <code>POST /mcp</code> 与 <code>POST /api/mcp</code> 开放 42 个分模块工具（带 4 档风险标注与 <code>ToolAnnotations</code>）、6 个只读资源与 3 个运维 Prompt；全站 36 页内置基于 DeepSeek + Agent Harness 的 AI 工作台，支持四边缩放、16 套主题与 iframe 同步、历史指令检索/删除、日志/结果/分屏三视图、排队/运行中插入（Steer）/中止及 50~100 人独立并发隔离。</li>
-          <li><strong>标准 A4 打印文档随网站走</strong>：软件说明书直接挂进站点菜单，按 A4 纵向（210×297 mm、左侧 22mm 装订位、自动页眉页码）出版排版，内置 55 张真机截图与 11 个分步教学，随时导出离线 HTML 或 A4 矢量 PDF。</li>
+          <li><strong>标准 A4 打印文档随网站走</strong>：软件说明书直接挂进站点菜单，按 A4 纵向（210×297 mm、左侧 22mm 装订位、自动页眉页码）出版排版，内置 64 张真机截图与 11 个分步教学（每一项操作步骤均配实景截图且严格防超宽约束），随时导出离线 HTML 或 A4 矢量 PDF。</li>
         </ul>
 
         <h3 id="sec-11-2">11.2 开发与现场打磨中踩过的几个实坑（工程经验）</h3>
@@ -1721,14 +1821,14 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
         </ul>
 
         <div class="doc-callout ok">
-          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护（当前为标准 A4 打印版 <code>v2.3</code>）。点页面右上角 <strong>下载 HTML</strong> 会把全部 55 张实景截图一起打进单个网页文件，拷到没网的电脑上双击即可阅览和打印；点 <strong>下载 PDF</strong> 会直接导出带独立封面、目录与自动页眉页码的 A4 矢量文档，方便双面激光打印装订归档。
+          <strong>使用与归档提醒：</strong>本说明书与软件本体同步维护（当前为标准 A4 打印版 <code>v2.3</code>）。点页面右上角 <strong>下载 HTML</strong> 会把全部 64 张实景截图一起打进单个网页文件，拷到没网的电脑上双击即可阅览和打印；点 <strong>下载 PDF</strong> 会直接导出带独立封面、三级目录与自动页眉页码的 A4 矢量文档，方便双面激光打印装订归档。
         </div>
       </section>
     </div>
 
     <footer class="doc-foot">
       <span>南极秦岭站综合能量管理系统 · PAS 在线分析平台软件使用说明书</span>
-      <span>版本 v2.3 (A4) · 11 章正文 · 55 张真机操作截图 · 11 个分步图解示例教学</span>
+      <span>版本 v2.3 (A4) · 11 章正文 · 64 张真机操作截图 · 11 个分步图解示例教学</span>
     </footer>
   </article>
 </body>
