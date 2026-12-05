@@ -393,3 +393,39 @@ def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
         server.shutdown()
         server.server_close()
         repo.close()
+
+
+def test_mcp_ca_lf_se_recent_runs_use_covering_index(tmp_path: Path):
+    """回归断言：CA/LF/SE 最近运行查询必须命中 idx_calculation_run_task_time，绝不退化为临时 B-Tree 全表排序。"""
+    repo = Repository(tmp_path / "perf.db")
+    repo.initialize()
+    try:
+        conn = repo._connection()
+        for task, join_tbl in (("ca", "ca_statistics"), ("lf", "lf_statistics")):
+            plan = [
+                row[3]
+                for row in conn.execute(
+                    f"""EXPLAIN QUERY PLAN
+                        SELECT r.run_id FROM calculation_run r
+                        LEFT JOIN {join_tbl} s ON s.run_id = r.run_id
+                        WHERE r.task_type = ?
+                        ORDER BY r.started_at DESC, r.run_id DESC LIMIT 30""",
+                    (task,),
+                )
+            ]
+            joined = " | ".join(plan)
+            assert "idx_calculation_run_task_time" in joined, f"{task} plan missed index: {joined}"
+            assert "USE TEMP B-TREE FOR ORDER BY" not in joined, f"{task} regressed to temp B-tree sort: {joined}"
+
+        se_plan = " | ".join(
+            row[3]
+            for row in conn.execute(
+                """EXPLAIN QUERY PLAN
+                   SELECT run_id, status, started_at FROM calculation_run
+                   WHERE task_type = 'se' ORDER BY started_at DESC, run_id DESC LIMIT 1200"""
+            )
+        )
+        assert "idx_calculation_run_task_time" in se_plan
+        assert "USE TEMP B-TREE FOR ORDER BY" not in se_plan
+    finally:
+        repo.close()

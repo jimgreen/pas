@@ -1795,7 +1795,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           截至当前版本（<code>v2.3</code>），PAS 在线分析平台已经从最初的“后台定时算例脚本”，完整成长为一套能够直接上南极秦岭站值班大屏、对外开放标准 MCP 协议、内置支持 50~100 人独立高并发交互的 DeepSeek AI 工作台，并支持深度排障、控制审批与离线培训的综合在线分析软件：
         </p>
         <ul>
-          <li><strong>Python 3.11+ 规范工程化基线</strong>：通过 <code>pyproject.toml</code> 与 <code>requirements.txt</code> 统一锁定 <code>requires-python = "&gt;=3.11"</code>（与混合电力计算内核一致），并在真实 Python 3.11.9 环境下通过全量 48 项核心、MCP、AI 工作台及 55 人 HTTP SSE 并发隔离压测验证。</li>
+          <li><strong>Python 3.11+ 规范工程化基线</strong>：通过 <code>pyproject.toml</code> 与 <code>requirements.txt</code> 统一锁定 <code>requires-python = "&gt;=3.11"</code>（与混合电力计算内核一致），并在真实 Python 3.11.9 环境下通过全量 49 项核心、MCP（含执行计划索引防退化断言）、AI 工作台及 55 人 HTTP SSE 并发隔离压测验证。</li>
           <li><strong>四级自动级联、落库规范</strong>：全面打通 <code>SE → LF → CA → EW</code> 四大在线分析模块（含 <code>LF→EW</code> 自动级联与后台周期调度），统一以场景工作目录管理只读模型/量测和四库结果，全部计算结果同步回写通用分析表与 42 张标准 <code>dbdef</code> 业务表，并在同一事务里保持 RTDB 内置结构一致。</li>
           <li><strong>氢能与电-热-冷精细耦合</strong>：只读接通站内真实 <code>schedule.db</code> 与 <code>agc.db</code> 氢能（119.2 kg 储氢罐、电制氢、燃料电池）及柔性电采暖资产，同屏给出纯电储（<code>7.54h</code>）、电-氢联合（<code>17.25h</code>）与电-氢-热 CHP 协同（<code>24.0h</code>）三组维生时长与余热采暖调度建议。</li>
           <li><strong>AGC / 能量调度安全审批与闭环预留</strong>：支持从 CA/EW 风险一键转控制草案、全流程安全门禁（物理边界 + AGC fail-closed 闭锁拦截 + 可选双人复核）、单条/批量审批签发、在线预览与导出标准 JSON 协议报文（<code>PAS-AGC-SCHEDULE-CTRL-V1</code>），并预留 Webhook 闭环对接通道。</li>
@@ -1809,7 +1809,7 @@ python -m pas.cli sync-rtdb-schema --config config.example.json</code></pre>
           <li><strong>宁可报警提示缺失，也绝不拿假数凑收敛</strong>：无论是 SE 无有效实时量测提示「基态滞后」，还是 EW 预测库缺失拉起红/黄报警横幅并记 <code>WARN/ERROR</code> 日志，系统始终坚持“零造假数据”底线，绝不伪造假曲线误导值班员。</li>
           <li><strong>离线演练必须加锁保护，否则几秒就被后台级联冲掉</strong>：打通 <code>LF→EW</code> 自动级联后，如果值班员正在复盘历史暴风雪模板，后台定时算完一轮 LF 就会顺手把 EW 画面刷回实时数据。为此专门加了 <code>replay_template_id</code> 演练保护锁，演练期自动挡住后台覆盖，点「恢复实时在线」才解锁。</li>
           <li><strong>历史库聚合不能直接 <code>AVG</code> 跨批次混平均，必须按 <code>MAX(run_id)</code> 去重</strong>：预测库里同一个未来时刻会被滚动预测很多次，直接按时刻取平均会把 26.1 m/s 的暴风雪峰值糊平。改成只取每时刻最新批次 <code>MAX(run_id)</code> 后，极端天气原貌才真正还原出来。</li>
-          <li><strong>大库并发优化与 GB 级健康快检</strong>：用 <code>/api/events?poll=1</code> 根治 HTTP/1.1 六连接池卡死；用文件 <code>inode</code> 缓存建表迁移避免重复 <code>PRAGMA</code>；剥离双份 <code>*_json</code> 冗余字段并给 <code>/api/pipeline/status</code> 加 2 秒写失效缓存；为 <code>pas_system_health</code> 默认启用 <code>lite=1</code> 轻量体检，避免对 4GB+ <code>ca.db</code> 触发全表深检阻塞，实机响应稳定在 60ms 内。</li>
+          <li><strong>大库索引命中、MCP 毫秒级提速与 GB 级健康快检</strong>：用 <code>/api/events?poll=1</code> 根治 HTTP/1.1 六连接池卡死；修正 <code>ca_home_summary</code> / <code>lf_home_summary</code> / <code>se_overview</code> 中 <code>calculation_run</code> 排序为 <code>ORDER BY started_at DESC, run_id DESC</code> 命中复合索引 <code>idx_calculation_run_task_time</code>，将 5.27 GB <code>ca.db</code> 单条 <code>34.3 s</code> 全表临时排序与锁阻塞压降至 <code>0.17 ms</code>；配合 MCP <code>PasStreamableHttpHandler</code> 工具元数据缓存与零 EventLoop 同步直调、AI 写操作免误清流水线缓存，以及 <code>pas_system_health</code> 默认 <code>lite=1</code> 轻量快检，全站高频 MCP 工具实机响应从 10~60 s 超时全面压进 <strong>2~45 ms</strong>。</li>
           <li><strong>50+ 人并发 AI 交互必须隔离分桶 + 同步直调 + 调大监听队列</strong>：Python 标准 <code>TCPServer</code> 默认监听队列仅 <code>5</code>，且 Windows 下多线程高频新建 <code>ProactorEventLoop</code> 会消耗大量 socketpair 句柄；通过提升 <code>request_queue_size = 128</code>、按 <code>client_id</code> 细粒度锁隔离持久化、缓存 MCP 工具元数据并同步直调 42 个工具，再辅以 Harness 人工门禁与后端 Safety Guard 硬拦截，最终做到 55 并发 HTTP SSE 压测 3 秒内 100% 零冲突通过。</li>
         </ol>
 

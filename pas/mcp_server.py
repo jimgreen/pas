@@ -959,6 +959,20 @@ class PasStreamableHttpHandler:
         self.mcp = create_pas_mcp_server(web_app=web_app)
         self._lock = threading.Lock()
         self._sessions: dict[str, float] = {}
+        # 预构建只读工具表与 tools/list 缓存，避免每次调用反复反射 Pydantic Schema
+        self._tools_by_name: dict[str, Any] = {}
+        self._cached_tools_list: list[dict[str, Any]] = []
+        for t in self.mcp._tool_manager.list_tools():
+            self._tools_by_name[t.name] = t
+            meta = _classify_tool_risk(t.name, t.annotations)
+            self._cached_tools_list.append(
+                {
+                    "name": t.name,
+                    "description": t.description or "",
+                    "inputSchema": t.parameters or {"type": "object", "properties": {}},
+                    "annotations": meta["annotations"],
+                }
+            )
 
     def _prune_sessions(self) -> None:
         now = time.monotonic()
@@ -1035,17 +1049,7 @@ class PasStreamableHttpHandler:
                 return {"jsonrpc": "2.0", "id": req_id, "result": {}}, session_id
 
             if method == "tools/list":
-                tools_out = []
-                for t in self.mcp._tool_manager.list_tools():
-                    meta = _classify_tool_risk(t.name, t.annotations)
-                    item: dict[str, Any] = {
-                        "name": t.name,
-                        "description": t.description or "",
-                        "inputSchema": t.parameters or {"type": "object", "properties": {}},
-                        "annotations": meta["annotations"],
-                    }
-                    tools_out.append(item)
-                return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": tools_out}}, session_id
+                return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": self._cached_tools_list}}, session_id
 
             if method == "tools/call":
                 tool_name = str(params.get("name") or "").strip()
@@ -1054,9 +1058,33 @@ class PasStreamableHttpHandler:
                     return self._jsonrpc_error(req_id, -32602, "Missing required parameter: name"), session_id
                 if not isinstance(arguments, dict):
                     return self._jsonrpc_error(req_id, -32602, "arguments must be an object"), session_id
-                known = {t.name for t in self.mcp._tool_manager.list_tools()}
-                if tool_name not in known:
+                tool_obj = self._tools_by_name.get(tool_name)
+                if tool_obj is None:
                     return self._jsonrpc_error(req_id, -32602, f"Unknown tool: {tool_name}"), session_id
+
+                # 快路径：同步 MCP 工具直接做参数校验并同步执行，避免每次在 Windows 上建/拆 ProactorEventLoop
+                if not getattr(tool_obj, "is_async", True) and callable(getattr(tool_obj, "fn", None)):
+                    fn_meta = getattr(tool_obj, "fn_metadata", None)
+                    arg_model = getattr(fn_meta, "arg_model", None) if fn_meta is not None else None
+                    if arg_model is not None:
+                        validated = arg_model.model_validate(arguments)
+                        call_kwargs = {
+                            k: getattr(validated, k)
+                            for k in getattr(arg_model, "model_fields", {}).keys()
+                        }
+                        out = tool_obj.fn(**call_kwargs)
+                    else:
+                        out = tool_obj.fn(**arguments)
+                    structured = out if isinstance(out, dict) else {"result": out}
+                    content_list = [{"type": "text", "text": _dump_json(structured)}]
+                    is_err = bool(isinstance(structured, dict) and structured.get("ok") is False)
+                    result_body: dict[str, Any] = {
+                        "content": content_list,
+                        "isError": is_err,
+                        "structuredContent": structured,
+                    }
+                    return {"jsonrpc": "2.0", "id": req_id, "result": result_body}, session_id
+
                 raw = self._run_coro(self.mcp.call_tool(tool_name, arguments))
                 structured: Any = None
                 if isinstance(raw, tuple) and len(raw) == 2:
@@ -1073,7 +1101,7 @@ class PasStreamableHttpHandler:
                 if not content_list and structured is not None:
                     content_list.append({"type": "text", "text": _dump_json(structured)})
                 is_err = bool(isinstance(structured, dict) and structured.get("ok") is False)
-                result_body: dict[str, Any] = {"content": content_list, "isError": is_err}
+                result_body = {"content": content_list, "isError": is_err}
                 if isinstance(structured, dict):
                     result_body["structuredContent"] = structured
                 return {"jsonrpc": "2.0", "id": req_id, "result": result_body}, session_id

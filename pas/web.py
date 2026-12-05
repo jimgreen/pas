@@ -2399,14 +2399,15 @@ class PasWebApp:
         return {"ok": False, "error": "not_found"}
 
     def api_post(self, path: str, payload: dict[str, Any] | None = None, *, client_id: str | None = None) -> dict[str, Any]:
-        self._invalidate_pipeline_cache()
+        parsed_post_path = urlparse(path)
+        post_query = parse_qs(parsed_post_path.query)
+        clean_post_path = parsed_post_path.path
+        if not clean_post_path.startswith("/api/ai/"):
+            self._invalidate_pipeline_cache()
         if payload is None:
             payload = {}
         if not isinstance(payload, dict):
             return {"ok": False, "error": "payload_must_be_object"}
-        parsed_post_path = urlparse(path)
-        post_query = parse_qs(parsed_post_path.query)
-        clean_post_path = parsed_post_path.path
         if path in {"/api/se/params", "/api/se/params/reset"}:
             try:
                 se_repo = self._se_repo()

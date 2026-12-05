@@ -655,10 +655,10 @@ class Repository:
             daily_points = []
             daily_is_today = True
 
-        # 当日总运行次数（包含成功与失败，真实反映调度执行频次）
+        # 当日总运行次数（包含成功与失败，真实反映调度执行频次；按 started_at DESC, run_id DESC 命中覆盖索引避免全表排序）
         run_rows = self._rows(
             """SELECT run_id, status, started_at FROM calculation_run
-               WHERE task_type = 'se' ORDER BY run_id DESC LIMIT 1200"""
+               WHERE task_type = 'se' ORDER BY started_at DESC, run_id DESC LIMIT 1200"""
         )
         today_total_runs = 0
         for r in run_rows:
@@ -2971,7 +2971,7 @@ class Repository:
                FROM calculation_run r
                LEFT JOIN lf_statistics s ON s.run_id = r.run_id
                WHERE r.task_type = 'lf'
-               ORDER BY r.run_id DESC LIMIT 30"""
+               ORDER BY r.started_at DESC, r.run_id DESC LIMIT 30"""
         )
         # 24h 网损率与负载率曲线（最多 120 点）
         series = self._rows(
@@ -3580,7 +3580,7 @@ class Repository:
                FROM calculation_run r
                LEFT JOIN ca_statistics s ON s.run_id = r.run_id
                WHERE r.task_type = 'ca'
-               ORDER BY r.run_id DESC LIMIT 30"""
+               ORDER BY r.started_at DESC, r.run_id DESC LIMIT 30"""
         )
         trend = self._rows(
             """SELECT run_id, calc_time, security_score, risk_level,
