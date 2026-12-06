@@ -24,8 +24,5 @@
       "limit_file": "sqldb/pas/ca.db",
       "scan_n1": false
     }
-  },
-  "workspace_root": "D:/codex/workspace",
-  "runtime": "realtime",
-  "scenario": "qinling"
+  }
 }

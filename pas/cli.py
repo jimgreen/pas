@@ -11,7 +11,7 @@ from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
-from .config import add_workspace_arguments, load_config
+from .config import DEFAULT_CONFIG_FILE, add_workspace_arguments, extract_workspace_options, load_config
 from .db import Repository, RepositoryHub
 from . import kernels
 from .scheduler import Scheduler, _fingerprint, persist_completed_run, utc_now
@@ -20,7 +20,7 @@ from .model_input import SQLITE_SUFFIXES, read_model_tables
 from .rtdb_schema import schema_transaction
 
 
-def _build_scheduler(config_path: str, **workspace_options) -> tuple[Scheduler, RepositoryHub]:
+def _build_scheduler(config_path: str | Path | None = None, **workspace_options) -> tuple[Scheduler, RepositoryHub]:
     config = load_config(config_path, **workspace_options)
     result_repositories = {name: Repository(path) for name, path in config.databases.items()}
     repository = RepositoryHub(result_repositories, Repository(config.database))
@@ -262,17 +262,27 @@ def run_se_snapshot(config, measurement_db: Path | None = None) -> int:
         return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """构建 CLI 命令行参数解析器。"""
     parser = argparse.ArgumentParser(description="Periodic online SE/LF/CA analysis service")
     sub = parser.add_subparsers(dest="command", required=True)
     for command in ("init-db", "run-once", "run-se-once", "daemon", "sync-rtdb-schema"):
         item = sub.add_parser(command)
-        item.add_argument("--config", required=True)
+        item.add_argument(
+            "--config",
+            default=str(DEFAULT_CONFIG_FILE),
+            help=f"配置文件路径（默认：{DEFAULT_CONFIG_FILE}）",
+        )
         add_workspace_arguments(item)
         if command == "run-se-once":
             item.add_argument("--measurement-db", type=Path, default=None, help="SCDFE-D measurement database (read-only)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
-    workspace_options = {key: getattr(args, key) for key in ("workspace_root", "runtime", "scenario")}
+    workspace_options = extract_workspace_options(args)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.command == "run-se-once":
         return run_se_snapshot(load_config(args.config, **workspace_options), args.measurement_db)

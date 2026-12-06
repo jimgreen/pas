@@ -9,16 +9,17 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pas.config import load_config
+from pas.config import DEFAULT_CONFIG_FILE, add_workspace_arguments, extract_workspace_options, load_config
 from pas.kernels import run_lf
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default="config.example.json")
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG_FILE))
     parser.add_argument("--pairs", type=int, default=8)
+    add_workspace_arguments(parser)
     args = parser.parse_args()
-    config = load_config(args.config)
+    config = load_config(args.config, **extract_workspace_options(args))
     times = {"fresh": [], "cached": []}
     reads = {"fresh": [], "cached": []}
     with contextlib.redirect_stdout(io.StringIO()):

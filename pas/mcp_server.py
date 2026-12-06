@@ -1217,19 +1217,24 @@ class PasStreamableHttpHandler:
         return 200, headers, json.dumps(resp, ensure_ascii=False, default=str).encode("utf-8")
 
 
-def _build_in_process_app(config_path: str, workspace_root: str | None = None, runtime: str | None = None, scenario: str | None = None) -> Any:
-    """当用户指定 --config 时，在进程内初始化 PasWebApp 供 MCP 离线直连。"""
-    from .cli import _build_repositories, _build_runners
-    from .config import load_config
-    from .scheduler import Scheduler
+def _build_in_process_app(
+    config_path: str | Path | None = None,
+    workspace_root: str | Path | None = None,
+    runtime: str | None = None,
+    scenario: str | None = None,
+) -> Any:
+    """当用户指定 --config 或工作区/场景参数时，在进程内初始化 PasWebApp 供 MCP 离线直连。"""
+    from .cli import _build_scheduler
     from .web import PasWebApp
 
-    cfg = load_config(config_path, workspace_root=workspace_root, runtime=runtime, scenario=scenario)
-    repo = _build_repositories(cfg)
-    runners = _build_runners(cfg, repo)
-    sched = Scheduler(cfg, repository=repo, runners=runners)
+    sched, repo = _build_scheduler(
+        config_path,
+        workspace_root=workspace_root,
+        runtime=runtime,
+        scenario=scenario,
+    )
     static_root = Path(__file__).resolve().parents[1] / "web"
-    return PasWebApp(cfg, repo, scheduler=sched, static_root=static_root)
+    return PasWebApp(sched.config, repo, scheduler=sched, static_root=static_root)
 
 
 def get_mcp_catalog_summary() -> dict[str, Any]:
@@ -1287,7 +1292,10 @@ def get_mcp_catalog_summary() -> dict[str, Any]:
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
+    """构建 MCP 服务命令行参数解析器。"""
+    from .config import add_workspace_arguments
+
     parser = argparse.ArgumentParser(description="PAS 在线分析平台标准 MCP 服务")
     parser.add_argument(
         "--transport",
@@ -1301,26 +1309,31 @@ def main(argv: list[str] | None = None) -> int:
         help="PAS Web 服务地址（HTTP 代理模式，默认 http://127.0.0.1:8091）",
     )
     parser.add_argument("--config", default=None, help="可选：直接指定 PAS 配置文件路径进入进程内直连模式")
-    parser.add_argument("--workspace-root", default=None, help="进程内直连模式下的工作区根目录")
-    parser.add_argument("--runtime", default=None, help="进程内直连模式下的运行态目录（如 realtime）")
-    parser.add_argument("--scenario", default=None, help="进程内直连模式下的场景名（如 qinling）")
+    add_workspace_arguments(parser)
     parser.add_argument("--host", default="127.0.0.1", help="streamable-http / sse 监听地址")
     parser.add_argument("--port", type=int, default=8092, help="streamable-http / sse 监听端口")
     parser.add_argument("--timeout", type=float, default=30.0, help="HTTP 代理超时时间（秒）")
     parser.add_argument("--list-tools", action="store_true", help="仅打印可用 MCP Tools / Resources / Prompts 清单并退出")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    from .config import DEFAULT_CONFIG_FILE, extract_workspace_options
+
+    parser = build_parser()
     args = parser.parse_args(argv)
+    workspace_options = extract_workspace_options(args)
 
     if args.list_tools:
         print(_dump_json(get_mcp_catalog_summary()))
         return 0
 
     web_app = None
-    if args.config:
+    has_ws_override = any(v is not None for v in workspace_options.values())
+    if args.config or has_ws_override:
         web_app = _build_in_process_app(
-            args.config,
-            workspace_root=args.workspace_root,
-            runtime=args.runtime,
-            scenario=args.scenario,
+            args.config or DEFAULT_CONFIG_FILE,
+            **workspace_options,
         )
 
     mcp = create_pas_mcp_server(

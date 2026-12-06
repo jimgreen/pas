@@ -109,3 +109,80 @@ def test_explicit_result_databases_are_distinct(tmp_path: Path):
 
     assert config.databases == {name: path.resolve() for name, path in paths.items()}
     assert len(set(config.databases.values())) == 3
+
+
+def test_load_config_uses_module_config_defaults_and_allows_cli_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """未显式指定工作区与场景时自动使用 pas.config 中的默认配置；有显式指定值时优先使用指定值。"""
+    import pas.config as pas_config
+
+    default_ws = tmp_path / "default_ws"
+    custom_ws = tmp_path / "custom_ws"
+    monkeypatch.setattr(pas_config, "WORKSPACE", str(default_ws))
+    monkeypatch.setattr(pas_config, "RUNTIME", "realtime")
+    monkeypatch.setattr(pas_config, "SCENE", "qinling_default")
+
+    source = tmp_path / "config.json"
+    source.write_text(json.dumps({"kernel_root": str(tmp_path), "tasks": {}}), encoding="utf-8")
+
+    # 1. 不传参数 -> 全部回退使用 pas.config 默认配置
+    cfg_default = load_config(source)
+    assert cfg_default.workspace_root == default_ws.resolve()
+    assert cfg_default.workspace == default_ws.resolve()
+    assert cfg_default.runtime == "realtime"
+    assert cfg_default.scenario == "qinling_default"
+    assert cfg_default.scene == "qinling_default"
+    assert cfg_default.workspace_directory == (default_ws / "realtime" / "qinling_default").resolve()
+
+    # 2. 显式传入 workspace 与 scene -> 优先覆盖 pas.config 默认值
+    cfg_override = load_config(source, workspace=custom_ws, scene="taishan")
+    assert cfg_override.workspace_root == custom_ws.resolve()
+    assert cfg_override.runtime == "realtime"
+    assert cfg_override.scenario == "taishan"
+    assert cfg_override.scene == "taishan"
+    assert cfg_override.workspace_directory == (custom_ws / "realtime" / "taishan").resolve()
+
+    # 3. --workspace 直接指向完整场景目录（含 sqldb/）时自动拆解根目录/运行态/场景名
+    full_scene_dir = custom_ws / "study" / "kunlun"
+    (full_scene_dir / "sqldb").mkdir(parents=True)
+    cfg_full = load_config(source, workspace=full_scene_dir)
+    assert cfg_full.workspace_root == custom_ws.resolve()
+    assert cfg_full.runtime == "study"
+    assert cfg_full.scene == "kunlun"
+    assert cfg_full.workspace_directory == full_scene_dir.resolve()
+
+
+def test_all_entrypoints_support_workspace_and_scene_arguments(tmp_path: Path):
+    """验证 cli / webapp / mcp_server 全部入口均支持 --workspace 与 --scene 参数及无参默认回退。"""
+    from pas.cli import build_parser as build_cli_parser
+    from pas.config import extract_workspace_options
+    from pas.webapp import build_parser as build_web_parser
+
+    # webapp 入口：支持无参默认，也支持 --workspace / --scene
+    web_default = extract_workspace_options(build_web_parser().parse_args([]))
+    assert web_default == {"workspace_root": None, "runtime": None, "scenario": None}
+    web_custom = extract_workspace_options(
+        build_web_parser().parse_args(["--workspace", str(tmp_path), "--runtime", "study", "--scene", "zhongshan"])
+    )
+    assert web_custom == {"workspace_root": str(tmp_path), "runtime": "study", "scenario": "zhongshan"}
+
+    # cli 全部子命令：均支持省略 --config 及 --workspace / --scene
+    for cmd in ("init-db", "run-once", "run-se-once", "daemon", "sync-rtdb-schema"):
+        parsed_default = build_cli_parser().parse_args([cmd])
+        assert extract_workspace_options(parsed_default) == {"workspace_root": None, "runtime": None, "scenario": None}
+        parsed_custom = build_cli_parser().parse_args([cmd, "--workspace", str(tmp_path), "--scene", "changcheng"])
+        assert extract_workspace_options(parsed_custom) == {
+            "workspace_root": str(tmp_path),
+            "runtime": None,
+            "scenario": "changcheng",
+        }
+
+    # mcp_server 入口（若当前环境安装了 mcp 依赖则一并验证）：支持 --workspace / --scene
+    try:
+        from pas.mcp_server import build_parser as build_mcp_parser
+    except ModuleNotFoundError:
+        build_mcp_parser = None
+    if build_mcp_parser is not None:
+        mcp_custom = extract_workspace_options(
+            build_mcp_parser().parse_args(["--workspace", str(tmp_path), "--scene", "kunlun"])
+        )
+        assert mcp_custom == {"workspace_root": str(tmp_path), "runtime": None, "scenario": "kunlun"}
