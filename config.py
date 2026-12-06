@@ -282,39 +282,48 @@ def get_config() -> RuntimeConfig:
         return _ACTIVE_CONFIG
 
 
-def get_workspace(override: str | os.PathLike[str] | None = None) -> Path:
+def get_workspace(
+    override: str | os.PathLike[str] | None = None,
+    *,
+    root: str | os.PathLike[str] | None = None,
+) -> Path:
+    """获取生效的 workspace 根目录（兼容 ``root`` 基准目录参数、环境变量与动态修改 WORKSPACE）。"""
+    base = Path(root).resolve() if root is not None else PROJECT_ROOT
     if override is not None and os.fspath(override).strip():
-        return _resolve_workspace_path(override)
+        return _resolve_workspace_path(override, base_dir=base)
+    if root is not None or not get_config().path_overridden:
+        return resolve_config(base_dir=base).workspace
     return get_config().workspace
 
 
 def get_runtime(override: str | os.PathLike[str] | None = None) -> str:
     if override is not None:
         return normalize_subpath(override, field_name="runtime")
-    return get_config().runtime
+    return resolve_config().runtime if not get_config().path_overridden else get_config().runtime
 
 
 def get_scene(override: str | os.PathLike[str] | None = None) -> str:
     if override is not None:
         return normalize_subpath(override, field_name="scene")
-    return get_config().scene
+    return resolve_config().scene if not get_config().path_overridden else get_config().scene
 
 
 def get_host(override: str | None = None) -> str:
     if override is not None and str(override).strip():
         return normalize_host(override, default=HOST)
-    return get_config().host
+    return resolve_config().host if not get_config().overridden else get_config().host
 
 
 def get_port(service: str | None = None, *, override: int | str | None = None) -> int:
-    base_port = get_config().get_port(service)
+    base_cfg = resolve_config(service=service) if not get_config().overridden else get_config()
+    base_port = base_cfg.get_port(service)
     if override is not None and (not isinstance(override, str) or override.strip()):
         return normalize_port(override, default=base_port)
     return base_port
 
 
 def get_ports() -> dict[str, int]:
-    return get_config().ports_dict
+    return resolve_config().ports_dict if not get_config().overridden else get_config().ports_dict
 
 
 def get_scene_dir(
@@ -322,9 +331,9 @@ def get_scene_dir(
     runtime: str | os.PathLike[str] | None = None,
     scene: str | os.PathLike[str] | None = None,
 ) -> Path:
+    current = get_config() if get_config().path_overridden else resolve_config()
     if workspace is None and runtime is None and scene is None:
-        return get_config().scene_dir
-    current = get_config()
+        return current.scene_dir
     return RuntimeConfig(
         workspace=get_workspace(workspace) if workspace is not None else current.workspace,
         runtime=get_runtime(runtime) if runtime is not None else current.runtime,
@@ -415,10 +424,18 @@ def add_config_arguments(
 
 
 def apply_cli_config(args: argparse.Namespace, *, service: str | None = None) -> RuntimeConfig:
+    ws = getattr(args, "workspace", None)
+    if ws is None:
+        ws = getattr(args, "workspace_root", None)
+    if ws is None:
+        ws = getattr(args, "workspace_dir", None)
+    sc = getattr(args, "scene", None)
+    if sc is None:
+        sc = getattr(args, "scenario", None)
     return configure(
-        workspace=getattr(args, "workspace", None),
+        workspace=ws,
         runtime=getattr(args, "runtime", None),
-        scene=getattr(args, "scene", None),
+        scene=sc,
         host=getattr(args, "host", None),
         port=getattr(args, "port", None),
         service=service,
@@ -721,14 +738,14 @@ def load_config(
             raw_ws = raw.get("workspace_root") if "workspace_root" in raw else raw.get("workspace")
             resolved_ws_root = _path(raw_ws, base)
         else:
-            resolved_ws_root = _path(get_default_workspace(), base)
+            resolved_ws_root = _path(get_workspace(), base)
 
         if explicit_rt is not None:
             resolved_runtime = explicit_rt
         elif "runtime" in raw:
             resolved_runtime = raw.get("runtime")
         else:
-            resolved_runtime = get_default_runtime()
+            resolved_runtime = get_runtime()
 
         if explicit_sc is not None:
             resolved_scenario = explicit_sc
@@ -737,7 +754,7 @@ def load_config(
         elif "scene" in raw:
             resolved_scenario = raw.get("scene")
         else:
-            resolved_scenario = get_default_scene()
+            resolved_scenario = get_scene()
 
         if resolved_ws_root is None:
             raise ConfigError("workspace_root is required with runtime/scenario")

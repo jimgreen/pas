@@ -33,8 +33,17 @@ from typing import Any, Literal
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
+from .config import get_host, get_port
 
-DEFAULT_BASE_URL = "http://127.0.0.1:8091"
+
+def _default_base_url() -> str:
+    """根据本模块 config.py 动态构造默认的 PAS Web 服务基地址。"""
+    host = get_host()
+    connect_host = "127.0.0.1" if host in ("0.0.0.0", "::", "[::]") else host
+    return f"http://{connect_host}:{get_port('web')}"
+
+
+DEFAULT_BASE_URL = _default_base_url()
 MCP_PROTOCOL_VERSION = "2025-03-26"
 MCP_SERVER_NAME = "pas-online-analysis"
 MCP_SERVER_VERSION = "2.1.0"
@@ -101,7 +110,7 @@ class PasBackendClient:
         timeout: float = 30.0,
     ) -> None:
         self.web_app = web_app
-        self.base_url = (base_url or os.environ.get("PAS_MCP_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = (base_url or os.environ.get("PAS_MCP_BASE_URL") or _default_base_url()).rstrip("/")
         self.timeout = float(timeout)
 
     @property
@@ -208,17 +217,24 @@ def create_pas_mcp_server(
     *,
     base_url: str | None = None,
     web_app: Any | None = None,
-    host: str = "127.0.0.1",
-    port: int = 8092,
+    host: str | None = None,
+    port: int | None = None,
     timeout: float = 30.0,
 ) -> FastMCP:
     """构建并注册全部 PAS MCP Tools / Resources / Prompts（全工具统一模块前缀 + 安全标注）。"""
+    resolved_host = get_host(host)
+    if port is None:
+        resolved_port = get_port("mcp")
+    elif not isinstance(port, bool) and int(port) == 0:
+        resolved_port = 0
+    else:
+        resolved_port = get_port("mcp", override=port)
     client = PasBackendClient(base_url=base_url, web_app=web_app, timeout=timeout)
     mcp = FastMCP(
         name=MCP_SERVER_NAME,
         instructions=MCP_INSTRUCTIONS,
-        host=host,
-        port=port,
+        host=resolved_host,
+        port=resolved_port,
     )
 
     # =========================================================================
@@ -1239,7 +1255,10 @@ def _build_in_process_app(
 
 def get_mcp_catalog_summary() -> dict[str, Any]:
     """返回 MCP 服务完整能力清单、风险分类统计与 Streamable HTTP / stdio 接入示例。"""
-    srv = create_pas_mcp_server(base_url=DEFAULT_BASE_URL)
+    base_url = (os.environ.get("PAS_MCP_BASE_URL") or _default_base_url()).rstrip("/")
+    mcp_host = get_host()
+    mcp_port = get_port("mcp")
+    srv = create_pas_mcp_server(base_url=base_url)
     tools = []
     risk_counts = {"read_only": 0, "compute": 0, "high_risk_write": 0, "high_risk_control": 0}
     for t in srv._tool_manager.list_tools():
@@ -1273,8 +1292,8 @@ def get_mcp_catalog_summary() -> dict[str, Any]:
             "primary": "POST /mcp",
             "alias": "POST /api/mcp",
             "session_close": "DELETE /mcp",
-            "local_url": f"{DEFAULT_BASE_URL}/mcp",
-            "local_api_url": f"{DEFAULT_BASE_URL}/api/mcp",
+            "local_url": f"{base_url}/mcp",
+            "local_api_url": f"{base_url}/api/mcp",
         },
         "transports": ["streamable-http", "stdio", "sse"],
         "tools_count": len(tools),
@@ -1285,9 +1304,9 @@ def get_mcp_catalog_summary() -> dict[str, Any]:
         "resources": resources,
         "prompts": prompts,
         "commands": {
-            "embedded_streamable_http": f"{DEFAULT_BASE_URL}/mcp (随 PAS Web 同端口启动，无需另起进程)",
-            "standalone_streamable_http": "python -m pas.mcp_server --transport streamable-http --host 127.0.0.1 --port 8092 --base-url http://127.0.0.1:8091",
-            "stdio": "python -m pas.mcp_server --transport stdio --base-url http://127.0.0.1:8091",
+            "embedded_streamable_http": f"{base_url}/mcp (随 PAS Web 同端口启动，无需另起进程)",
+            "standalone_streamable_http": f"python -m pas.mcp_server --transport streamable-http --host {mcp_host} --port {mcp_port} --base-url {base_url}",
+            "stdio": f"python -m pas.mcp_server --transport stdio --base-url {base_url}",
         },
     }
 
@@ -1296,6 +1315,9 @@ def build_parser() -> argparse.ArgumentParser:
     """构建 MCP 服务命令行参数解析器。"""
     from .config import add_workspace_arguments
 
+    default_base_url = _default_base_url()
+    default_host = get_host()
+    default_port = get_port("mcp")
     parser = argparse.ArgumentParser(description="PAS 在线分析平台标准 MCP 服务")
     parser.add_argument(
         "--transport",
@@ -1305,13 +1327,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--base-url",
-        default=os.environ.get("PAS_MCP_BASE_URL", DEFAULT_BASE_URL),
-        help="PAS Web 服务地址（HTTP 代理模式，默认 http://127.0.0.1:8091）",
+        default=None,
+        help=f"PAS Web 服务地址（HTTP 代理模式，未指定时默认 {default_base_url}）",
     )
     parser.add_argument("--config", default=None, help="可选：直接指定 PAS 配置文件路径进入进程内直连模式")
     add_workspace_arguments(parser)
-    parser.add_argument("--host", default="127.0.0.1", help="streamable-http / sse 监听地址")
-    parser.add_argument("--port", type=int, default=8092, help="streamable-http / sse 监听端口")
+    parser.add_argument("--host", default=None, help=f"streamable-http / sse 监听地址（未指定时默认使用 config.py：{default_host}）")
+    parser.add_argument("--port", type=int, default=None, help=f"streamable-http / sse 监听端口（未指定时默认使用 config.py：{default_port}）")
     parser.add_argument("--timeout", type=float, default=30.0, help="HTTP 代理超时时间（秒）")
     parser.add_argument("--list-tools", action="store_true", help="仅打印可用 MCP Tools / Resources / Prompts 清单并退出")
     return parser
@@ -1328,6 +1350,15 @@ def main(argv: list[str] | None = None) -> int:
         print(_dump_json(get_mcp_catalog_summary()))
         return 0
 
+    resolved_base_url = (args.base_url or os.environ.get("PAS_MCP_BASE_URL") or _default_base_url()).rstrip("/")
+    resolved_host = get_host(args.host)
+    if args.port is None:
+        resolved_port = get_port("mcp")
+    elif not isinstance(args.port, bool) and int(args.port) == 0:
+        resolved_port = 0
+    else:
+        resolved_port = get_port("mcp", override=args.port)
+
     web_app = None
     has_ws_override = any(v is not None for v in workspace_options.values())
     if args.config or has_ws_override:
@@ -1337,15 +1368,15 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     mcp = create_pas_mcp_server(
-        base_url=args.base_url,
+        base_url=resolved_base_url,
         web_app=web_app,
-        host=args.host,
-        port=args.port,
+        host=resolved_host,
+        port=resolved_port,
         timeout=args.timeout,
     )
     if args.transport != "stdio":
         print(
-            f"[PAS MCP] listening transport={args.transport} http://{args.host}:{args.port}/mcp backend={args.config or args.base_url}",
+            f"[PAS MCP] listening transport={args.transport} http://{resolved_host}:{resolved_port}/mcp backend={args.config or resolved_base_url}",
             file=sys.stderr,
         )
     mcp.run(transport=args.transport)

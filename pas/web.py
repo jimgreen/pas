@@ -3546,11 +3546,29 @@ class _PasThreadingHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
 
 
-def serve(config: Any, repository: Repository, scheduler: Any, static_root: str | Path, host: str = "127.0.0.1", port: int = 8080, *, start_daemon: bool = False) -> ThreadingHTTPServer:
+def serve(
+    config: Any,
+    repository: Repository,
+    scheduler: Any,
+    static_root: str | Path,
+    host: str | None = None,
+    port: int | None = None,
+    *,
+    start_daemon: bool = False,
+) -> ThreadingHTTPServer:
+    from .config import get_host, get_port
+
+    resolved_host = get_host(host)
+    if port is None:
+        resolved_port = get_port("web")
+    elif not isinstance(port, bool) and int(port) == 0:
+        resolved_port = 0
+    else:
+        resolved_port = get_port("web", override=port)
     app = PasWebApp(config, repository, scheduler, static_root)
-    server = _PasThreadingHTTPServer((host, int(port)), app.handler_class())
+    server = _PasThreadingHTTPServer((resolved_host, int(resolved_port)), app.handler_class())
     server.app = app
     if start_daemon:
         app.start_daemon()
-    logger.info("PAS web listening on http://%s:%s", host, port)
+    logger.info("PAS web listening on http://%s:%s", resolved_host, server.server_address[1])
     return server

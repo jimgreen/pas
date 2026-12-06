@@ -22,6 +22,7 @@ def _load_root_config():
         raise ImportError(f"无法加载根目录配置文件: {resolved}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
+    sys.modules.setdefault("config", module)
     spec.loader.exec_module(module)
     return module
 

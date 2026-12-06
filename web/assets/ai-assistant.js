@@ -1612,11 +1612,50 @@ window.addEventListener('message', function(ev) {
     renderResultPane();
   };
 
+  /** 兼容非 HTTPS 局域网 HTTP 与模态 dialog（Top Layer）的统一剪贴板写入。 */
+  const safeCopyText = async (value) => {
+    const text = String(value ?? '');
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (_) { /* 回退至同步选区复制，兼容非安全上下文或权限限制 */ }
+    }
+    const openDialogs = document.querySelectorAll('dialog[open]');
+    const host = openDialogs.length ? openDialogs[openDialogs.length - 1] : document.body;
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '0';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+    host.appendChild(textarea);
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    let copied = false;
+    const onCopy = (event) => {
+      if (event.clipboardData) {
+        event.clipboardData.setData('text/plain', text);
+        event.preventDefault();
+        copied = true;
+      }
+    };
+    document.addEventListener('copy', onCopy);
+    try { copied = document.execCommand('copy') || copied; } catch (_) { /* 忽略同步复制异常 */ }
+    document.removeEventListener('copy', onCopy);
+    textarea.remove();
+    if (!copied) {
+      throw new Error('浏览器拒绝访问剪贴板，请使用 Ctrl+C 手动复制');
+    }
+  };
+
   const copyCurrentResult = async () => {
     const cur = getCommandById(state.selectedRunId);
     if (!cur || !cur.reply) return;
     try {
-      await navigator.clipboard.writeText(cur.reply);
+      await safeCopyText(cur.reply);
       const btn = modalEl.querySelector('#pas-ai-res-copy');
       if (btn) {
         const old = btn.textContent;
