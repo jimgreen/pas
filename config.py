@@ -166,18 +166,27 @@ class BaseRuntimeConfig:
         return self.ports_dict.get(key, self.port)
 
     @property
-    def runtime_dir(self) -> Path:
-        return self.workspace / self.runtime if self.runtime else self.workspace
-
-    @property
-    def scene_dir(self) -> Path:
-        base = self.runtime_dir
-        target = Path(os.path.abspath(base / self.scene)) if self.scene else base
+    def scene_root_dir(self) -> Path:
+        target = Path(os.path.abspath(self.workspace / self.scene)) if self.scene else self.workspace
         try:
             target.relative_to(self.workspace)
         except ValueError as exc:
             raise ValueError(f"scene 路径不能超出 workspace 根目录：{self.scene!r}") from exc
         return target
+
+    @property
+    def runtime_dir(self) -> Path:
+        base = self.scene_root_dir
+        target = Path(os.path.abspath(base / self.runtime)) if self.runtime else base
+        try:
+            target.relative_to(self.workspace)
+        except ValueError as exc:
+            raise ValueError(f"runtime 路径不能超出 workspace 根目录：{self.runtime!r}") from exc
+        return target
+
+    @property
+    def scene_dir(self) -> Path:
+        return self.runtime_dir
 
     @property
     def sqldb_dir(self) -> Path:
@@ -705,13 +714,13 @@ def _split_full_workspace_path(
     explicit_runtime: str | None,
     explicit_scenario: str | None,
 ) -> tuple[Path, str | None, str | None]:
-    """若用户将完整场景目录（包含 sqldb/ 或 config/）直接传给 --workspace，自动拆解根目录/运行态/场景名。"""
+    """若用户将完整场景目录（``<workspace_root>/<scenario>/<runtime>``，含 sqldb/ 或 config/）直接传给 --workspace，自动拆解根目录/运行态/场景名。"""
     if explicit_runtime is None and explicit_scenario is None:
         if (candidate / "sqldb").is_dir() or (candidate / "config").is_dir():
             parent = candidate.parent
             grandparent = parent.parent
             if parent != candidate and grandparent != parent:
-                return grandparent, parent.name, candidate.name
+                return grandparent, candidate.name, parent.name
     return candidate, explicit_runtime, explicit_scenario
 
 
@@ -805,7 +814,7 @@ def load_config(
             raise ConfigError("workspace_root is required with runtime/scenario")
         resolved_runtime = _component(resolved_runtime, "runtime")
         resolved_scenario = _component(resolved_scenario, "scenario")
-        workspace_dir = (resolved_ws_root / resolved_runtime / resolved_scenario).resolve()
+        workspace_dir = (resolved_ws_root / resolved_scenario / resolved_runtime).resolve()
         if not workspace_dir.is_relative_to(resolved_ws_root):
             raise ConfigError("workspace directory must stay inside workspace_root")
 

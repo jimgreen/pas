@@ -131,7 +131,7 @@ def test_load_config_uses_module_config_defaults_and_allows_cli_override(tmp_pat
     assert cfg_default.runtime == "realtime"
     assert cfg_default.scenario == "qinling_default"
     assert cfg_default.scene == "qinling_default"
-    assert cfg_default.workspace_directory == (default_ws / "realtime" / "qinling_default").resolve()
+    assert cfg_default.workspace_directory == (default_ws / "qinling_default" / "realtime").resolve()
 
     # 2. 显式传入 workspace 与 scene -> 优先覆盖 pas.config 默认值
     cfg_override = load_config(source, workspace=custom_ws, scene="taishan")
@@ -139,10 +139,10 @@ def test_load_config_uses_module_config_defaults_and_allows_cli_override(tmp_pat
     assert cfg_override.runtime == "realtime"
     assert cfg_override.scenario == "taishan"
     assert cfg_override.scene == "taishan"
-    assert cfg_override.workspace_directory == (custom_ws / "realtime" / "taishan").resolve()
+    assert cfg_override.workspace_directory == (custom_ws / "taishan" / "realtime").resolve()
 
     # 3. --workspace 直接指向完整场景目录（含 sqldb/）时自动拆解根目录/运行态/场景名
-    full_scene_dir = custom_ws / "study" / "kunlun"
+    full_scene_dir = custom_ws / "kunlun" / "study"
     (full_scene_dir / "sqldb").mkdir(parents=True)
     cfg_full = load_config(source, workspace=full_scene_dir)
     assert cfg_full.workspace_root == custom_ws.resolve()

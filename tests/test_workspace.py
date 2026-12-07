@@ -28,7 +28,7 @@ def test_workspace_parameters_determine_model_and_isolated_outputs(tmp_path):
                                  "runtime": "realtime", "scenario": "qinling",
                                  "database": "old.db", "databases": {"lf": "old-lf.db"}}))
     config = load_config(source)
-    work = tmp_path / "workspace/realtime/qinling"
+    work = tmp_path / "workspace/qinling/realtime"
     assert config.workspace_directory == work
     assert config.database == work / "sqldb/pas/pas.db"
     assert all(config.databases[t] == work / f"sqldb/pas/{t}.db" for t in ('se','lf','ca'))
@@ -37,7 +37,7 @@ def test_workspace_parameters_determine_model_and_isolated_outputs(tmp_path):
     assert config.tasks['se'].scada_source_file == work / "sqldb/fes/scdfe_c.db"
     assert config.tasks['ca'].limit_file == config.databases['ca']
     other = load_config(source, runtime="study", scenario="other")
-    assert other.workspace_directory == tmp_path / "workspace/study/other"
+    assert other.workspace_directory == tmp_path / "workspace/other/study"
     assert not set(other.databases.values()) & set(config.databases.values())
     # Loading configuration alone must not create or migrate databases.
     assert not work.exists()
@@ -132,17 +132,17 @@ def test_web_exposes_effective_workspace_parameters(tmp_path):
     from tests.test_web import make_app
     app, _ = make_app(tmp_path)
     app.config.workspace_root = tmp_path
-    app.config.workspace_directory = tmp_path / 'realtime/qinling'
+    app.config.workspace_directory = tmp_path / 'qinling/realtime'
     app.config.runtime, app.config.scenario = 'realtime', 'qinling'
     response = app.api_get('/api/config')['data']['workspace']
     assert response['scenario'] == 'qinling'
-    assert response['workspace_directory'] == str(tmp_path / 'realtime/qinling')
+    assert response['workspace_directory'] == str(tmp_path / 'qinling/realtime')
     app.repository.close()
 
 
 def test_external_readonly_dbs_prefer_db_and_fallback_to_sqlite3(tmp_path):
     """外部只读源库优先使用 *.db；若仅存在旧 *.sqlite3 则自动兼容回退，而 PAS 自管库固定为 *.db。"""
-    work = tmp_path / "workspace/realtime/qinling"
+    work = tmp_path / "workspace/qinling/realtime"
     for rel in ("sqldb/model/devices.sqlite3", "sqldb/scada/scdfe_d.sqlite3", "sqldb/fes/scdfe_c.sqlite3"):
         p = work / rel
         p.parent.mkdir(parents=True, exist_ok=True)

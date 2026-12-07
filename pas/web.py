@@ -932,9 +932,10 @@ class PasWebApp:
         candidates: list[Path] = []
         if workspace:
             wpath = Path(workspace)
-            if scenario:
-                candidates.append(wpath / "model" / f"{scenario}.svg")
             model_dir = wpath / "model"
+            candidates.append(model_dir / "devices.svg")
+            if scenario:
+                candidates.append(model_dir / f"{scenario}.svg")
             if model_dir.is_dir():
                 candidates.extend(sorted(model_dir.glob("*.svg")))
         se_task = getattr(self.config, "tasks", {}).get("se")
@@ -944,6 +945,7 @@ class PasWebApp:
             for parent in (mpath.parent, *list(mpath.parents)[:3]):
                 model_dir = parent / "model"
                 if model_dir.is_dir():
+                    candidates.append(model_dir / "devices.svg")
                     if scenario:
                         candidates.append(model_dir / f"{scenario}.svg")
                     candidates.extend(sorted(model_dir.glob("*.svg")))

@@ -12,8 +12,8 @@ from tests.test_se_online import SE_PARA, _build_minimal_hybrid_scenario
 
 def _seed_se_web_app(tmp_path: Path):
     config_file, model_db, scada_db, se_db = _build_minimal_hybrid_scenario(tmp_path)
-    # 准备同场景 SVG 文件
-    svg_file = tmp_path / "workspace/realtime/demo/model/demo.svg"
+    # 准备同场景 SVG 文件（优先标准命名 devices.svg）
+    svg_file = tmp_path / "workspace/demo/realtime/model/devices.svg"
     svg_file.parent.mkdir(parents=True, exist_ok=True)
     svg_file.write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">'
@@ -135,3 +135,23 @@ def test_se_api_overview_devices_measurements_history_topology_and_params(tmp_pa
         assert p2["data"]["baderr_eps"] == 3.0
     finally:
         hub.close()
+
+
+def test_se_svg_path_prefers_devices_svg_with_legacy_fallback(tmp_path: Path):
+    """验证 _se_svg_path 在 <workspace>/<scene>/<runtime>/model 下优先匹配 devices.svg，缺失时兼容回退 <scene>.svg 与 *.svg。"""
+    work = tmp_path / "workspace/demo/realtime"
+    model_dir = work / "model"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    legacy_svg = model_dir / "demo.svg"
+    legacy_svg.write_text("<svg/>", encoding="utf-8")
+
+    cfg = SimpleNamespace(workspace_directory=work, scenario="demo", tasks={})
+    app = PasWebApp(cfg, SimpleNamespace(), SimpleNamespace(), Path(__file__).resolve().parents[1] / "web")
+
+    # 1. 仅存在旧命名 demo.svg 时自动兼容回退
+    assert app._se_svg_path() == legacy_svg.resolve()
+
+    # 2. 存在标准命名 devices.svg 时优先命中 devices.svg
+    devices_svg = model_dir / "devices.svg"
+    devices_svg.write_text("<svg/>", encoding="utf-8")
+    assert app._se_svg_path() == devices_svg.resolve()

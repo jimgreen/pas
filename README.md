@@ -43,7 +43,7 @@ SQLite schema 在服务启动时幂等创建。常用查询示例：
 
 `database` 是 PAS 控制数据库，保存 `pas_config` 参数表和 `pas_log` 日志表；`databases.se`、`databases.lf`、`databases.ca` 分别是 SE、LF、CA 的结果数据库。未显式配置 `databases` 时，服务会从 `database` 自动派生三个带任务后缀的路径。Web 的“系统设置”页面会展示四个数据库路径、调度参数和 PAS 日志；运行总览与运行历史会跨三个结果库聚合。
 
-当前示例配置使用场景工作目录。配置字段 `workspace_root`、`runtime`、`scenario` 分别为 `D:/codex/workspace`、`realtime`、`qinling`，推导出 `D:/codex/workspace/realtime/qinling`。场景名按实际目录拼写为 `qinling`。
+当前示例配置使用场景工作目录。配置字段 `workspace_root`、`runtime`、`scenario` 分别为 `D:/codex/workspace`、`realtime`、`qinling`，推导出 `D:/codex/workspace/qinling/realtime`。场景名按实际目录拼写为 `qinling`。
 
 | 用途 | 相对工作目录的路径 |
 | --- | --- |

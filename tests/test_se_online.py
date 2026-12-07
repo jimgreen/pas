@@ -70,7 +70,7 @@ def _create_wide_table(
 
 def _build_minimal_hybrid_scenario(tmp_path: Path) -> tuple[Path, Path, Path, Path]:
     """构造最小可收敛 2 节点交流 + 1 台发电机 + 1 台负荷 + 1 条支路 + 1 台断路器的完整测试场景。"""
-    work = tmp_path / "workspace/realtime/demo"
+    work = tmp_path / "workspace/demo/realtime"
     model_db = work / "sqldb/model/devices.db"
     scada_db = work / "sqldb/scada/scdfe_d.db"
     config_file = tmp_path / "config.json"
