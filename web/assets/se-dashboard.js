@@ -3272,7 +3272,7 @@
     if (twHost && window.ScadaTimeWindow && !pasCurveTw) {
       pasCurveTw = window.ScadaTimeWindow.create({
         unit: 'day',
-        panMode: 'left',
+        panMode: 'right',
         onChange: (_st, range) => {
           pasCurveTimeFilter = range;
           if (appState.curves.limit < 200) {

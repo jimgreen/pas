@@ -3440,12 +3440,12 @@ class PasWebApp:
                             '  <link rel="stylesheet" href="/assets/file-export.css?v=2">\n'
                             '  <link rel="stylesheet" href="/assets/time-window.css?v=1">\n'
                             '  <script src="/assets/file-export.js?v=2"></script>\n'
-                            '  <script src="/assets/time-window.js?v=1"></script>\n'
+                            '  <script src="/assets/time-window.js?v=3"></script>\n'
                             '</head>'
                         )
                         text_html = text_html.replace("</head>", inject, 1)
                         raw_bytes = text_html.encode("utf-8")
-                        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}-exp2"'
+                        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}-exp4"'
                 self._send_bytes(raw_bytes, ctype, etag=etag, cache_control="no-cache")
 
             def _serve_ai_sse(self, events_iter):
