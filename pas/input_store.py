@@ -20,6 +20,22 @@ from .model_input import _cell, read_model_tables, SQLITE_SUFFIXES
 from .rtdb_schema import execute_schema, schema_transaction
 
 _refresh_lock = threading.RLock()
+_US_EPOCH_THRESHOLD = 10**14
+_NS_EPOCH_THRESHOLD = 10**17
+
+
+def normalize_epoch_ms(value) -> int | None:
+    """将正数 Unix 时间戳归一化为 13 位毫秒（兼容微秒/纳秒）。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value <= 0:
+        return None
+    num = int(value)
+    if num >= _NS_EPOCH_THRESHOLD:
+        return num // 1_000_000
+    if num >= _US_EPOCH_THRESHOLD:
+        return num // 1_000
+    return num
 
 
 def now():
@@ -278,11 +294,10 @@ def read_scdfe_d_wide_snapshot(
                     qual = row[f"{metric}_qual"] if f"{metric}_qual" in cols else None
                     notuse = row[f"{metric}_notuse"] if f"{metric}_notuse" in cols else 0
                     weight_raw = row[f"{metric}_weight"] if f"{metric}_weight" in cols else 1.0
-                    time_ms = row[f"{metric}_time"] if f"{metric}_time" in cols else None
-                    if isinstance(time_ms, (int, float)) and time_ms > 0:
-                        t_int = int(time_ms)
-                        if latest_time_ms is None or t_int > latest_time_ms:
-                            latest_time_ms = t_int
+                    time_ms = normalize_epoch_ms(row[f"{metric}_time"] if f"{metric}_time" in cols else None)
+                    if time_ms is not None:
+                        if latest_time_ms is None or time_ms > latest_time_ms:
+                            latest_time_ms = time_ms
 
                     target_unit = _default_metric_unit(se_code, units)
                     source_unit = catalog_unit_map.get((table, metric), target_unit)
@@ -467,7 +482,9 @@ def refresh_measurements(task):
                 reason='point_definition_changed'
             if point:
                 raw, quality = point.get('value'), point.get('status')
-                source_time = point.get('raw_time') if row['kind']=='yc' else point.get('refresh_time')
+                source_time = normalize_epoch_ms(
+                    point.get('raw_time') if row['kind']=='yc' else point.get('refresh_time')
+                )
                 if not reason:
                     if quality != 0: reason = 'bad_quality'
                     elif point.get('iflock'): reason = 'locked'
@@ -527,6 +544,7 @@ def read_scada_snapshot(path, model, *, point_catalog_path: Path | None = None):
     selected, rejected = [], Counter()
     for row in rows:
         reason = None
+        src_ms = normalize_epoch_ms(row["source_time_ms"])
         if not row["active"] or not row["mapping_enabled"] or row["notuse"]:
             reason = "disabled"
         elif row["kind"] != "yc" or not row["se_type"] or row["metric"].endswith("_readback"):
@@ -539,16 +557,18 @@ def read_scada_snapshot(path, model, *, point_catalog_path: Path | None = None):
             reason = row["reason"] or "bad_quality"
         elif not isinstance(row["value"], (float, int)) or not math.isfinite(row["value"]):
             reason = "invalid_value"
-        elif not row["source_time_ms"] or row["source_time_ms"] <= 0:
+        elif src_ms is None:
             reason = "no_timestamp"
-        elif row["source_time_ms"] > instant_ms + 5000:
+        elif src_ms > instant_ms + 5000:
             reason = "future_timestamp"
-        elif instant_ms - row["source_time_ms"] > row["max_age_seconds"] * 1000:
+        elif instant_ms - src_ms > row["max_age_seconds"] * 1000:
             reason = "stale"
         if reason:
             rejected[reason] += 1
         else:
-            selected.append(dict(row))
+            item = dict(row)
+            item["source_time_ms"] = src_ms
+            selected.append(item)
     return selected, {
         "source": str(path), "format": "scdfe_d_sqlite", "refresh_id": refresh["refresh_id"],
         "collected_at": refresh["finished_at"], "total": refresh["total_count"],

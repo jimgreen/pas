@@ -312,12 +312,23 @@
       return Number(v).toFixed(digits);
     }
 
+    function normalizeEpochMs(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      if (n >= 1e17) return Math.floor(n / 1e6);
+      if (n >= 1e14) return Math.floor(n / 1e3);
+      return Math.trunc(n);
+    }
+
     function fmtTime(iso) {
-      if (!iso) return '—';
-      const d = new Date(iso);
+      if (iso === null || iso === undefined || iso === '') return '—';
+      const isNumLike = typeof iso === 'number' || /^\d+$/.test(String(iso).trim());
+      const ms = isNumLike ? normalizeEpochMs(iso) : null;
+      const d = isNumLike ? (ms ? new Date(ms) : new Date(NaN)) : new Date(iso);
       if (Number.isNaN(d.getTime())) return String(iso).slice(0, 19).replace('T', ' ');
       const pad = (n) => String(n).padStart(2, '0');
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      const base = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      return isNumLike ? `${base}.${String(d.getMilliseconds()).padStart(3, '0')}` : base;
     }
 
     function debounce(fn, wait = 200) {
