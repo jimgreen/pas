@@ -472,7 +472,12 @@
 
     document.getElementById('btn-export-logs').addEventListener('click', () => {
       const qs = buildFilterQuery(false);
-      window.location.href = `/api/se/logs/export?${qs}`;
+      const url = `/api/se/logs/export?${qs}`;
+      if (typeof window.scadaExportFile === 'function') {
+        void window.scadaExportFile({ title: '导出状态估计日志 CSV', filename: 'pas-se-logs.csv', url, mimeType: 'text/csv;charset=utf-8' });
+      } else {
+        window.location.href = url;
+      }
     });
 
     const runsWrap = document.getElementById('se-runs-table-wrap');

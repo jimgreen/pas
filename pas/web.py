@@ -24,6 +24,13 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from .db import Repository
 from . import input_store, platform_insights
 from .model_input import SQLITE_SUFFIXES, read_model_tables
+from .web_export import (
+    ExportError,
+    MAX_EXPORT_BODY_BYTES,
+    create_export_dir,
+    list_export_dirs,
+    save_export_file,
+)
 
 logger = logging.getLogger(__name__)
 _MANUAL_PDF_LOCK = threading.Lock()
@@ -3395,6 +3402,19 @@ class PasWebApp:
                     self.end_headers()
                     self.wfile.write(body)
                     return
+                if parsed_get.path == "/api/export/dirs":
+                    q_dir = parse_qs(parsed_get.query).get("dir", [""])[0]
+                    ws_root = (
+                        getattr(app.config, "workspace_directory", None)
+                        or getattr(app.config, "workspace_root", None)
+                        or getattr(app.config, "root", None)
+                        or Path.cwd()
+                    )
+                    try:
+                        self._send_json(list_export_dirs(ws_root, q_dir), 200)
+                    except ExportError as exc:
+                        self._send_json({"error": {"code": exc.code, "message": exc.message}}, exc.status)
+                    return
                 if self.path.startswith("/api/export/"):
                     self._export()
                     return
@@ -3408,11 +3428,25 @@ class PasWebApp:
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
                 st = path.stat()
-                etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}"'
                 ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
                 if ctype.startswith("text/") or ctype in {"application/javascript", "application/json", "image/svg+xml"}:
                     ctype = f"{ctype}; charset=utf-8"
-                self._send_bytes(path.read_bytes(), ctype, etag=etag, cache_control="no-cache")
+                raw_bytes = path.read_bytes()
+                etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}"'
+                if path.suffix.lower() == ".html":
+                    text_html = raw_bytes.decode("utf-8", errors="replace")
+                    if "/assets/file-export.js" not in text_html and "</head>" in text_html:
+                        inject = (
+                            '  <link rel="stylesheet" href="/assets/file-export.css?v=2">\n'
+                            '  <link rel="stylesheet" href="/assets/time-window.css?v=1">\n'
+                            '  <script src="/assets/file-export.js?v=2"></script>\n'
+                            '  <script src="/assets/time-window.js?v=1"></script>\n'
+                            '</head>'
+                        )
+                        text_html = text_html.replace("</head>", inject, 1)
+                        raw_bytes = text_html.encode("utf-8")
+                        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}-exp2"'
+                self._send_bytes(raw_bytes, ctype, etag=etag, cache_control="no-cache")
 
             def _serve_ai_sse(self, events_iter):
                 self.close_connection = True
@@ -3497,6 +3531,38 @@ class PasWebApp:
                         cache_control="no-store",
                         extra_headers=merged_headers,
                     )
+                    return
+                if parsed_post.path in {"/api/export/mkdir", "/api/export/save"}:
+                    ws_root = (
+                        getattr(app.config, "workspace_directory", None)
+                        or getattr(app.config, "workspace_root", None)
+                        or getattr(app.config, "root", None)
+                        or Path.cwd()
+                    )
+                    max_len = MAX_EXPORT_BODY_BYTES if parsed_post.path == "/api/export/save" else 1_000_000
+                    try:
+                        raw_len = int(self.headers.get("Content-Length", "0"))
+                        if raw_len < 0 or raw_len > max_len:
+                            raise ExportError(413, f"请求体超过上限（{max_len // (1024 * 1024)} MB）", code="payload_too_large")
+                        payload = json.loads(self.rfile.read(raw_len) or b"{}")
+                        if not isinstance(payload, dict):
+                            raise ExportError(400, "请求体必须为 JSON 对象")
+                        if parsed_post.path == "/api/export/mkdir":
+                            self._send_json(create_export_dir(ws_root, payload.get("dir", ""), payload.get("name", "")), 201)
+                        else:
+                            result = save_export_file(
+                                ws_root,
+                                rel_dir=payload.get("dir", ""),
+                                filename=payload.get("filename", ""),
+                                content=payload.get("content", ""),
+                                encoding=payload.get("encoding", "utf-8"),
+                                overwrite=bool(payload.get("overwrite", False)),
+                            )
+                            self._send_json(result, 200)
+                    except ExportError as exc:
+                        self._send_json({"error": {"code": exc.code, "message": exc.message}}, exc.status)
+                    except (ValueError, json.JSONDecodeError) as exc:
+                        self._send_json({"error": {"code": "invalid_json", "message": str(exc)}}, 400)
                     return
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)

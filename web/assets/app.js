@@ -368,6 +368,7 @@ function exportPage() {
   const d=state.exportData;if(!d)return;
   const cell=v=>{let s=String(v??'');if(typeof v==='string'&&/^\s*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
   const csv=[d.columns.map(c=>cell(c.name)),...d.rows.map(r=>d.columns.map(c=>cell(r[c.name])))].map(r=>r.join(',')).join('\r\n');
+  if(typeof window.scadaExportFile==='function'){void window.scadaExportFile({title:'导出当前页 CSV',filename:d.filename,content:'\ufeff'+csv,mimeType:'text/csv;charset=utf-8'});return;}
   const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=d.filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -429,7 +430,7 @@ document.addEventListener('click',async e=>{
     if(action==='retry-failed'){el.disabled=true;try{const d=(await api('/api/actions/retry-failed',task()?{task:task()}:{})).data;const jobs=Object.values(d.tasks||{});for(const j of jobs)if(j.accepted)state.watching.set(j.job_id,j.task);notify(jobs.length?jobs.map(j=>`${j.task.toUpperCase()}：${j.accepted?'已接受重试':({no_failed_run:'最近任务未失败',already_running:'任务执行中'}[j.reason]||j.reason)}`).join('；'):'没有失败任务');await refreshStatus();}finally{el.disabled=false;}return render();}
     if(action?.startsWith('daemon-')){const r=await api(`/api/actions/daemon/${action.slice(7)}`,{});notify(r.data.stopping?'正在停止调度':action==='daemon-start'?'周期调度已启动':'周期调度已停止；当前任务将继续完成');return refreshStatus();}
     if(action==='direction'){const c=state.browse[task()];c.direction=c.direction==='asc'?'desc':'asc';c.page=0;return render();}
-    if(action==='export-filtered'){const name=task(),id=state.selected[name],c=state.browse[name];const q=new URLSearchParams({q:c.q,sort:c.sort,direction:c.direction,view:c.view});const response=await fetch(`/api/export/${name}/${id}?${q}`);if(!response.ok)throw new Error((await response.json()).error);const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=`${name}-${id}-filtered.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('筛选结果已导出，包含全部匹配行');return;}
+    if(action==='export-filtered'){const name=task(),id=state.selected[name],c=state.browse[name];const q=new URLSearchParams({q:c.q,sort:c.sort,direction:c.direction,view:c.view});const exportUrl=`/api/export/${name}/${id}?${q}`;const fname=`${name}-${id}-filtered.csv`;if(typeof window.scadaExportFile==='function'){const res=await window.scadaExportFile({title:'导出筛选结果 CSV',filename:fname,url:exportUrl,mimeType:'text/csv;charset=utf-8'});if(res&&!res.cancelled)notify(res.mode==='server'?`已保存到 ${res.relative_path}`:'筛选结果已导出，包含全部匹配行');return;}const response=await fetch(exportUrl);if(!response.ok)throw new Error((await response.json()).error);const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=fname;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);notify('筛选结果已导出，包含全部匹配行');return;}
     if(action==='export')return exportPage();
     if(action==='close-dialog')return document.querySelector('#value-dialog').close();
     if(action==='clear'){state.filter={task:'',status:'',source:''};state.page=0;}

@@ -1972,7 +1972,12 @@
     on('btn-lf-export', 'click', () => {
       const qs = new URLSearchParams({ kind: st.res.kind, domain: st.res.domain, device_type: st.res.devType, only_abnormal: st.res.onlyAbn ? '1' : '0', q: st.res.q });
       if (st.selectedRunId) qs.set('run_id', st.selectedRunId);
-      window.location.href = `/api/lf/results/export?${qs}`;
+      const url = `/api/lf/results/export?${qs}`;
+      if (typeof window.scadaExportFile === 'function') {
+        void window.scadaExportFile({ title: '导出潮流计算结果 CSV', filename: `pas-lf-results-${st.selectedRunId || 'latest'}.csv`, url, mimeType: 'text/csv;charset=utf-8' });
+      } else {
+        window.location.href = url;
+      }
     });
 
     // 参数与方式
@@ -2029,7 +2034,12 @@
     on('lf-log-search', 'input', (e) => { st.logs.q = e.target.value; st.logs.page = 0; clearTimeout(lTimer); lTimer = setTimeout(loadLogsView, 200); });
     on('btn-lf-logs-export', 'click', () => {
       const qs = new URLSearchParams({ level: st.logs.level, stage: st.logs.stage, window: st.logs.window, run_id: st.logs.runId, q: st.logs.q });
-      window.location.href = `/api/lf/logs/export?${qs}`;
+      const url = `/api/lf/logs/export?${qs}`;
+      if (typeof window.scadaExportFile === 'function') {
+        void window.scadaExportFile({ title: '导出潮流日志 CSV', filename: 'pas-lf-logs.csv', url, mimeType: 'text/csv;charset=utf-8' });
+      } else {
+        window.location.href = url;
+      }
     });
     on('lf-schedule-form', 'submit', async (e) => {
       e.preventDefault();

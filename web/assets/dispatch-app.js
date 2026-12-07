@@ -605,13 +605,20 @@
         notify('剪贴板受限，请直接点击「下载 .json」', true);
       }
     });
-    $('#disp-pkg-download')?.addEventListener('click', () => {
+    $('#disp-pkg-download')?.addEventListener('click', async () => {
       if (!st.previewPkg) return;
-      const blob = new Blob([JSON.stringify(st.previewPkg, null, 2)], { type: 'application/json;charset=utf-8' });
+      const text = JSON.stringify(st.previewPkg, null, 2);
+      const filename = `pas-dispatch-order-${st.previewOrderId || 'pkg'}.json`;
+      if (typeof window.scadaExportFile === 'function') {
+        const res = await window.scadaExportFile({ title: '导出调度控制报文 JSON', filename, content: text, mimeType: 'application/json;charset=utf-8' });
+        if (res && !res.cancelled) notify(res.mode === 'server' ? `已保存到 ${res.relative_path}` : `已导出指令 #${st.previewOrderId} 控制报文`);
+        return;
+      }
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `pas-dispatch-order-${st.previewOrderId || 'pkg'}.json`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
       notify(`已下载指令 #${st.previewOrderId} 控制报文`);

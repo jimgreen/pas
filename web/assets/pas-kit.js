@@ -1143,8 +1143,8 @@
         { title: sbHiddenNow ? '显示左侧导航栏' : '隐藏左侧导航栏', tag: '左栏', run: () => { setSidebarHidden(!sbHiddenNow); closeOverlay(); } },
         { title: '打开历史断面 A/B 对比 (LF / CA / SE)', tag: '操作', run: () => openDiffModal() },
         { title: '导出 SE→LF→CA 综合分析快照报告 (HTML)', tag: '报告', run: () => { closeOverlay(); window.open('/api/report/snapshot', '_blank'); } },
-        { title: '下载软件使用说明书 · PDF 矢量版', tag: '说明书', run: () => { closeOverlay(); window.location.href = '/api/manual/download?format=pdf'; } },
-        { title: '下载软件使用说明书 · 离线 HTML 版', tag: '说明书', run: () => { closeOverlay(); window.location.href = '/api/manual/download?format=html'; } },
+        { title: '下载软件使用说明书 · PDF 矢量版', tag: '说明书', run: () => { closeOverlay(); if (typeof window.scadaExportFile === 'function') { void window.scadaExportFile({ title: '导出 PAS 软件说明书 (PDF)', filename: 'PAS-Software-Manual.pdf', url: '/api/manual/download?format=pdf', mimeType: 'application/pdf' }); } else { window.location.href = '/api/manual/download?format=pdf'; } } },
+        { title: '下载软件使用说明书 · 离线 HTML 版', tag: '说明书', run: () => { closeOverlay(); if (typeof window.scadaExportFile === 'function') { void window.scadaExportFile({ title: '导出 PAS 软件说明书 (HTML)', filename: 'PAS-Software-Manual.html', url: '/api/manual/download?format=html', mimeType: 'text/html;charset=utf-8' }); } else { window.location.href = '/api/manual/download?format=html'; } } },
         { title: '查看数据源健康体检与工作目录', tag: '诊断', run: () => { window.location.href = '/settings.html?tab=datasource'; } },
       ];
       actions.forEach((a) => {

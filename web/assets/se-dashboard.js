@@ -2122,8 +2122,33 @@
     });
   }
 
+  let pasCurveTw = null;
+  let pasCurveTimeFilter = null;
+
+  function parseCalcTimeMs(raw) {
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      if (raw >= 1e17) return Math.round(raw / 1e6);
+      if (raw >= 1e14) return Math.round(raw / 1e3);
+      if (raw >= 1e11) return Math.round(raw);
+      return Math.round(raw * 1000);
+    }
+    const text = String(raw || '').trim();
+    if (!text) return NaN;
+    const ms = Date.parse(text.includes('T') ? text : text.replace(' ', 'T'));
+    return Number.isFinite(ms) ? ms : NaN;
+  }
+
+  function filterRowsByCurveWindow(rows) {
+    if (!pasCurveTimeFilter || !Array.isArray(rows) || !rows.length) return rows;
+    const { start, end } = pasCurveTimeFilter;
+    return rows.filter((r) => {
+      const ts = parseCalcTimeMs(r.calc_time);
+      return Number.isFinite(ts) ? (ts >= start && ts <= end) : true;
+    });
+  }
+
   function renderGlobalCurve() {
-    const rows = appState.curves.statsSeries || [];
+    const rows = filterRowsByCurveWindow(appState.curves.statsSeries || []);
     const metric = appState.curves.globalMetric;
     const legendEl = document.getElementById('global-chart-legend');
     const hostEl = document.getElementById('global-chart-host');
@@ -2246,7 +2271,12 @@
       hostEl.innerHTML = `<div class="se-empty">${esc(t('curves.no_data'))}</div>`;
       return;
     }
-    const pts = data.points;
+    const pts = filterRowsByCurveWindow(data.points);
+    if (!pts.length) {
+      legendEl.innerHTML = '';
+      hostEl.innerHTML = `<div class="se-empty">${esc(t('curves.no_data'))}</div>`;
+      return;
+    }
     const xLabels = pts.map((p) => fmtShortTime(p.calc_time));
     const fullLabels = pts.map((p) => `#${p.run_id} · ${fmtTime(p.calc_time)}`);
     const cSe = cssVar('--chart-se') || '#2563EB';
@@ -2947,6 +2977,10 @@
       return `"${s.replaceAll('"', '""')}"`;
     };
     const csv = [headers.map(cell), ...rows.map((r) => r.map(cell))].map((r) => r.join(',')).join('\r\n');
+    if (typeof window.scadaExportFile === 'function') {
+      void window.scadaExportFile({ title: '导出 SE 数据 CSV', filename, content: '\ufeff' + csv, mimeType: 'text/csv;charset=utf-8' });
+      return;
+    }
     const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
@@ -3234,8 +3268,29 @@
       document.querySelectorAll('#global-curve-metric .seg').forEach((b) => b.classList.toggle('active', b === btn));
       renderGlobalCurve();
     });
+    const twHost = document.getElementById('curve-time-window');
+    if (twHost && window.ScadaTimeWindow && !pasCurveTw) {
+      pasCurveTw = window.ScadaTimeWindow.create({
+        unit: 'day',
+        panMode: 'left',
+        onChange: (_st, range) => {
+          pasCurveTimeFilter = range;
+          if (appState.curves.limit < 200) {
+            appState.curves.limit = 200;
+            const limEl = document.getElementById('curve-limit');
+            if (limEl) limEl.value = '200';
+            void loadCurvesTab();
+          } else {
+            renderGlobalCurve();
+            renderPointCurve();
+          }
+        },
+      });
+      twHost.appendChild(pasCurveTw.el);
+    }
     on('curve-limit', 'change', async (e) => {
       appState.curves.limit = Number(e.target.value);
+      pasCurveTimeFilter = null;
       await loadCurvesTab();
     });
     on('pt-type-select', 'change', async (e) => {
@@ -3456,7 +3511,12 @@
         high_residual_only: m.highResOnly ? '1' : '0',
       });
       if (appState.selectedRunId) qs.set('run_id', appState.selectedRunId);
-      window.location.href = `/api/se/measurements/export?${qs.toString()}`;
+      const url = `/api/se/measurements/export?${qs.toString()}`;
+      if (typeof window.scadaExportFile === 'function') {
+        void window.scadaExportFile({ title: '导出状态估计量测 CSV', filename: `pas-se-measurements-${appState.selectedRunId || 'latest'}.csv`, url, mimeType: 'text/csv;charset=utf-8' });
+      } else {
+        window.location.href = url;
+      }
     });
 
     // 页内就地处置模态框（屏蔽 / 预过滤 / 伪量测 / 权重）

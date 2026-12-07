@@ -1671,10 +1671,16 @@ window.addEventListener('message', function(ev) {
     const htmlArt = extractHtmlArtifact(cur.reply);
     const isHtml = Boolean(htmlArt);
     const content = isHtml ? buildThemedIframeHtml(htmlArt) : `# ${cur.prompt}\n\n${cur.reply}`;
-    const blob = new Blob([content], { type: isHtml ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8' });
+    const filename = `pas-ai-${cur.run_id}.${isHtml ? 'html' : 'md'}`;
+    const mime = isHtml ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8';
+    if (typeof window.scadaExportFile === 'function') {
+      void window.scadaExportFile({ title: '导出 AI 分析结果', filename, content, mimeType: mime });
+      return;
+    }
+    const blob = new Blob([content], { type: mime });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `pas-ai-${cur.run_id}.${isHtml ? 'html' : 'md'}`;
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   };

@@ -430,11 +430,18 @@
       if (!st.selected) return;
       try {
         const pkg = await apiGet(`/api/templates/${st.selected.template_id}/export`);
-        const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json;charset=utf-8' });
+        const text = JSON.stringify(pkg, null, 2);
+        const filename = `pas-typical-day-${st.selected.template_id}.json`;
+        if (typeof window.scadaExportFile === 'function') {
+          const res = await window.scadaExportFile({ title: '导出典型日 JSON 模板包', filename, content: text, mimeType: 'application/json;charset=utf-8' });
+          if (res && !res.cancelled) notify(res.mode === 'server' ? `已保存到 ${res.relative_path}` : '已导出典型日 JSON 模板包');
+          return;
+        }
+        const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `pas-typical-day-${st.selected.template_id}.json`;
+        a.download = filename;
         a.click();
         URL.revokeObjectURL(url);
         notify('已导出典型日 JSON 模板包');

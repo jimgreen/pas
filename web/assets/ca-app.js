@@ -1283,7 +1283,12 @@
         const f = st.riskFilter;
         const qs = new URLSearchParams({ category: f.cat, severity: f.sev, risk_category: f.rtype, q: f.q });
         if (st.selectedRunId) qs.set('run_id', st.selectedRunId);
-        location.href = `/api/ca/risks/export?${qs}`;
+        const url = `/api/ca/risks/export?${qs}`;
+        if (typeof window.scadaExportFile === 'function') {
+          void window.scadaExportFile({ title: '导出 CA 风险明细 CSV', filename: `pas-ca-risks-${st.selectedRunId || 'latest'}.csv`, url, mimeType: 'text/csv;charset=utf-8' });
+        } else {
+          location.href = url;
+        }
       });
       $('#btn-svg-zoom-in')?.addEventListener('click', () => { st.svgView.scale = Math.min(4, st.svgView.scale * 1.2); updateSvgTransform(); });
       $('#btn-svg-zoom-out')?.addEventListener('click', () => { st.svgView.scale = Math.max(0.1, st.svgView.scale / 1.2); updateSvgTransform(); });
@@ -1463,7 +1468,12 @@
       $('#btn-log-export')?.addEventListener('click', () => {
         const lg = st.logs;
         const qs = new URLSearchParams({ level: lg.level, stage: lg.stage, window: lg.win, q: lg.q });
-        location.href = `/api/ca/logs/export?${qs}`;
+        const url = `/api/ca/logs/export?${qs}`;
+        if (typeof window.scadaExportFile === 'function') {
+          void window.scadaExportFile({ title: '导出 CA 日志 CSV', filename: 'pas-ca-logs.csv', url, mimeType: 'text/csv;charset=utf-8' });
+        } else {
+          location.href = url;
+        }
       });
       $('#ca-sched-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
