@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import json
 import os
+import ssl
 import sys
 import threading
 import time
@@ -37,10 +38,36 @@ from .config import get_host, get_port
 
 
 def _default_base_url() -> str:
-    """根据本模块 config.py 动态构造默认的 PAS Web 服务基地址。"""
+    """根据本模块 config.py 与本地 TLS 证书配置动态构造默认的 PAS Web 服务基地址。"""
+    from .web_tls import resolve_tls_paths
+
     host = get_host()
     connect_host = "127.0.0.1" if host in ("0.0.0.0", "::", "[::]") else host
-    return f"http://{connect_host}:{get_port('web')}"
+    host_part = f"[{connect_host}]" if ":" in connect_host and not connect_host.startswith("[") else connect_host
+    project_root = Path(__file__).resolve().parent.parent
+    try:
+        tls_enabled = resolve_tls_paths(auto_discover=True, project_root=project_root) is not None
+    except (OSError, ValueError):
+        tls_enabled = False
+    scheme = "https" if tls_enabled else "http"
+    return f"{scheme}://{host_part}:{get_port('web')}"
+
+
+def _local_ssl_context() -> ssl.SSLContext:
+    """构建本机 HTTPS 客户端上下文，自动信任共享证书目录中的 rootCA.crt。"""
+    from .web_tls import default_cert_search_dirs
+
+    ctx = ssl.create_default_context()
+    project_root = Path(__file__).resolve().parent.parent
+    for directory in default_cert_search_dirs(project_root):
+        ca_file = directory / "rootCA.crt"
+        if ca_file.is_file():
+            try:
+                ctx.load_verify_locations(cafile=str(ca_file))
+                break
+            except (OSError, ssl.SSLError):
+                pass
+    return ctx
 
 
 DEFAULT_BASE_URL = _default_base_url()
@@ -138,7 +165,8 @@ class PasBackendClient:
             method="GET",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            ctx = _local_ssl_context() if self.base_url.startswith("https://") else None
+            with urllib.request.urlopen(req, timeout=self.timeout, context=ctx) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
@@ -164,7 +192,8 @@ class PasBackendClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+            ctx = _local_ssl_context() if self.base_url.startswith("https://") else None
+            with urllib.request.urlopen(req, timeout=self.timeout, context=ctx) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
