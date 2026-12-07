@@ -808,6 +808,10 @@ def transition_dispatch_order(
                         receipt["message"] = f"已通过 Webhook 推送至外部控制接口（HTTP {resp.status}）"
                         next_st = "dispatched"
                 except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                    from .runtime_log import get_runtime_logger
+                    rlog = get_runtime_logger()
+                    if rlog is not None:
+                        rlog.log("WARNING", "dispatch", "webhook_failed", f"指令 Webhook 推送失败（已降级本地控制包）：{webhook}", exc=exc)
                     receipt["channel"] = f"webhook:{webhook}"
                     receipt["ok"] = False
                     receipt["message"] = f"Webhook 推送失败（已降级保留标准控制包）：{exc}"

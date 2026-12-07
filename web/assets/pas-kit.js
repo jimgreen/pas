@@ -1941,6 +1941,7 @@
         { id: 'settings-datasource', href: '/settings.html?tab=datasource', label: { 'zh-CN': '数据源与目录', 'en-US': 'Data Sources', 'ru-RU': 'Источники' } },
         { id: 'settings-database', href: '/settings.html?tab=database', label: { 'zh-CN': '数据库状态', 'en-US': 'Database', 'ru-RU': 'База данных' } },
         { id: 'settings-logs', href: '/settings.html?tab=logs', label: { 'zh-CN': '系统日志', 'en-US': 'System Logs', 'ru-RU': 'Сист. журнал' } },
+        { id: 'runtime-file-logs', href: '/runtime-logs', label: { 'zh-CN': '运行日志文件 (.log)', 'en-US': 'Runtime Log Files', 'ru-RU': 'Файлы логов (.log)' } },
       ],
     },
     { id: 'manual', icon: 'manual', href: '/manual.html', label: { 'zh-CN': '软件说明书', 'en-US': 'User Manual', 'ru-RU': 'Руководство' } },

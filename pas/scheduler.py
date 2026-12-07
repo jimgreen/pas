@@ -111,22 +111,44 @@ class Scheduler:
                     lk = lock_getter() or {}
                     if lk.get("locked"):
                         return False
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self._log_file("WARNING", "ew", "replay_lock_read_failed", "读取 EW 演练锁状态失败", exc=exc, throttled=True)
         if not self._ew_lock.acquire(blocking=False):
             return False
 
         def _bg() -> None:
             try:
                 runner(source=source)
-            except Exception:
+            except Exception as exc:
                 logger.exception("EW background run failed source=%s", source)
+                self._log_file("ERROR", "ew", "ew_bg_run_failed", f"EW 后台预警计算失败 source={source}", exc=exc)
             finally:
                 self._ew_lock.release()
 
         t = threading.Thread(target=_bg, name=f"pas-ew-{source}", daemon=True)
         t.start()
         return True
+
+    def _log_file(
+        self,
+        level: str,
+        log_type: str,
+        event: str,
+        message: str,
+        *,
+        exc: BaseException | None = None,
+        details: dict[str, Any] | None = None,
+        throttled: bool = False,
+        cooldown_sec: float = 60.0,
+    ) -> None:
+        from .runtime_log import get_runtime_logger
+        rlog = get_runtime_logger()
+        if rlog is None:
+            return
+        if throttled:
+            rlog.log_throttled(f"pas:{log_type}:{event}", level, log_type, event, message, cooldown_sec=cooldown_sec, details=details, exc=exc)
+        else:
+            rlog.log(level, log_type, event, message, details=details, exc=exc)
 
     def _record_log(self, level: str, message: str, **context: Any) -> None:
         control = getattr(self.repository, "control", None)
@@ -229,49 +251,78 @@ class Scheduler:
             persist_completed_run(repo, name, run_id, result, job["started_at"], started, kernel_seconds)
             if callable(se_log_fn):
                 se_stats = result.get("se_statistics") or {}
+                se_converged = bool(result.get("converged", True))
+                se_bad = int(se_stats.get("bad_data_count", 0) or 0)
+                se_lv = "WARN" if (not se_converged or se_bad > 0) else "INFO"
                 se_log_fn(
-                    level="INFO",
+                    level=se_lv,
                     stage="persist",
                     run_id=run_id,
                     source=source,
                     elapsed_ms=(time.perf_counter() - t_persist) * 1000.0,
-                    message=f"状态估计 #{run_id} 落库完成：量测 {se_stats.get('meas_count', 0)}，坏数据 {se_stats.get('bad_data_count', 0)}，合格率 {se_stats.get('pass_rate', 0.0):.2%}",
+                    message=f"状态估计 #{run_id} 落库完成：收敛={se_converged}，量测 {se_stats.get('meas_count', 0)}，坏数据 {se_bad}，合格率 {se_stats.get('pass_rate', 0.0):.2%}",
                     detail={
                         "elapsed_seconds": time.perf_counter() - started,
                         "kernel_seconds": kernel_seconds,
-                        "bad_data_count": se_stats.get("bad_data_count", 0),
+                        "converged": se_converged,
+                        "bad_data_count": se_bad,
                         "pass_rate": se_stats.get("pass_rate", 0.0),
                     },
                 )
+                if not se_converged or se_bad > 0:
+                    self._log_file(
+                        "WARNING",
+                        "se",
+                        "se_not_converged" if not se_converged else "se_bad_data",
+                        f"状态估计 #{run_id} {'未收敛' if not se_converged else '检出坏数据'}：坏数据={se_bad} 合格率={se_stats.get('pass_rate', 0.0):.2%}",
+                        details={"run_id": run_id, "source": source},
+                        throttled=True,
+                    )
                 auto_purge = getattr(repo, "se_logs_maybe_auto_purge", None)
                 if callable(auto_purge):
                     auto_purge()
             elif callable(lf_log_fn):
                 lf_stats = result.get("lf_statistics") or {}
+                lf_converged = bool(result.get("converged", True))
+                lf_viol = int(lf_stats.get("v_violation_count", 0) or 0) + int(lf_stats.get("overload_count", 0) or 0)
+                lf_lv = "WARN" if (not lf_converged or lf_viol > 0) else "INFO"
                 lf_log_fn(
-                    level="INFO",
+                    level=lf_lv,
                     stage="persist",
                     run_id=run_id,
                     source=source,
                     elapsed_ms=(time.perf_counter() - t_persist) * 1000.0,
-                    message=f"潮流计算 #{run_id} 落库完成：设备 {lf_stats.get('device_count', 0)}，网损率 {lf_stats.get('loss_rate', 0.0):.2f}%，越限 {lf_stats.get('v_violation_count', 0) + lf_stats.get('overload_count', 0)}",
+                    message=f"潮流计算 #{run_id} 落库完成：收敛={lf_converged}，设备 {lf_stats.get('device_count', 0)}，网损率 {lf_stats.get('loss_rate', 0.0):.2f}%，越限 {lf_viol}",
                     detail={
                         "elapsed_seconds": time.perf_counter() - started,
                         "kernel_seconds": kernel_seconds,
+                        "converged": lf_converged,
                         "source_se_run_id": lf_stats.get("source_se_run_id"),
                         "loss_rate": lf_stats.get("loss_rate", 0.0),
                     },
                 )
+                if not lf_converged or lf_viol > 0:
+                    self._log_file(
+                        "WARNING",
+                        "lf",
+                        "lf_not_converged" if not lf_converged else "lf_violation",
+                        f"潮流计算 #{run_id} {'未收敛' if not lf_converged else '存在越限告警'}：越限数={lf_viol} 网损率={lf_stats.get('loss_rate', 0.0):.2f}%",
+                        details={"run_id": run_id, "source": source},
+                        throttled=True,
+                    )
             elif callable(ca_log_fn):
                 ca_stats = result.get("ca_statistics") or {}
+                risk_lv = str(ca_stats.get("risk_level", result.get("risk_level", "安全")))
+                n_risk = int(ca_stats.get("n0_risk_count", 0) or 0) + int(ca_stats.get("n1_risk_count", 0) or 0)
+                ca_lv = "WARN" if (n_risk > 0 or risk_lv not in {"安全", "normal", "safe"}) else "INFO"
                 ca_log_fn(
-                    level="INFO",
+                    level=ca_lv,
                     stage="persist",
                     run_id=run_id,
                     source=source,
                     elapsed_ms=(time.perf_counter() - t_persist) * 1000.0,
                     message=(
-                        f"静态安全分析 #{run_id} 落库完成：风险等级 {ca_stats.get('risk_level', result.get('risk_level', '安全'))}，"
+                        f"静态安全分析 #{run_id} 落库完成：风险等级 {risk_lv}，"
                         f"评分 {ca_stats.get('security_score', 100.0)}，N-0 风险 {ca_stats.get('n0_risk_count', 0)}，"
                         f"N-1 扫描 {ca_stats.get('n1_total_count', 0)} 项（风险 {ca_stats.get('n1_risk_count', 0)}）"
                     ),
@@ -280,10 +331,19 @@ class Scheduler:
                         "kernel_seconds": kernel_seconds,
                         "source_lf_run_id": ca_stats.get("source_lf_run_id"),
                         "source_se_run_id": ca_stats.get("source_se_run_id"),
-                        "risk_level": ca_stats.get("risk_level"),
+                        "risk_level": risk_lv,
                         "security_score": ca_stats.get("security_score"),
                     },
                 )
+                if ca_lv == "WARN":
+                    self._log_file(
+                        "WARNING",
+                        "ca",
+                        "ca_risk_alert",
+                        f"静态安全分析 #{run_id} 风险告警：等级={risk_lv} N-0={ca_stats.get('n0_risk_count', 0)} N-1={ca_stats.get('n1_risk_count', 0)}",
+                        details={"run_id": run_id, "source": source},
+                        throttled=True,
+                    )
             with self._lock:
                 job.update(status="succeeded", kernel_seconds=kernel_seconds)
                 if not hasattr(self, "_consecutive_failures"):
@@ -297,8 +357,9 @@ class Scheduler:
                     self._active.discard(name)
                 try:
                     self._submit(next_cascade, "cascade")
-                except Exception:
+                except Exception as exc:
                     logger.exception("failed to cascade task=%s -> %s", name, next_cascade)
+                    self._log_file("ERROR", "scheduler", "cascade_submit_failed", f"级联派发失败 {name}->{next_cascade}", exc=exc)
             elif source != "chain":
                 policy = self.get_cascade_policy()
                 if policy.get("lf_to_ew") and callable(self._ew_runner):
@@ -307,6 +368,7 @@ class Scheduler:
             return True
         except Exception as exc:
             logger.exception("analysis failed task=%s run_id=%s", name, run_id)
+            self._log_file("ERROR", name, "analysis_failed", f"分析任务 {name.upper()} 执行失败", details={"run_id": run_id, "source": source}, exc=exc)
             if run_id is not None:
                 try:
                     repo.finish_run(run_id, "failed", utc_now(), time.perf_counter() - started, 1, type(exc).__name__, str(exc))
@@ -485,7 +547,11 @@ class Scheduler:
                         if stop_event.is_set() or self._daemon_stop.is_set():
                             break
                         if self._enabled(name) and now_mono >= self._next_due.get(name, float("inf")):
-                            self._submit(name, "schedule")
+                            try:
+                                self._submit(name, "schedule")
+                            except Exception as exc:
+                                logger.exception("failed to schedule task=%s", name)
+                                self._log_file("ERROR", "scheduler", "daemon_submit_failed", f"周期调度提交任务 {name} 失败", exc=exc, throttled=True)
                             # 连续失败时按 retry_seconds 阶梯退避（上限 4 倍周期），避免无效轮询刷爆日志与磁盘
                             base_period = float(self.config.tasks[name].period_seconds)
                             fails = getattr(self, "_consecutive_failures", {}).get(name, 0)
@@ -502,8 +568,9 @@ class Scheduler:
                     if callable(auto_purge):
                         try:
                             auto_purge()
-                        except Exception:
+                        except Exception as exc:
                             logger.exception("failed to auto purge se run logs")
+                            self._log_file("WARNING", "scheduler", "se_log_purge_failed", "自动清理 SE 运行日志失败", exc=exc, throttled=True)
                 if callable(self._ew_runner):
                     try:
                         control = getattr(self.repository, "control", None) or self.repository
@@ -514,8 +581,9 @@ class Scheduler:
                         if ew_enabled and now_ew >= self._ew_next_due:
                             self._ew_next_due = now_ew + ew_period
                             self.trigger_ew_async("schedule")
-                    except Exception:
+                    except Exception as exc:
                         logger.exception("failed to schedule periodic EW run")
+                        self._log_file("ERROR", "ew", "ew_schedule_failed", "EW 周期调度异常", exc=exc, throttled=True)
                 stop_event.wait(float(self.config.tick_seconds))
         finally:
             with self._lock:
@@ -625,6 +693,7 @@ class Scheduler:
                 }
             )
             if not (step_ok and converged):
+                self._log_file("WARNING", "chain", "chain_aborted", f"链式分析在 {task.upper()} 中止：{reason}", details={"run_id": run_id})
                 ok_all = False
                 break
         if ok_all and callable(self._ew_runner) and "ew" in tasks:
@@ -642,6 +711,7 @@ class Scheduler:
                     }
                 )
             except Exception as exc:
+                self._log_file("ERROR", "chain", "chain_ew_failed", "链式分析执行 EW 预警失败", exc=exc)
                 steps.append(
                     {
                         "task": "ew",
@@ -676,6 +746,11 @@ class Scheduler:
                 res = self.run_chain(tasks)
                 with self._lock:
                     self._last_chain = {**res, "running": False}
+            except Exception as exc:
+                logger.exception("PAS async chain worker crashed")
+                self._log_file("ERROR", "chain", "chain_worker_crash", "后台链式分析工作线程异常退出", exc=exc)
+                with self._lock:
+                    self._last_chain = {"ok": False, "running": False, "error": str(exc), "steps": []}
             finally:
                 with self._lock:
                     self._chain_running = False

@@ -157,6 +157,14 @@ class PasWebApp:
         self._mcp_lock = threading.Lock()
         self._ai_harness: Any = None
         self._ai_lock = threading.Lock()
+        from .runtime_log import configure_runtime_logger
+        ctrl_db = getattr(self.config, "control_database", None) or getattr(self.config, "database", None)
+        if ctrl_db:
+            log_dir = Path(str(ctrl_db)).resolve().parent / "logs"
+        else:
+            ws_dir = getattr(self.config, "workspace_directory", None)
+            log_dir = (Path(str(ws_dir)).resolve() / "logs") if ws_dir else (self.static_root.parent / "logs")
+        self.runtime_log = configure_runtime_logger(log_dir, module="pas", env_prefix="PAS")
         reg_ew = getattr(self.scheduler, "register_ew_runner", None)
         if callable(reg_ew):
             reg_ew(lambda source="schedule": self._execute_ew_run(source=source))
@@ -266,13 +274,15 @@ class PasWebApp:
         contingencies: list[dict[str, Any]] = []
         try:
             lf_snap = self._lf_repo().lf_snapshot()
-        except Exception:
+        except Exception as exc:
+            self.runtime_log.log_throttled("ew:lf_snap", "WARNING", "ew", "lf_snapshot_failed", "EW 预警读取基态潮流快照失败，已降级为空", cooldown_sec=60.0, exc=exc)
             lf_snap = None
         try:
             ca_repo = self._ca_repo()
             ca_snap = ca_repo.ca_snapshot()
             contingencies = ca_repo.ca_contingencies_list(enabled_only=True)
-        except Exception:
+        except Exception as exc:
+            self.runtime_log.log_throttled("ew:ca_snap", "WARNING", "ew", "ca_snapshot_failed", "EW 预警读取预想故障快照失败，已降级为空", cooldown_sec=60.0, exc=exc)
             ca_snap = None
             contingencies = []
 
@@ -288,19 +298,23 @@ class PasWebApp:
         ws_dir = getattr(self.config, "workspace_directory", None)
         overrides = [] if template_bundle else ew_repo.ew_overrides_list()
 
-        result = run_ew_analysis(
-            params=params,
-            weather_state=weather_state,
-            lf_snap=lf_snap,
-            ca_snap=ca_snap,
-            contingencies=contingencies,
-            model_tables=model_tables,
-            scada_db_path=Path(scada_db) if scada_db else None,
-            workspace_dir=Path(ws_dir) if ws_dir else None,
-            overrides=overrides,
-            template_bundle=template_bundle,
-        )
-        ew_run_id = ew_repo.ew_persist_run(result, source=source)
+        try:
+            result = run_ew_analysis(
+                params=params,
+                weather_state=weather_state,
+                lf_snap=lf_snap,
+                ca_snap=ca_snap,
+                contingencies=contingencies,
+                model_tables=model_tables,
+                scada_db_path=Path(scada_db) if scada_db else None,
+                workspace_dir=Path(ws_dir) if ws_dir else None,
+                overrides=overrides,
+                template_bundle=template_bundle,
+            )
+            ew_run_id = ew_repo.ew_persist_run(result, source=source)
+        except Exception as exc:
+            self.runtime_log.log("ERROR", "ew", "ew_run_failed", f"EW 态势预警计算或落库失败 source={source}", exc=exc)
+            raise
         result["ew_run_id"] = ew_run_id
         # 演练模式自动置位保护锁，恢复实时/手动执行自动释放演练锁
         try:
@@ -308,8 +322,8 @@ class PasWebApp:
                 ew_repo.ew_set_replay_lock(int(template_bundle["template_id"]), str(template_bundle.get("name") or ""))
             elif source in ("manual", "restore_live", "param_change", "chain"):
                 ew_repo.ew_set_replay_lock(None, "")
-        except Exception:
-            pass
+        except Exception as exc:
+            self.runtime_log.log_throttled("ew:replay_lock", "WARNING", "ew", "replay_lock_write_failed", "EW 演练锁状态更新失败", cooldown_sec=60.0, exc=exc)
         self._invalidate_pipeline_cache()
         return result
 
@@ -3170,6 +3184,63 @@ class PasWebApp:
 
             def do_GET(self):  # noqa: N802
                 parsed_get = urlparse(self.path)
+                if parsed_get.path in {"/runtime-logs", "/runtime-logs.html"}:
+                    from .runtime_log import render_runtime_log_viewer_html
+                    html_bytes = render_runtime_log_viewer_html(
+                        module_title="PAS 运行日志文件 (.log)",
+                        api_prefix="/api/runtime-logs",
+                        back_url="/overview.html",
+                    ).encode("utf-8")
+                    self._send_bytes(html_bytes, "text/html; charset=utf-8", cache_control="no-store")
+                    return
+                if parsed_get.path == "/api/runtime-logs/files":
+                    q_rl = parse_qs(parsed_get.query)
+                    self._send_json(app.runtime_log.list_files(
+                        date_str=q_rl.get("date", [""])[0],
+                        name_filter=q_rl.get("name", [""])[0],
+                    ), 200)
+                    return
+                if parsed_get.path == "/api/runtime-logs/read":
+                    q_rl = parse_qs(parsed_get.query)
+                    try:
+                        lim = int(q_rl.get("limit", ["500"])[0] or 500)
+                    except (TypeError, ValueError):
+                        lim = 500
+                    try:
+                        res = app.runtime_log.read_logs(
+                            file_name=q_rl.get("file", [""])[0],
+                            date_str=q_rl.get("date", [""])[0],
+                            name_filter=q_rl.get("name", [""])[0],
+                            level=q_rl.get("level", [""])[0],
+                            log_type=q_rl.get("type", [""])[0],
+                            keyword=q_rl.get("keyword", [""])[0],
+                            limit=lim,
+                            order=q_rl.get("order", ["desc"])[0],
+                        )
+                        self._send_json(res, 200)
+                    except ValueError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 400)
+                    except FileNotFoundError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 404)
+                    return
+                if parsed_get.path == "/api/runtime-logs/download":
+                    q_rl = parse_qs(parsed_get.query)
+                    try:
+                        fpath = app.runtime_log.resolve_file_path(q_rl.get("file", [""])[0])
+                        self._send_bytes(
+                            fpath.read_bytes(),
+                            "text/plain; charset=utf-8",
+                            cache_control="no-store",
+                            extra_headers={"Content-Disposition": f'attachment; filename="{fpath.name}"'},
+                        )
+                    except ValueError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 400)
+                    except FileNotFoundError as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 404)
+                    return
+                if parsed_get.path == "/api/runtime-logs/config":
+                    self._send_json(app.runtime_log.get_config(), 200)
+                    return
                 if parsed_get.path in {"/mcp", "/api/mcp"}:
                     from .mcp_server import MCP_PROTOCOL_VERSION, get_mcp_catalog_summary
 
@@ -3567,6 +3638,9 @@ class PasWebApp:
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
+                if urlparse(self.path).path == "/api/runtime-logs/cleanup":
+                    self._send_json(app.runtime_log.cleanup_expired(force=True), 200)
+                    return
                 try:
                     size = min(int(self.headers.get("Content-Length", "0")), 1_000_000)
                     payload = json.loads(self.rfile.read(size) or b"{}")
@@ -3577,6 +3651,16 @@ class PasWebApp:
                 self._send_json(response, status)
 
             def do_PUT(self):  # noqa: N802
+                if urlparse(self.path).path == "/api/runtime-logs/config":
+                    try:
+                        size = min(int(self.headers.get("Content-Length", "0")), 65_536)
+                        payload = json.loads(self.rfile.read(size) or b"{}")
+                        if not isinstance(payload, dict) or "retention_days" not in payload:
+                            raise ValueError("缺少 retention_days 参数")
+                        self._send_json(app.runtime_log.set_retention_days(payload["retention_days"]), 200)
+                    except (ValueError, json.JSONDecodeError) as exc:
+                        self._send_json({"ok": False, "error": str(exc)}, 400)
+                    return
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return

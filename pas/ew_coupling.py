@@ -35,7 +35,11 @@ def _connect_ro(path: Path) -> sqlite3.Connection | None:
         conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=3.0)
         conn.row_factory = sqlite3.Row
         return conn
-    except sqlite3.Error:
+    except sqlite3.Error as exc:
+        from .runtime_log import get_runtime_logger
+        rlog = get_runtime_logger()
+        if rlog is not None:
+            rlog.log_throttled(f"ew_coupling:{path.name}", "WARNING", "ew_coupling", "external_db_open_failed", f"只读打开外部耦合库失败：{path}", cooldown_sec=120.0, exc=exc)
         return None
 
 

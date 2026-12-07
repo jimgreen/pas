@@ -104,8 +104,11 @@ def _build_scheduler(config_path: str | Path | None = None, **workspace_options)
                             for r in conn.execute(f'SELECT idx, position, position_qual, {nu_expr} AS nu FROM "{brk_tbl}"'):
                                 if r["position"] is not None and r["position_qual"] == 0 and not r["nu"]:
                                     out[(brk_tbl, int(r["idx"]))] = int(r["position"])
-            except (OSError, sqlite3.Error):
-                pass
+            except (OSError, sqlite3.Error) as exc:
+                from .runtime_log import get_runtime_logger
+                rlog = get_runtime_logger()
+                if rlog is not None:
+                    rlog.log_throttled("cli:scada_breakers", "WARNING", "scada", "breaker_read_failed", f"读取 SCADA 开关遥信失败，已回退模型默认开关态：{meas_file}", cooldown_sec=60.0, exc=exc)
         return out
 
     def _run_lf_online(*, stage_logger=None):
