@@ -15,7 +15,7 @@ from .config import (
     get_port,
 )
 from .web import serve
-from .web_tls import add_tls_arguments
+from .web_tls import add_tls_arguments, resolve_cli_tls
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -48,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         resolved_port = get_port("web", override=args.port)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     scheduler, repository = _build_scheduler(args.config, **workspace_options)
+    tls_paths = resolve_cli_tls(args, project_root=Path(__file__).resolve().parent.parent)
     server = serve(
         scheduler.config,
         repository,
@@ -56,8 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         resolved_host,
         resolved_port,
         start_daemon=True,
-        ssl_cert=args.ssl_cert,
-        ssl_key=args.ssl_key,
+        ssl_cert=tls_paths[0] if tls_paths else None,
+        ssl_key=tls_paths[1] if tls_paths else None,
     )
     try:
         server.serve_forever()
