@@ -35,6 +35,53 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
 from .config import get_host, get_port
+from .runtime_log import (
+    DailyRuntimeLogger,
+    _parse_retention_days,
+    configure_runtime_logger,
+    get_runtime_logger,
+)
+
+_ALLOWED_LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR"}
+
+
+def _normalize_query_level(level: str | None) -> str:
+    """校验并规整运行日志级别过滤参数（支持 INFO / WARNING / ERROR 或留空）。"""
+    raw = str(level or "").strip().upper()
+    if raw in {"", "ALL"}:
+        return ""
+    if raw == "WARN":
+        return "WARNING"
+    if raw in {"CRITICAL", "FATAL"}:
+        return "ERROR"
+    if raw in _ALLOWED_LOG_LEVELS:
+        return raw
+    raise ValueError("level 仅支持 INFO / WARNING / ERROR（或留空表示全部）")
+
+
+def _split_filename_filter(filename: str | None) -> tuple[str, str]:
+    """区分精确 .log 文件名与模糊名称子串，并拦截路径穿越字符。"""
+    clean = str(filename or "").strip()
+    if not clean:
+        return "", ""
+    if "/" in clean or "\\" in clean or ".." in clean:
+        raise ValueError("无效的日志文件名")
+    if clean.lower().endswith(".log"):
+        return clean, ""
+    return "", clean
+
+
+def _resolve_runtime_logger(web_app: Any | None = None) -> DailyRuntimeLogger:
+    """获取当前 PAS 运行日志文件器；独立进程未注册时按默认目录懒初始化。"""
+    cur = get_runtime_logger()
+    if cur is not None:
+        return cur
+    if web_app is not None:
+        app_logger = getattr(web_app, "runtime_log", None)
+        if isinstance(app_logger, DailyRuntimeLogger):
+            return app_logger
+    project_root = Path(__file__).resolve().parent.parent
+    return configure_runtime_logger(project_root / "logs", module="pas", env_prefix="PAS")
 
 
 def _default_base_url() -> str:
@@ -406,6 +453,82 @@ def create_pas_mcp_server(
         if period_seconds is not None:
             payload["period_seconds"] = int(period_seconds)
         return _unwrap_or_error(client.post(f"/api/schedules/{task}", payload))
+
+    @mcp.tool(annotations=_ann_readonly("列出按天运行日志文件"))
+    def pas_system_list_runtime_logs(date: str = "", filename: str = "") -> dict[str, Any]:
+        """[只读] 列出 PAS 按天滚动存储的运行日志文件清单，支持按日期（YYYY-MM-DD）和文件名子串过滤。
+
+        Args:
+            date: 可选日期过滤（如 2026-04-01），留空返回全部日期。
+            filename: 可选文件名过滤关键字（不区分大小写），留空返回全部文件。
+        """
+        rlog = _resolve_runtime_logger(web_app)
+        data = rlog.list_files(date_str=str(date or "").strip(), name_filter=str(filename or "").strip())
+        return {"ok": True, "data": data}
+
+    @mcp.tool(annotations=_ann_readonly("查询按天运行日志内容"))
+    def pas_system_query_runtime_logs(
+        date: str = "",
+        filename: str = "",
+        keyword: str = "",
+        level: str = "",
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """[只读] 查询 PAS 按天运行日志内容，支持日期、文件名、关键字、日志级别（INFO/WARNING/ERROR）与返回条数过滤。
+
+        Args:
+            date: 可选日期过滤（YYYY-MM-DD），未指定 filename 时自动定位该日最新文件。
+            filename: 可选精确 .log 文件名或文件名子串过滤。
+            keyword: 可选正文关键字过滤（不区分大小写）。
+            level: 可选级别过滤（INFO / WARNING / ERROR），留空返回全部级别。
+            limit: 返回日志条数上限（1~5000，默认 200）。
+        """
+        try:
+            file_name_arg, name_filter_arg = _split_filename_filter(filename)
+            norm_level = _normalize_query_level(level)
+            max_n = max(1, min(5000, int(limit)))
+            rlog = _resolve_runtime_logger(web_app)
+            data = rlog.read_logs(
+                file_name=file_name_arg,
+                date_str=str(date or "").strip(),
+                name_filter=name_filter_arg,
+                level=norm_level,
+                keyword=str(keyword or "").strip(),
+                limit=max_n,
+            )
+            return {"ok": True, "data": data}
+        except (ValueError, FileNotFoundError) as exc:
+            return {"ok": False, "error": str(exc)}
+
+    @mcp.tool(annotations=_ann_readonly("获取运行日志保留策略"))
+    def pas_system_get_runtime_log_retention() -> dict[str, Any]:
+        """[只读] 获取 PAS 按天运行日志的当前保留天数策略、日志目录与默认保留天数。"""
+        rlog = _resolve_runtime_logger(web_app)
+        return {"ok": True, "data": rlog.get_config()}
+
+    @mcp.tool(annotations=_ann_write_config("设置运行日志保留天数并清理过期日志"))
+    def pas_system_set_runtime_log_retention(retention_days: int) -> dict[str, Any]:
+        """[高危·写配置] 设置 PAS 按天运行日志保留天数（1..3650）并立即扫描删除已过期的 .log 文件。
+
+        Args:
+            retention_days: 日志保留天数，必须为 1 到 3650 之间的整数。
+        """
+        try:
+            days = _parse_retention_days(retention_days)
+            rlog = _resolve_runtime_logger(web_app)
+            cfg = rlog.set_retention_days(days)
+            cleanup = rlog.cleanup_expired(force=True)
+            return {
+                "ok": True,
+                "data": {
+                    **cfg,
+                    "cleanup": cleanup,
+                    "removed_files": cleanup.get("removed_files", 0),
+                    "freed_bytes": cleanup.get("freed_bytes", 0),
+                },
+            }
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
 
     # =========================================================================
     # 二、状态估计（pas_se_*）

@@ -62,7 +62,7 @@ def test_mcp_catalog_prefixes_and_safety_annotations():
     assert cat["recommended_transport"] == "streamable-http"
     assert cat["embedded_endpoints"]["primary"] == "POST /mcp"
     assert cat["embedded_endpoints"]["alias"] == "POST /api/mcp"
-    assert cat["tools_count"] == 42
+    assert cat["tools_count"] == 46
     assert cat["resources_count"] == 6
     assert cat["prompts_count"] == 3
 
@@ -94,7 +94,14 @@ def test_mcp_catalog_prefixes_and_safety_annotations():
         assert item["annotations"]["readOnlyHint"] is False
 
     # 校验高危写配置工具标注清晰
-    for name in ("pas_se_params", "pas_lf_params", "pas_weather_set", "pas_templates_replay", "pas_templates_restore_live"):
+    for name in (
+        "pas_se_params",
+        "pas_lf_params",
+        "pas_weather_set",
+        "pas_templates_replay",
+        "pas_templates_restore_live",
+        "pas_system_set_runtime_log_retention",
+    ):
         item = by_name[name]
         assert item["risk_level"] == "high_risk_write"
         assert item["risk_badge"] == "高危·写配置"
@@ -103,7 +110,19 @@ def test_mcp_catalog_prefixes_and_safety_annotations():
         assert item["annotations"]["readOnlyHint"] is False
 
     # 校验只读工具标注清晰
-    for name in ("pas_pipeline_status", "pas_system_health", "pas_se_overview", "pas_lf_home", "pas_ca_home", "pas_ew_coupling", "pas_dispatch_overview", "pas_templates_list"):
+    for name in (
+        "pas_pipeline_status",
+        "pas_system_health",
+        "pas_system_list_runtime_logs",
+        "pas_system_query_runtime_logs",
+        "pas_system_get_runtime_log_retention",
+        "pas_se_overview",
+        "pas_lf_home",
+        "pas_ca_home",
+        "pas_ew_coupling",
+        "pas_dispatch_overview",
+        "pas_templates_list",
+    ):
         item = by_name[name]
         assert item["risk_level"] == "read_only"
         assert item["risk_badge"] == "只读"
@@ -127,7 +146,7 @@ def test_mcp_in_process_full_workflow_and_safety_guard(tmp_path: Path):
     try:
         # 1. MCP /api/mcp/info 路由可用
         info = app.api_get("/api/mcp/info")
-        assert info["ok"] is True and info["data"]["tools_count"] == 42
+        assert info["ok"] is True and info["data"]["tools_count"] == 46
 
         # 2. 触发 EW 推演并读取氢能热电耦合结果
         ew_run = _call_tool_sync(mcp, "pas_ew_run", {"source": "manual"})
@@ -241,7 +260,7 @@ def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
         assert hdr_get.get("mcp-protocol-version") == MCP_PROTOCOL_VERSION
         get_doc = json.loads(body_get.decode("utf-8"))
         assert get_doc["ok"] is True and get_doc["transport"] == "streamable-http"
-        assert get_doc["catalog"]["tools_count"] == 42
+        assert get_doc["catalog"]["tools_count"] == 46
 
         # 2. initialize（签发 Mcp-Session-Id）
         init_payload = json.dumps(
@@ -289,7 +308,7 @@ def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
         )
         assert st_list == 200
         tools = json.loads(body_list.decode("utf-8"))["result"]["tools"]
-        assert len(tools) == 42
+        assert len(tools) == 46
         tools_by_name = {t["name"]: t for t in tools}
         assert tools_by_name["pas_dispatch_transition_order"]["annotations"]["destructiveHint"] is True
         assert tools_by_name["pas_pipeline_status"]["annotations"]["readOnlyHint"] is True
@@ -429,3 +448,65 @@ def test_mcp_ca_lf_se_recent_runs_use_covering_index(tmp_path: Path):
         assert "USE TEMP B-TREE FOR ORDER BY" not in se_plan
     finally:
         repo.close()
+
+
+def test_mcp_runtime_log_tools_end_to_end(tmp_path: Path):
+    """回归验证 PAS 按天运行日志 4 个 MCP 工具：列表、内容筛选、保留策略查询与设置清理。"""
+    from datetime import date, timedelta
+    from pas import runtime_log as rlog_mod
+
+    orig_logger = rlog_mod._GLOBAL_LOGGER
+    try:
+        log_dir = tmp_path / "pas_logs"
+        logger = rlog_mod.configure_runtime_logger(log_dir, module="pas", env_prefix="PAS")
+        today_str = date.today().isoformat()
+        old_day = (date.today() - timedelta(days=35)).strftime("%Y%m%d")
+        old_file = log_dir / f"pas-runtime-{old_day}.log"
+        old_file.write_text("2025-01-01 00:00:00.000 [INFO] [sys] [old] expired pas log\n", encoding="utf-8")
+
+        logger.log("INFO", "pipeline", "run_ok", "PAS SE/LF/CA completed")
+        logger.log("WARNING", "ew", "forecast_gap", "weather forecast gap warning")
+        logger.log("ERROR", "dispatch", "guard_block", "dispatch safety blocked keyword_pas")
+
+        mcp = create_pas_mcp_server()
+
+        listed = _call_tool_sync(mcp, "pas_system_list_runtime_logs", {"date": today_str, "filename": "pas"})
+        assert listed["ok"] is True
+        assert len(listed["data"]["files"]) == 1
+        today_fname = listed["data"]["files"][0]["name"]
+
+        queried = _call_tool_sync(
+            mcp,
+            "pas_system_query_runtime_logs",
+            {"date": today_str, "filename": today_fname, "keyword": "keyword_pas", "level": "ERROR", "limit": 20},
+        )
+        assert queried["ok"] is True
+        assert queried["data"]["matched_lines"] == 1
+        assert queried["data"]["items"][0]["level"] == "ERROR"
+
+        warn_res = _call_tool_sync(mcp, "pas_system_query_runtime_logs", {"level": "WARNING", "limit": 10})
+        assert warn_res["ok"] is True
+        assert warn_res["data"]["matched_lines"] == 1
+        assert warn_res["data"]["items"][0]["level"] == "WARNING"
+
+        # 路径穿越与非法保留天数拦截
+        bad_file = _call_tool_sync(mcp, "pas_system_query_runtime_logs", {"filename": "../evil.log"})
+        assert bad_file["ok"] is False
+        bad_days_low = _call_tool_sync(mcp, "pas_system_set_runtime_log_retention", {"retention_days": 0})
+        assert bad_days_low["ok"] is False
+        bad_days_high = _call_tool_sync(mcp, "pas_system_set_runtime_log_retention", {"retention_days": 3651})
+        assert bad_days_high["ok"] is False
+
+        cfg = _call_tool_sync(mcp, "pas_system_get_runtime_log_retention", {})
+        assert cfg["ok"] is True and cfg["data"]["retention_days"] == 90
+
+        upd = _call_tool_sync(mcp, "pas_system_set_runtime_log_retention", {"retention_days": 14})
+        assert upd["ok"] is True
+        assert upd["data"]["retention_days"] == 14
+        assert upd["data"]["removed_files"] == 1
+        assert not old_file.exists()
+
+        cfg2 = _call_tool_sync(mcp, "pas_system_get_runtime_log_retention", {})
+        assert cfg2["ok"] is True and cfg2["data"]["retention_days"] == 14
+    finally:
+        rlog_mod._GLOBAL_LOGGER = orig_logger
