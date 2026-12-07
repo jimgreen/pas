@@ -2103,16 +2103,29 @@
       const header = config.fullLabels?.[idx] || xLabels[idx];
       const rows = validSeries.map((s) => {
         const val = s.values[idx];
-        return `<div><span style="color:${s.color}">●</span> ${esc(s.name)}: <strong>${fmtNum(val, 3)} ${esc(s.unit ?? unit)}</strong></div>`;
+        const u = s.unit ?? unit;
+        return `<div class="tip-row"><span class="tip-name"><span style="color:${s.color}">●</span> ${esc(s.name)}</span><strong class="tip-val tabular">${fmtNum(val, 3)}${u ? ` ${esc(u)}` : ''}</strong></div>`;
       }).join('');
       const badMark = badPoints.some((bp) => bp.index === idx)
-        ? `<div style="color:${badColor};font-weight:700">⚠ ${esc(t('legend.bad'))}</div>` : '';
-      tip.innerHTML = `<div style="color:${textMuted};margin-bottom:3px">${esc(header)}</div>${rows}${badMark}`;
+        ? `<div class="tip-sub" style="color:${badColor};font-weight:700">⚠ ${esc(t('legend.bad'))}</div>` : '';
+      tip.innerHTML = `<div class="tip-hd tabular">${esc(header)}</div>${rows}${badMark}`;
       tip.hidden = false;
-      const tipLeft = e.clientX - box.left + 12;
-      const tipTop = Math.max(6, e.clientY - box.top - 24);
-      tip.style.left = `${tipLeft + 180 > box.width ? Math.max(6, tipLeft - 195) : tipLeft}px`;
-      tip.style.top = `${tipTop}px`;
+      // 测量前复位位置防止靠近右/下缘挤压失真
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      const hostBox = container.getBoundingClientRect();
+      const tw = tip.offsetWidth || 0;
+      const th = tip.offsetHeight || 0;
+      const curX = e.clientX - hostBox.left;
+      const curY = e.clientY - hostBox.top;
+      let tx = curX + 12;
+      if (tx + tw > hostBox.width - 8) tx = curX - tw - 12;
+      tx = Math.max(8, Math.min(hostBox.width - tw - 8, tx));
+      let ty = curY - th - 10;
+      if (ty < 6) ty = curY + 12;
+      ty = Math.max(6, Math.min(hostBox.height - th - 6, ty));
+      tip.style.left = `${Math.round(tx)}px`;
+      tip.style.top = `${Math.round(ty)}px`;
     });
 
     svgEl.addEventListener('mouseleave', () => {

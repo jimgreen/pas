@@ -241,6 +241,49 @@
     return _tipEl;
   }
 
+  /** 按视口坐标定位 fixed 悬浮窗：先显示并复位防挤压，再实测宽高右优先翻左与双向钳位 */
+  function positionFixedTip(tip, clientX, clientY) {
+    if (!tip) return;
+    tip.hidden = false;
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    const tw = tip.offsetWidth || 0;
+    const th = tip.offsetHeight || 0;
+    const pad = 8;
+    const gap = 14;
+    const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 720;
+    let tx = clientX + gap;
+    if (tx + tw > vw - pad) tx = clientX - tw - gap;
+    tx = Math.max(pad, Math.min(vw - tw - pad, tx));
+    let ty = clientY - th - 10;
+    if (ty < pad) ty = clientY + gap;
+    ty = Math.max(pad, Math.min(vh - th - pad, ty));
+    tip.style.left = `${Math.round(tx)}px`;
+    tip.style.top = `${Math.round(ty)}px`;
+  }
+
+  /** 按局部容器坐标定位 absolute 悬浮窗：先显示并复位防挤压，再实测宽高右优先翻左与双向钳位 */
+  function positionLocalTip(tip, containerW, containerH, relX, relY) {
+    if (!tip) return;
+    tip.hidden = false;
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    const tw = tip.offsetWidth || 0;
+    const th = tip.offsetHeight || 0;
+    const padX = 8;
+    const padY = 6;
+    const gap = 12;
+    let tx = relX + gap;
+    if (tx + tw > containerW - padX) tx = relX - tw - gap;
+    tx = Math.max(padX, Math.min(containerW - tw - padX, tx));
+    let ty = relY - th - 10;
+    if (ty < padY) ty = relY + gap;
+    ty = Math.max(padY, Math.min(containerH - th - padY, ty));
+    tip.style.left = `${Math.round(tx)}px`;
+    tip.style.top = `${Math.round(ty)}px`;
+  }
+
   function renderTrendChart(svg, {
     points = [],
     unit = '',
@@ -348,13 +391,10 @@
         crossDot.setAttribute('cx', best.x.toFixed(1));
         crossDot.setAttribute('cy', best.y.toFixed(1));
         crossDot.style.display = '';
-        const extra = best.raw.extra ? `<div style="color:var(--text-muted)">${esc(best.raw.extra)}</div>` : '';
-        tip.innerHTML = `<div><strong>${esc(best.raw.xLabel || '')}</strong></div><div>${Number(best.raw.y).toFixed(digits)} ${esc(unit)}</div>${extra}`;
-        tip.hidden = false;
-        const tx = Math.min(window.innerWidth - tip.offsetWidth - 12, ev.clientX + 14);
-        const ty = Math.max(8, ev.clientY - tip.offsetHeight - 10);
-        tip.style.left = `${tx}px`;
-        tip.style.top = `${ty}px`;
+        const extra = best.raw.extra ? `<div class="tip-sub">${esc(best.raw.extra)}</div>` : '';
+        const valText = `${Number(best.raw.y).toFixed(digits)}${unit ? ` ${esc(unit)}` : ''}`;
+        tip.innerHTML = `<div class="tip-hd tabular">${esc(best.raw.xLabel || '')}</div><div class="tip-row"><strong class="tip-val tabular">${valText}</strong></div>${extra}`;
+        positionFixedTip(tip, ev.clientX, ev.clientY);
       });
       hit.addEventListener('mouseleave', () => {
         crossX.style.display = 'none';
@@ -369,11 +409,7 @@
     const tip = getTipEl();
     el.addEventListener('mousemove', (ev) => {
       tip.innerHTML = typeof htmlFn === 'function' ? htmlFn() : String(htmlFn || '');
-      tip.hidden = false;
-      const tx = Math.min(window.innerWidth - tip.offsetWidth - 12, ev.clientX + 14);
-      const ty = Math.max(8, ev.clientY - tip.offsetHeight - 10);
-      tip.style.left = `${tx}px`;
-      tip.style.top = `${ty}px`;
+      positionFixedTip(tip, ev.clientX, ev.clientY);
     });
     el.addEventListener('mouseleave', () => { tip.hidden = true; });
   }
@@ -3609,15 +3645,13 @@
         dotR.setAttribute('visibility', 'hidden');
       }
       const hostRect = hostEl.getBoundingClientRect();
-      tip.style.left = `${Math.min(hostRect.width - 210, Math.max(8, e.clientX - hostRect.left + 12))}px`;
-      tip.style.top = `${Math.max(6, Math.min(hostRect.height - 86, e.clientY - hostRect.top - 14))}px`;
       const row = rows[idx];
       const hd = cfg.tipTitle ? cfg.tipTitle(row, idx) : `${xLabelOf(row, idx)}${row.run_id ? ` · #${row.run_id}` : ''}`;
       tip.innerHTML = `
         <div class="tip-hd tabular">${esc(hd)}</div>
-        <div class="tip-row"><span>${esc(left.shortLabel || left.label || '')}</span><strong class="tabular">${lRaw[idx] != null ? `${lRaw[idx].toFixed(lDigits)}${esc(lUnit)}` : '—'}</strong></div>
-        <div class="tip-row"><span>${esc(right.shortLabel || right.label || '')}</span><strong class="tabular">${rRaw[idx] != null ? `${rRaw[idx].toFixed(rDigits)}${esc(rUnit)}` : '—'}</strong></div>`;
-      tip.hidden = false;
+        <div class="tip-row"><span class="tip-label">${esc(left.shortLabel || left.label || '')}</span><strong class="tip-val tabular">${lRaw[idx] != null ? `${lRaw[idx].toFixed(lDigits)}${esc(lUnit)}` : '—'}</strong></div>
+        <div class="tip-row"><span class="tip-label">${esc(right.shortLabel || right.label || '')}</span><strong class="tip-val tabular">${rRaw[idx] != null ? `${rRaw[idx].toFixed(rDigits)}${esc(rUnit)}` : '—'}</strong></div>`;
+      positionLocalTip(tip, hostRect.width, hostRect.height, e.clientX - hostRect.left, e.clientY - hostRect.top);
     });
 
     overlay?.addEventListener('mouseleave', () => {

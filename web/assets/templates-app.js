@@ -189,8 +189,15 @@
         dot.setAttribute('cx', cx);
         dot.setAttribute('cy', cy);
         dot.setAttribute('visibility', 'visible');
+        tip.innerHTML = [
+          `<span class="tpl-tip-seg"><strong>${esc(p.time_label)} (#${idx})</strong></span>`,
+          `<span class="tpl-tip-seg">负荷 <b style="color:#f59e0b">${fmt(p.load_kw, 1)}kW</b></span>`,
+          `<span class="tpl-tip-seg">风 <b style="color:#22c55e">${fmt(p.wind_kw, 1)}kW</b></span>`,
+          `<span class="tpl-tip-seg">光 <b style="color:#38bdf8">${fmt(p.pv_kw, 1)}kW</b></span>`,
+          `<span class="tpl-tip-seg">温 <b style="color:#a855f7">${fmt(p.ambient_temp_c, 1)}℃</b></span>`,
+          `<span class="tpl-tip-seg">风速 ${fmt(p.wind_speed_ms, 1)}m/s</span>`,
+        ].join('');
         tip.hidden = false;
-        tip.innerHTML = `<strong>${esc(p.time_label)} (#${idx})</strong> · 负荷 <b style="color:#f59e0b">${fmt(p.load_kw, 1)}kW</b> · 风 <b style="color:#22c55e">${fmt(p.wind_kw, 1)}kW</b> · 光 <b style="color:#38bdf8">${fmt(p.pv_kw, 1)}kW</b> · 温 <b style="color:#a855f7">${fmt(p.ambient_temp_c, 1)}℃</b> · 风速 ${fmt(p.wind_speed_ms, 1)}m/s`;
       });
       svg.addEventListener('mouseleave', () => {
         cross.setAttribute('visibility', 'hidden');

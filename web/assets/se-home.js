@@ -611,18 +611,29 @@
         dotR.setAttribute('visibility', 'visible');
       }
       const hostRect = host.getBoundingClientRect();
-      const leftPx = Math.min(hostRect.width - 216, Math.max(8, e.clientX - hostRect.left + 12));
-      const topPx = Math.max(6, Math.min(hostRect.height - 92, e.clientY - hostRect.top - 16));
-      tip.style.left = `${leftPx}px`;
-      tip.style.top = `${topPx}px`;
       const compTxt = row.completion_rate != null ? `${Number(row.completion_rate).toFixed(2)}%` : '—';
       const badTxt = row.bad_data_rate != null ? `${Number(row.bad_data_rate).toFixed(2)}%` : '—';
       tip.innerHTML = `
         <div class="tip-hd tabular">${esc(row.date)} ${esc(row.time_hm)} · #${row.run_id}</div>
-        <div class="tip-row"><span>${esc(t('core.comp_short'))}</span><strong class="tabular">${compTxt} (${row.valid_meas_count}/${row.state_count})</strong></div>
-        <div class="tip-row"><span>${esc(t('core.bad_short'))}</span><strong class="tabular">${badTxt} (${row.bad_data_count}/${row.valid_meas_count})</strong></div>
+        <div class="tip-row"><span class="tip-label">${esc(t('core.comp_short'))}</span><strong class="tip-val tabular">${compTxt} (${row.valid_meas_count}/${row.state_count})</strong></div>
+        <div class="tip-row"><span class="tip-label">${esc(t('core.bad_short'))}</span><strong class="tip-val tabular">${badTxt} (${row.bad_data_count}/${row.valid_meas_count})</strong></div>
         <div class="tip-sub">${esc(t('chart.click_log'))}</div>`;
       tip.hidden = false;
+      // 测量前复位位置，避免贴近边界导致宽度挤压失真
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      const tw = tip.offsetWidth || 0;
+      const th = tip.offsetHeight || 0;
+      const curX = e.clientX - hostRect.left;
+      const curY = e.clientY - hostRect.top;
+      let leftPx = curX + 12;
+      if (leftPx + tw > hostRect.width - 8) leftPx = curX - tw - 12;
+      leftPx = Math.max(8, Math.min(hostRect.width - tw - 8, leftPx));
+      let topPx = curY - th - 10;
+      if (topPx < 6) topPx = curY + 12;
+      topPx = Math.max(6, Math.min(hostRect.height - th - 6, topPx));
+      tip.style.left = `${Math.round(leftPx)}px`;
+      tip.style.top = `${Math.round(topPx)}px`;
     });
 
     overlay.addEventListener('mouseleave', () => {

@@ -561,14 +561,26 @@
         dot.setAttribute('visibility', 'visible');
       });
       if (tip) {
-        tip.innerHTML = `<div style="font-weight:700;margin-bottom:2px">${esc(labels[idx])} (#${idx})</div>`
-          + series.map((s) => `<div style="display:flex;justify-content:space-between;gap:10px"><span style="color:${s.color}">● ${esc(s.name)}</span><strong class="tabular">${fmt(s.data[idx], 1)}${s.rightAxis ? esc(rightUnit) : esc(unit)}</strong></div>`).join('');
+        tip.innerHTML = `<div class="tip-hd tabular">${esc(labels[idx])} (#${idx})</div>`
+          + series.map((s) => `<div class="tip-row"><span class="tip-name"><span style="color:${s.color}">●</span> ${esc(s.name)}</span><strong class="tip-val tabular">${fmt(s.data[idx], 1)}${s.rightAxis ? esc(rightUnit) : esc(unit)}</strong></div>`).join('');
         tip.hidden = false;
-        const tw = tip.offsetWidth || 150;
-        const tx = Math.min(window.innerWidth - tw - 12, ev.clientX + 14);
-        const ty = Math.max(12, ev.clientY - 26);
-        tip.style.left = `${tx}px`;
-        tip.style.top = `${ty}px`;
+        // 测量前复位位置避免靠近视口边缘挤压失真
+        tip.style.left = '0px';
+        tip.style.top = '0px';
+        const tw = tip.offsetWidth || 0;
+        const th = tip.offsetHeight || 0;
+        const pad = 8;
+        const gap = 14;
+        const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+        const vh = window.innerHeight || document.documentElement.clientHeight || 720;
+        let tx = ev.clientX + gap;
+        if (tx + tw > vw - pad) tx = ev.clientX - tw - gap;
+        tx = Math.max(pad, Math.min(vw - tw - pad, tx));
+        let ty = ev.clientY - th - 10;
+        if (ty < pad) ty = ev.clientY + gap;
+        ty = Math.max(pad, Math.min(vh - th - pad, ty));
+        tip.style.left = `${Math.round(tx)}px`;
+        tip.style.top = `${Math.round(ty)}px`;
       }
     };
     host.onpointerleave = () => {

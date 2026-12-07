@@ -1667,9 +1667,68 @@ body.pas-wall-mode .pas-wall-clock { display: inline-flex; }
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 11.5px;
+  line-height: 1.45;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
   color: var(--text-primary);
+  width: max-content;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 12px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.se-chart-tip .tip-hd,
+.pas-chart-tip .tip-hd {
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 3px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.se-chart-tip .tip-row,
+.pas-chart-tip .tip-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.se-chart-tip .tip-label,
+.se-chart-tip .tip-name,
+.se-chart-tip .tip-row > span,
+.pas-chart-tip .tip-label,
+.pas-chart-tip .tip-name,
+.pas-chart-tip .tip-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-chart-tip .tip-val,
+.se-chart-tip .tip-row > strong,
+.pas-chart-tip .tip-val,
+.pas-chart-tip .tip-row > strong {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.se-chart-tip .tip-sub,
+.pas-chart-tip .tip-sub {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==================== 3 & 4. 表格通用样式 ==================== */
@@ -3357,7 +3416,12 @@ body.se-splitting-h {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   font-size: 11.5px;
   line-height: 1.45;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 680px);
+  max-height: calc(100vh - 24px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 /* 链路耗时分解条 + Stale 警示 + 接线图热力图例 + 数据源健康网格 */
@@ -8071,8 +8135,13 @@ body.pas-wall-mode .ov-bot-table-wrap .se-table td {
 }
 .tpl-chart-tip {
   position: absolute;
-  top: 8px;
+  top: 24px;
   right: 10px;
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
   pointer-events: none;
   background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
   border: 1px solid var(--border-color);
@@ -8082,6 +8151,14 @@ body.pas-wall-mode .ov-bot-table-wrap .se-table td {
   line-height: 1.45;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   z-index: 4;
+  box-sizing: border-box;
+}
+.tpl-chart-tip[hidden] {
+  display: none;
+}
+.tpl-chart-tip .tpl-tip-seg {
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 .tpl-compare-panel {
   flex: 0.85;

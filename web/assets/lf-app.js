@@ -837,11 +837,24 @@
       cross.setAttribute('x2', String(cx));
       cross.setAttribute('visibility', 'visible');
       const r = rows[curIdx];
-      tip.innerHTML = `<div style="color:${muted}">#${r.run_id} · ${esc(fmtTime(r.calc_time))}</div><div>${esc(label)}: <strong>${fmtNum(vals[curIdx], 3)} ${esc(unit)}</strong></div>`;
+      tip.innerHTML = `<div class="tip-hd tabular">#${r.run_id} · ${esc(fmtTime(r.calc_time))}</div><div class="tip-row"><span class="tip-label">${esc(label)}</span><strong class="tip-val tabular">${fmtNum(vals[curIdx], 3)}${unit ? ` ${esc(unit)}` : ''}</strong></div>`;
       tip.hidden = false;
-      const left = e.clientX - box.left + 12;
-      tip.style.left = `${left + 180 > box.width ? Math.max(6, left - 195) : left}px`;
-      tip.style.top = `${Math.max(6, e.clientY - box.top - 24)}px`;
+      // 测量前复位位置防止贴边挤压
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      const hostBox = container.getBoundingClientRect();
+      const tw = tip.offsetWidth || 0;
+      const th = tip.offsetHeight || 0;
+      const curX = e.clientX - hostBox.left;
+      const curY = e.clientY - hostBox.top;
+      let tx = curX + 12;
+      if (tx + tw > hostBox.width - 8) tx = curX - tw - 12;
+      tx = Math.max(8, Math.min(hostBox.width - tw - 8, tx));
+      let ty = curY - th - 10;
+      if (ty < 6) ty = curY + 12;
+      ty = Math.max(6, Math.min(hostBox.height - th - 6, ty));
+      tip.style.left = `${Math.round(tx)}px`;
+      tip.style.top = `${Math.round(ty)}px`;
     });
     svgEl.addEventListener('mouseleave', () => { curIdx = -1; cross.setAttribute('visibility', 'hidden'); tip.hidden = true; });
     if (typeof onClickRun === 'function') {
