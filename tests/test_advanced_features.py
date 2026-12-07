@@ -279,3 +279,127 @@ def test_typical_day_templates_discover_capture_replay_and_io(tmp_path: Path):
         assert dl["ok"] is True and dl["data"]["deleted"] is True
     finally:
         repo.close()
+
+
+def test_dispatch_slow_webhook_does_not_block_pas_repository_and_handles_failure(tmp_path: Path, monkeypatch):
+    """验证慢 Webhook 在全局锁与 SQLite 写事务外执行：绝不阻塞 PAS 并发读写、防重复推送，且失败可回滚原状态并落库回执。"""
+    import threading
+    import time
+    import urllib.error
+    import urllib.request
+    from pas import dispatch_bridge
+
+    _seed_workspace(tmp_path)
+    repo = Repository(tmp_path / "pas.db")
+    repo.initialize()
+    try:
+        repo.dispatch_config_save({
+            "control_mode": "closed_loop_reserved",
+            "webhook_url": "http://127.0.0.1:19999/pas-hook",
+            "webhook_timeout_sec": 5.0,
+        })
+        order = repo.dispatch_order_create(
+            {
+                "source_module": "EW",
+                "action_type": "shed_flexible_load",
+                "device_name": "站区柔性电采暖负荷",
+                "target_kw": 12.5,
+                "reason": "慢 Webhook 非阻塞回归测试",
+                "status": "pending_approval",
+            },
+            workspace_dir=tmp_path,
+        )
+        oid = order["order_id"]
+        repo.dispatch_order_transition(oid, action="approve", actor="值班长", workspace_dir=tmp_path)
+
+        webhook_entered = threading.Event()
+        release_webhook = threading.Event()
+
+        class _FakeResp:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _n=512):
+                return b'{"accepted": true}'
+
+        def _slow_urlopen(req, timeout=5.0):
+            webhook_entered.set()
+            assert release_webhook.wait(timeout=5.0)
+            return _FakeResp()
+
+        monkeypatch.setattr(urllib.request, "urlopen", _slow_urlopen)
+
+        result_holder: dict[str, object] = {}
+
+        def _worker():
+            result_holder["res"] = repo.dispatch_order_transition(
+                oid, action="dispatch", actor="值班长", workspace_dir=tmp_path
+            )
+
+        t = threading.Thread(target=_worker, daemon=True)
+        t.start()
+        assert webhook_entered.wait(timeout=3.0), "Webhook 未按预期进入发送阶段"
+
+        # 慢 Webhook 阻塞期间，主线程的 PAS 读与写事务必须在 0.3s 内无阻塞完成
+        t0 = time.monotonic()
+        inflight = repo.dispatch_order_get(oid)
+        assert inflight is not None and inflight["status"] == "dispatching"
+        # 并发创建新工单（写事务）也不得被阻塞
+        other = repo.dispatch_order_create(
+            {
+                "source_module": "MANUAL",
+                "action_type": "shed_flexible_load",
+                "device_name": "站区柔性电采暖负荷",
+                "target_kw": 13.0,
+                "status": "pending_approval",
+            },
+            workspace_dir=tmp_path,
+        )
+        elapsed = time.monotonic() - t0
+        assert elapsed < 0.5, f"慢 Webhook 阻塞了 PAS 仓库读写（耗时 {elapsed:.3f}s）"
+        assert other["order_id"] != oid
+
+        # 推送中重复提交必须被原子拦截
+        try:
+            repo.dispatch_order_transition(oid, action="dispatch", actor="值班长", workspace_dir=tmp_path)
+            assert False, "dispatching 中重复下发未被拦截"
+        except ValueError as exc:
+            assert "正在推送" in str(exc)
+
+        # 放行慢 Webhook，校验最终状态与回执落库
+        release_webhook.set()
+        t.join(timeout=3.0)
+        assert not t.is_alive()
+        res = result_holder["res"]
+        assert isinstance(res, dict) and res["status"] == "dispatched"
+        assert res["dispatch_receipt"]["ok"] is True
+        assert res["dispatch_receipt"]["http_status"] == 200
+
+        # 验证 Webhook 失败时：批量与单条均恢复原状态 approved 并保留失败回执
+        oid2 = other["order_id"]
+        repo.dispatch_order_transition(oid2, action="approve", actor="值班长", workspace_dir=tmp_path)
+
+        def _failing_urlopen(req, timeout=5.0):
+            raise urllib.error.URLError("connection refused")
+
+        monkeypatch.setattr(urllib.request, "urlopen", _failing_urlopen)
+        batch = repo.dispatch_orders_batch_transition(
+            [oid2], action="dispatch", actor="值班长", workspace_dir=tmp_path
+        )
+        assert batch["succeeded_count"] == 0
+        assert batch["failed_count"] == 1
+        assert "Webhook 推送失败" in batch["failed"][0]["error"]
+
+        after_fail = repo.dispatch_order_get(oid2)
+        assert after_fail is not None
+        assert after_fail["status"] == "approved"
+        assert after_fail["dispatch_receipt"]["ok"] is False
+        assert "Webhook 推送失败" in after_fail["dispatch_receipt"]["message"]
+        assert dispatch_bridge.execute_dispatch_webhook is not None
+    finally:
+        repo.close()

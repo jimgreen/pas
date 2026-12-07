@@ -2603,6 +2603,12 @@
           </tbody>
         </table>
       `;
+      const checkedOnPage = selectableRows.filter((r) => m.selected.has(`${r.device_type}|${r.device_name}|${r.metric}`)).length;
+      const allEl = document.getElementById('meas-check-all');
+      if (allEl) {
+        allEl.checked = selectableRows.length > 0 && checkedOnPage === selectableRows.length;
+        allEl.indeterminate = checkedOnPage > 0 && checkedOnPage < selectableRows.length;
+      }
     }
 
     document.getElementById('meas-pager').innerHTML = `
@@ -3390,20 +3396,36 @@
       clearTimeout(balSearchTimer);
       balSearchTimer = setTimeout(() => renderBalanceTable(), 200);
     });
+    /** 筛选条件变化时清空跨视图残余勾选，避免批量操作误伤隐藏项。 */
+    const clearMeasSelection = () => {
+      if (appState.meas.selected.size > 0) {
+        appState.meas.selected.clear();
+      }
+      document.querySelectorAll('#meas-table-wrap .meas-row-chk, #meas-check-all').forEach((c) => {
+        c.checked = false;
+        c.indeterminate = false;
+      });
+      syncMeasBatchBar();
+    };
     on('meas-source-seg', 'click', (e) => {
       const btn = e.target.closest('.seg');
       if (!btn) return;
+      if (appState.meas.source !== btn.dataset.msrc) {
+        clearMeasSelection();
+      }
       appState.meas.source = btn.dataset.msrc;
       appState.meas.page = 0;
       document.querySelectorAll('#meas-source-seg .seg').forEach((b) => b.classList.toggle('active', b === btn));
       loadMeasurementsTab();
     });
     on('btn-meas-high-res', 'click', () => {
+      clearMeasSelection();
       appState.meas.highResOnly = !appState.meas.highResOnly;
       appState.meas.page = 0;
       loadMeasurementsTab();
     });
     on('meas-devtype-select', 'change', (e) => {
+      clearMeasSelection();
       appState.meas.devType = e.target.value;
       appState.meas.page = 0;
       loadMeasurementsTab();
@@ -3421,6 +3443,9 @@
     });
     let measSearchTimer;
     on('meas-search-input', 'input', (e) => {
+      if (appState.meas.q !== e.target.value) {
+        clearMeasSelection();
+      }
       appState.meas.q = e.target.value;
       appState.meas.page = 0;
       clearTimeout(measSearchTimer);
@@ -3429,6 +3454,7 @@
     on('meas-table-wrap', 'change', (e) => {
       if (e.target.id === 'meas-check-all') {
         const checked = e.target.checked;
+        e.target.indeterminate = false;
         document.querySelectorAll('#meas-table-wrap .meas-row-chk').forEach((chk) => {
           chk.checked = checked;
           const key = chk.dataset.rowKey;
@@ -3447,15 +3473,17 @@
           appState.meas.selected.delete(key);
         }
         const allChks = [...document.querySelectorAll('#meas-table-wrap .meas-row-chk')];
+        const checkedCnt = allChks.filter((c) => c.checked).length;
         const allEl = document.getElementById('meas-check-all');
-        if (allEl) allEl.checked = allChks.length > 0 && allChks.every((c) => c.checked);
+        if (allEl) {
+          allEl.checked = allChks.length > 0 && checkedCnt === allChks.length;
+          allEl.indeterminate = checkedCnt > 0 && checkedCnt < allChks.length;
+        }
         syncMeasBatchBar();
       }
     });
     on('btn-batch-clear', 'click', () => {
-      appState.meas.selected.clear();
-      document.querySelectorAll('#meas-table-wrap .meas-row-chk, #meas-check-all').forEach((c) => { c.checked = false; });
-      syncMeasBatchBar();
+      clearMeasSelection();
     });
     on('btn-batch-suppress', 'click', async () => {
       const items = [...appState.meas.selected.values()].map((it) => ({

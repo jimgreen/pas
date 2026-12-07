@@ -203,12 +203,25 @@
     $('#disp-confirm-modal').hidden = true;
   }
 
+  /** 根据当前表格行勾选态同步表头全选框（checked 与 indeterminate）。 */
+  function syncSelectAllCheckbox() {
+    const chkAll = $('#disp-chk-all');
+    if (!chkAll) return;
+    const rowChks = Array.from(document.querySelectorAll('#disp-orders-tbody .disp-row-chk'));
+    const total = rowChks.length;
+    const checkedCount = rowChks.filter((c) => c.checked).length;
+    chkAll.checked = total > 0 && checkedCount === total;
+    chkAll.indeterminate = checkedCount > 0 && checkedCount < total;
+  }
+
   function updateBatchBar() {
     const bar = $('#disp-batch-bar');
-    if (!bar) return;
-    const cnt = st.selectedIds.size;
-    bar.hidden = cnt === 0;
-    if ($('#disp-batch-label')) $('#disp-batch-label').textContent = `已选 ${cnt} 条指令`;
+    if (bar) {
+      const cnt = st.selectedIds.size;
+      bar.hidden = cnt === 0;
+      if ($('#disp-batch-label')) $('#disp-batch-label').textContent = `已选 ${cnt} 条指令`;
+    }
+    syncSelectAllCheckbox();
   }
 
   function syncNewDeviceDefaults() {
@@ -425,6 +438,13 @@
         try {
           const res = await apiPost('/api/dispatch/orders/batch', { order_ids: ids, action, actor, note });
           st.selectedIds.clear();
+          document.querySelectorAll('#disp-orders-tbody .disp-row-chk').forEach((c) => { c.checked = false; });
+          const chkAll = $('#disp-chk-all');
+          if (chkAll) {
+            chkAll.checked = false;
+            chkAll.indeterminate = false;
+          }
+          updateBatchBar();
           const msg = res.failed_count > 0
             ? `${txt}完成：成功 ${res.succeeded_count} 条，安全门禁拦截 ${res.failed_count} 条（${res.failed[0]?.error || ''}）`
             : `${txt}完成：全部 ${res.succeeded_count} 条已通过`;
@@ -501,7 +521,8 @@
 
     $('#disp-chk-all')?.addEventListener('change', (ev) => {
       const checked = ev.target.checked;
-      document.querySelectorAll('.disp-row-chk').forEach((c) => {
+      ev.target.indeterminate = false;
+      document.querySelectorAll('#disp-orders-tbody .disp-row-chk').forEach((c) => {
         c.checked = checked;
         const oid = Number(c.dataset.chkId);
         if (checked) st.selectedIds.add(oid);
@@ -514,8 +535,12 @@
     $('#btn-batch-revoke')?.addEventListener('click', () => handleBatchAction('revoke'));
     $('#btn-batch-clear')?.addEventListener('click', () => {
       st.selectedIds.clear();
-      if ($('#disp-chk-all')) $('#disp-chk-all').checked = false;
-      document.querySelectorAll('.disp-row-chk').forEach((c) => { c.checked = false; });
+      const chkAll = $('#disp-chk-all');
+      if (chkAll) {
+        chkAll.checked = false;
+        chkAll.indeterminate = false;
+      }
+      document.querySelectorAll('#disp-orders-tbody .disp-row-chk').forEach((c) => { c.checked = false; });
       updateBatchBar();
     });
 

@@ -701,7 +701,44 @@ def build_control_package(order: dict[str, Any], cfg: dict[str, Any]) -> dict[st
     }
 
 
-def transition_dispatch_order(
+def execute_dispatch_webhook(
+    webhook: str,
+    pkg: dict[str, Any],
+    *,
+    timeout_sec: float = 5.0,
+) -> dict[str, Any]:
+    """在锁与数据库事务之外执行同步 HTTP Webhook 推送，返回结构化回执结果。"""
+    try:
+        req = urllib.request.Request(
+            webhook,
+            data=json.dumps(pkg, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=float(timeout_sec or 5.0)) as resp:
+            body = resp.read(512).decode("utf-8", errors="replace")
+            return {
+                "ok": True,
+                "channel": f"webhook:{webhook}",
+                "http_status": resp.status,
+                "response_preview": body,
+                "message": f"已通过 Webhook 推送至外部控制接口（HTTP {resp.status}）",
+                "error": None,
+            }
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        from .runtime_log import get_runtime_logger
+        rlog = get_runtime_logger()
+        if rlog is not None:
+            rlog.log("WARNING", "dispatch", "webhook_failed", f"指令 Webhook 推送失败（已降级本地控制包）：{webhook}", exc=exc)
+        return {
+            "ok": False,
+            "channel": f"webhook:{webhook}",
+            "message": f"Webhook 推送失败（已降级保留标准控制包）：{exc}",
+            "error": exc,
+        }
+
+
+def prepare_dispatch_transition(
     conn: sqlite3.Connection,
     order_id: int,
     *,
@@ -709,22 +746,28 @@ def transition_dispatch_order(
     actor: str = "值班调度员",
     note: str = "",
     workspace_dir: Path | None = None,
-) -> dict[str, Any]:
-    """执行控制指令安全审批流状态跃迁与半自动/闭环下发（含 Safety Guard 二次强检）。"""
+    ctx: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """短事务阶段：校验审批门禁与 Safety Guard，非 Webhook 动作直接落库；
+    需外部 Webhook 推送时仅原子暂存为 dispatching 状态并返回待锁外执行的任务载荷。
+    """
     ensure_dispatch_schema(conn)
     order = get_dispatch_order(conn, order_id)
     if order is None:
         raise ValueError(f"未找到指令单 #{order_id}")
     cfg = get_dispatch_config(conn)
-    ctx = inspect_station_control_context(workspace_dir)
+    ctrl_ctx = ctx if ctx is not None else inspect_station_control_context(workspace_dir)
     cur_st = order["status"]
     now = _utc_now()
     act = str(action or "").strip().lower()
 
+    if cur_st == "dispatching":
+        raise ValueError(f"指令 #{order_id} 正在推送 Webhook，请稍候完成后再操作")
+
     if act == "submit":
         if cur_st != "draft":
             raise ValueError(f"当前状态 {cur_st} 不允许提交审批")
-        safety_st, safety_notes = evaluate_order_safety(order, cfg, ctx)
+        safety_st, safety_notes = evaluate_order_safety(order, cfg, ctrl_ctx)
         conn.execute(
             "UPDATE pas_dispatch_orders SET status='pending_approval', safety_status=?, safety_notes=?, updated_at=? WHERE order_id=?",
             (safety_st, "；".join(safety_notes), now, order_id),
@@ -738,7 +781,7 @@ def transition_dispatch_order(
             creator = str(order.get("created_by") or "").strip()
             if creator and creator != "PAS-Engine" and creator == str(actor or "").strip():
                 raise ValueError(f"已开启双人复核门禁：发起人（{creator}）不可自行批准本指令，请由其他值班员审批")
-        safety_st, safety_notes = evaluate_order_safety(order, cfg, ctx)
+        safety_st, safety_notes = evaluate_order_safety(order, cfg, ctrl_ctx)
         if safety_st == "blocked":
             raise ValueError(f"安全门禁拦截，无法批准：{'；'.join(safety_notes)}")
         conn.execute(
@@ -772,7 +815,7 @@ def transition_dispatch_order(
             raise ValueError("已开启安全审批门禁，必须先批准通过后方可执行下发")
         if cur_st in ("rejected", "revoked"):
             raise ValueError(f"状态 {cur_st} 禁止下发")
-        safety_st, safety_notes = evaluate_order_safety(order, cfg, ctx)
+        safety_st, safety_notes = evaluate_order_safety(order, cfg, ctrl_ctx)
         if safety_st == "blocked":
             raise ValueError(f"安全门禁拦截，禁止下发：{'；'.join(safety_notes)}")
 
@@ -793,37 +836,47 @@ def transition_dispatch_order(
         else:
             webhook = str(cfg.get("webhook_url") or "").strip()
             if webhook:
-                try:
-                    req = urllib.request.Request(
-                        webhook,
-                        data=json.dumps(pkg, ensure_ascii=False).encode("utf-8"),
-                        headers={"Content-Type": "application/json"},
-                        method="POST",
-                    )
-                    with urllib.request.urlopen(req, timeout=float(cfg.get("webhook_timeout_sec") or 5.0)) as resp:
-                        body = resp.read(512).decode("utf-8", errors="replace")
-                        receipt["channel"] = f"webhook:{webhook}"
-                        receipt["http_status"] = resp.status
-                        receipt["response_preview"] = body
-                        receipt["message"] = f"已通过 Webhook 推送至外部控制接口（HTTP {resp.status}）"
-                        next_st = "dispatched"
-                except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                    from .runtime_log import get_runtime_logger
-                    rlog = get_runtime_logger()
-                    if rlog is not None:
-                        rlog.log("WARNING", "dispatch", "webhook_failed", f"指令 Webhook 推送失败（已降级本地控制包）：{webhook}", exc=exc)
-                    receipt["channel"] = f"webhook:{webhook}"
-                    receipt["ok"] = False
-                    receipt["message"] = f"Webhook 推送失败（已降级保留标准控制包）：{exc}"
-                    raise ValueError(receipt["message"]) from exc
-            else:
-                receipt["channel"] = "local_control_package"
-                receipt["message"] = (
-                    "半自动审批已签发：标准 AGC/Schedule 控制指令包已归档，可点击「导出指令包」交由站内 AGC 执行"
-                    if mode == "semi_auto"
-                    else "闭环预留通道就绪（尚未配置外部 Webhook 地址）：标准指令包已签发归档"
+                # 阶段 1：短事务内原子标记为 dispatching 并暂存待推回执，随后释放全局锁与事务后再发起 HTTP 请求
+                pending_receipt = {
+                    **receipt,
+                    "channel": f"webhook:{webhook}",
+                    "pending": True,
+                    "message": "正在通过 Webhook 推送至外部控制接口",
+                }
+                cur = conn.execute(
+                    """UPDATE pas_dispatch_orders
+                       SET status='dispatching', safety_status=?, safety_notes=?,
+                           dispatch_mode=?, dispatch_receipt_json=?, updated_at=?
+                       WHERE order_id=? AND status=?""",
+                    (
+                        safety_st, "；".join(safety_notes),
+                        mode, json.dumps(pending_receipt, ensure_ascii=False), now,
+                        order_id, cur_st,
+                    ),
                 )
-                next_st = "dispatched"
+                if cur.rowcount == 0:
+                    raise ValueError(f"指令 #{order_id} 状态已变更，无法重复下发")
+                return None, {
+                    "order_id": int(order_id),
+                    "orig_status": cur_st,
+                    "actor": actor,
+                    "note": note,
+                    "now": now,
+                    "mode": mode,
+                    "safety_st": safety_st,
+                    "safety_notes": safety_notes,
+                    "webhook": webhook,
+                    "timeout_sec": float(cfg.get("webhook_timeout_sec") or 5.0),
+                    "pkg": pkg,
+                    "receipt_base": receipt,
+                }
+            receipt["channel"] = "local_control_package"
+            receipt["message"] = (
+                "半自动审批已签发：标准 AGC/Schedule 控制指令包已归档，可点击「导出指令包」交由站内 AGC 执行"
+                if mode == "semi_auto"
+                else "闭环预留通道就绪（尚未配置外部 Webhook 地址）：标准指令包已签发归档"
+            )
+            next_st = "dispatched"
 
         conn.execute(
             """UPDATE pas_dispatch_orders
@@ -844,7 +897,89 @@ def transition_dispatch_order(
     else:
         raise ValueError(f"不支持的状态动作：{act}")
 
-    return get_dispatch_order(conn, order_id)  # type: ignore[return-value]
+    return get_dispatch_order(conn, order_id), None
+
+
+def finalize_dispatch_webhook(
+    conn: sqlite3.Connection,
+    pending: dict[str, Any],
+    webhook_result: dict[str, Any],
+) -> tuple[dict[str, Any] | None, ValueError | None]:
+    """阶段 3：短事务内落库 Webhook 推送回执；成功转 dispatched，失败恢复原状态并保留失败回执。"""
+    ensure_dispatch_schema(conn)
+    order_id = int(pending["order_id"])
+    orig_status = str(pending["orig_status"])
+    actor = str(pending["actor"])
+    note = str(pending["note"])
+    mode = str(pending["mode"])
+    safety_st = str(pending["safety_st"])
+    safety_notes = list(pending["safety_notes"])
+    finished_at = _utc_now()
+
+    receipt = dict(pending["receipt_base"])
+    receipt["dispatched_at"] = finished_at
+    receipt["channel"] = webhook_result.get("channel", f"webhook:{pending['webhook']}")
+    receipt["ok"] = bool(webhook_result.get("ok"))
+    receipt["message"] = str(webhook_result.get("message") or "")
+    if "http_status" in webhook_result:
+        receipt["http_status"] = webhook_result["http_status"]
+    if "response_preview" in webhook_result:
+        receipt["response_preview"] = webhook_result["response_preview"]
+
+    if receipt["ok"]:
+        conn.execute(
+            """UPDATE pas_dispatch_orders
+               SET status='dispatched', safety_status=?, safety_notes=?, dispatched_at=?,
+                   dispatch_mode=?, dispatch_receipt_json=?, updated_at=?
+               WHERE order_id=?""",
+            (
+                safety_st, "；".join(safety_notes), finished_at,
+                mode, json.dumps(receipt, ensure_ascii=False), finished_at, order_id,
+            ),
+        )
+        _record_audit(
+            conn, order_id, actor=actor, action="dispatch",
+            from_status=orig_status, to_status="dispatched",
+            note=note or receipt["message"],
+            detail={"mode": mode, "channel": receipt["channel"]},
+        )
+        return get_dispatch_order(conn, order_id), None
+
+    # Webhook 推送失败：恢复原状态允许重试，同时落库失败回执便于排查
+    conn.execute(
+        """UPDATE pas_dispatch_orders
+           SET status=?, dispatch_receipt_json=?, updated_at=?
+           WHERE order_id=? AND status='dispatching'""",
+        (orig_status, json.dumps(receipt, ensure_ascii=False), finished_at, order_id),
+    )
+    err = ValueError(receipt["message"])
+    if webhook_result.get("error") is not None:
+        err.__cause__ = webhook_result["error"]
+    return None, err
+
+
+def transition_dispatch_order(
+    conn: sqlite3.Connection,
+    order_id: int,
+    *,
+    action: str,
+    actor: str = "值班调度员",
+    note: str = "",
+    workspace_dir: Path | None = None,
+) -> dict[str, Any]:
+    """执行控制指令安全审批流状态跃迁与半自动/闭环下发（含 Safety Guard 二次强检）。"""
+    order, pending = prepare_dispatch_transition(
+        conn, order_id, action=action, actor=actor, note=note, workspace_dir=workspace_dir
+    )
+    if pending is None:
+        return order  # type: ignore[return-value]
+    webhook_res = execute_dispatch_webhook(
+        pending["webhook"], pending["pkg"], timeout_sec=pending["timeout_sec"]
+    )
+    final_order, err = finalize_dispatch_webhook(conn, pending, webhook_res)
+    if err is not None:
+        raise err
+    return final_order  # type: ignore[return-value]
 
 
 def dispatch_overview(

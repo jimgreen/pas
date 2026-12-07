@@ -4089,7 +4089,6 @@ class Repository:
             raise ValueError(f"未找到控制指令单 #{order_id}")
         return build_control_package(order, get_dispatch_config(conn))
 
-    @synchronized
     def dispatch_order_transition(
         self,
         order_id: int,
@@ -4099,13 +4098,65 @@ class Repository:
         note: str = "",
         workspace_dir: Path | None = None,
     ) -> dict[str, Any]:
-        from .dispatch_bridge import transition_dispatch_order
-        conn = self._connection()
-        res = transition_dispatch_order(conn, order_id, action=action, actor=actor, note=note, workspace_dir=workspace_dir)
-        conn.commit()
-        return res
+        """执行指令单状态流转：锁内短事务校验并暂存，释放全局锁与事务后执行 HTTP Webhook，再进短事务落库回执。"""
+        from .dispatch_bridge import (
+            execute_dispatch_webhook,
+            finalize_dispatch_webhook,
+            inspect_station_control_context,
+            prepare_dispatch_transition,
+        )
 
-    @synchronized
+        # 只读读取外部 AGC/Schedule 上下文，移出全局写锁
+        ctrl_ctx = inspect_station_control_context(workspace_dir)
+        with self._lock:
+            conn = self._connection()
+            try:
+                order, pending = prepare_dispatch_transition(
+                    conn,
+                    order_id,
+                    action=action,
+                    actor=actor,
+                    note=note,
+                    workspace_dir=workspace_dir,
+                    ctx=ctrl_ctx,
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        if pending is None:
+            return order  # type: ignore[return-value]
+
+        # 阶段 2：全局锁与 SQLite 事务均已释放，安全执行外部同步 HTTP Webhook
+        try:
+            webhook_res = execute_dispatch_webhook(
+                pending["webhook"],
+                pending["pkg"],
+                timeout_sec=pending["timeout_sec"],
+            )
+        except BaseException as exc:
+            # 防御性兜底：非预期异常也必须恢复 dispatching 状态，避免工单永久悬挂
+            fallback_res = {
+                "ok": False,
+                "channel": f"webhook:{pending['webhook']}",
+                "message": f"Webhook 推送异常中止：{exc}",
+                "error": exc if isinstance(exc, Exception) else None,
+            }
+            with self._lock:
+                conn = self._connection()
+                finalize_dispatch_webhook(conn, pending, fallback_res)
+                conn.commit()
+            raise
+
+        # 阶段 3：短事务落库 Webhook 回执与最终状态
+        with self._lock:
+            conn = self._connection()
+            final_order, err = finalize_dispatch_webhook(conn, pending, webhook_res)
+            conn.commit()
+        if err is not None:
+            raise err
+        return final_order  # type: ignore[return-value]
+
     def dispatch_orders_batch_transition(
         self,
         order_ids: list[int],
@@ -4115,11 +4166,33 @@ class Repository:
         note: str = "",
         workspace_dir: Path | None = None,
     ) -> dict[str, Any]:
-        from .dispatch_bridge import batch_transition_orders
-        conn = self._connection()
-        res = batch_transition_orders(conn, order_ids, action=action, actor=actor, note=note, workspace_dir=workspace_dir)
-        conn.commit()
-        return res
+        """批量状态流转：逐单走锁外 Webhook 两阶段流程，避免慢 Webhook 阻塞全局 PAS API 与调度写库。"""
+        succeeded: list[dict[str, Any]] = []
+        failed: list[dict[str, Any]] = []
+        for raw_id in order_ids:
+            try:
+                oid = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            try:
+                res = self.dispatch_order_transition(
+                    oid,
+                    action=action,
+                    actor=actor,
+                    note=note,
+                    workspace_dir=workspace_dir,
+                )
+                succeeded.append({"order_id": oid, "status": res["status"], "device_name": res["device_name"]})
+            except (ValueError, TypeError, sqlite3.Error) as exc:
+                failed.append({"order_id": oid, "error": str(exc)})
+        return {
+            "action": action,
+            "total": len(order_ids),
+            "succeeded_count": len(succeeded),
+            "failed_count": len(failed),
+            "succeeded": succeeded,
+            "failed": failed,
+        }
 
     @synchronized
     def ew_set_replay_lock(self, template_id: int | None, template_name: str = "") -> dict[str, Any]:
