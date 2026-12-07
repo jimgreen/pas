@@ -15,6 +15,7 @@ from .config import (
     get_port,
 )
 from .web import serve
+from .web_tls import add_tls_arguments
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -30,6 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--host", default=None, help=f"监听地址（未指定时默认使用 config.py：{default_host}）")
     parser.add_argument("--port", type=int, default=None, help=f"监听端口（未指定时默认使用 config.py：{default_port}）")
     add_workspace_arguments(parser)
+    add_tls_arguments(parser)
     return parser
 
 
@@ -54,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
         resolved_host,
         resolved_port,
         start_daemon=True,
+        ssl_cert=args.ssl_cert,
+        ssl_key=args.ssl_key,
     )
     try:
         server.serve_forever()

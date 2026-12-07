@@ -3437,15 +3437,15 @@ class PasWebApp:
                     text_html = raw_bytes.decode("utf-8", errors="replace")
                     if "/assets/file-export.js" not in text_html and "</head>" in text_html:
                         inject = (
-                            '  <link rel="stylesheet" href="/assets/file-export.css?v=3">\n'
+                            '  <link rel="stylesheet" href="/assets/file-export.css?v=4">\n'
                             '  <link rel="stylesheet" href="/assets/time-window.css?v=1">\n'
-                            '  <script src="/assets/file-export.js?v=3"></script>\n'
+                            '  <script src="/assets/file-export.js?v=4"></script>\n'
                             '  <script src="/assets/time-window.js?v=3"></script>\n'
                             '</head>'
                         )
                         text_html = text_html.replace("</head>", inject, 1)
                         raw_bytes = text_html.encode("utf-8")
-                        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}-exp5"'
+                        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}-exp6"'
                 self._send_bytes(raw_bytes, ctype, etag=etag, cache_control="no-cache")
 
             def _serve_ai_sse(self, events_iter):
@@ -3621,8 +3621,11 @@ def serve(
     port: int | None = None,
     *,
     start_daemon: bool = False,
+    ssl_cert: str | Path | None = None,
+    ssl_key: str | Path | None = None,
 ) -> ThreadingHTTPServer:
     from .config import get_host, get_port
+    from .web_tls import wrap_http_server_tls
 
     resolved_host = get_host(host)
     if port is None:
@@ -3634,7 +3637,13 @@ def serve(
     app = PasWebApp(config, repository, scheduler, static_root)
     server = _PasThreadingHTTPServer((resolved_host, int(resolved_port)), app.handler_class())
     server.app = app
+    try:
+        wrap_http_server_tls(server, ssl_cert, ssl_key)
+    except Exception:
+        server.server_close()
+        raise
     if start_daemon:
         app.start_daemon()
-    logger.info("PAS web listening on http://%s:%s", resolved_host, server.server_address[1])
+    scheme = "https" if getattr(server, "tls_enabled", False) else "http"
+    logger.info("PAS web listening on %s://%s:%s", scheme, resolved_host, server.server_address[1])
     return server
