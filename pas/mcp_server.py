@@ -1340,6 +1340,45 @@ def get_mcp_catalog_summary() -> dict[str, Any]:
     }
 
 
+def _maybe_daemonize(
+    service_name: str,
+    *,
+    module: str,
+    argv: list[str],
+    cwd: Path,
+    log_dir: Path,
+    url_hint: str = "",
+) -> tuple[bool, list[str]]:
+    """优先调用上级公共 web_daemon.py，缺失时平滑回退到前台运行。"""
+    import importlib.util
+
+    project_root = Path(__file__).resolve().parent.parent
+    for candidate in (project_root.parent / "web_daemon.py", project_root / "web_daemon.py"):
+        if candidate.is_file():
+            mod_key = "_codex_web_daemon"
+            mod = sys.modules.get(mod_key)
+            cached = getattr(mod, "__file__", None) if mod is not None else None
+            if mod is None or not cached or Path(cached).resolve() != candidate.resolve():
+                spec = importlib.util.spec_from_file_location(mod_key, candidate)
+                if spec is not None and spec.loader is not None:
+                    loaded = importlib.util.module_from_spec(spec)
+                    sys.modules[mod_key] = loaded
+                    spec.loader.exec_module(loaded)
+                    mod = loaded
+            fn = getattr(mod, "maybe_daemonize", None)
+            if callable(fn):
+                return fn(
+                    service_name,
+                    module=module,
+                    argv=argv,
+                    cwd=cwd,
+                    log_dir=log_dir,
+                    url_hint=url_hint,
+                )
+    cleaned = [tok for tok in argv if tok not in {"--daemon", "--background", "--foreground"}]
+    return False, cleaned
+
+
 def build_parser() -> argparse.ArgumentParser:
     """构建 MCP 服务命令行参数解析器。"""
     from .config import add_workspace_arguments
@@ -1365,14 +1404,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, default=None, help=f"streamable-http / sse 监听端口（未指定时默认使用 config.py：{default_port}）")
     parser.add_argument("--timeout", type=float, default=30.0, help="HTTP 代理超时时间（秒）")
     parser.add_argument("--list-tools", action="store_true", help="仅打印可用 MCP Tools / Resources / Prompts 清单并退出")
+    parser.add_argument("--daemon", "--background", dest="daemon", action="store_true", help="仅 HTTP/SSE 网络传输模式有效：强制转入后台脱离终端运行")
+    parser.add_argument("--foreground", dest="foreground", action="store_true", help="强制留在前台运行（便于控制台调试）")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     from .config import DEFAULT_CONFIG_FILE, extract_workspace_options
 
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     workspace_options = extract_workspace_options(args)
 
     if args.list_tools:
@@ -1387,6 +1429,21 @@ def main(argv: list[str] | None = None) -> int:
         resolved_port = 0
     else:
         resolved_port = get_port("mcp", override=args.port)
+
+    # 仅 HTTP/SSE 网络传输模式允许转后台，stdio 模式严禁脱离控制台
+    if args.transport != "stdio":
+        project_root = Path(__file__).resolve().parent.parent
+        url_hint = f"http://{resolved_host}:{resolved_port}/mcp" if resolved_port else f"http://{resolved_host}/mcp"
+        daemonized, _ = _maybe_daemonize(
+            "pas_mcp",
+            module="pas.mcp_server",
+            argv=raw_argv,
+            cwd=project_root,
+            log_dir=project_root / "log",
+            url_hint=url_hint,
+        )
+        if daemonized:
+            return 0
 
     web_app = None
     has_ws_override = any(v is not None for v in workspace_options.values())
