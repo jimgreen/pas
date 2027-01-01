@@ -1291,7 +1291,8 @@
   const SB_MAX_W = 340;
 
   function getSidebarRail() {
-    try { return localStorage.getItem(SB_RAIL_KEY) === '1'; } catch { return false; }
+    // 全平台统一为双模式（悬浮 / 内嵌），不再使用图标轨模式
+    return false;
   }
 
   function getSidebarWidth() {
@@ -1317,15 +1318,26 @@
     applySidebarWidthVar(getSidebarWidth());
   }
 
-  // 首屏 <head> 阶段同步挂载状态类与自定义宽度，杜绝首帧左栏闪现或跳动
+  // 首屏 <head> 阶段同步挂载状态类、禁动画标记与自定义宽度，杜绝切页时左栏走一遍隐藏/显示流程
+  document.documentElement.classList.add('pas-sb-boot');
   applySidebarRootClasses(getSidebarMode(), getSidebarHidden(), getSidebarRail());
+  const _releasePasSbBoot = () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.classList.remove('pas-sb-boot');
+    }));
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _releasePasSbBoot, { once: true });
+  else _releasePasSbBoot();
 
   function sbText(key) {
     const lang = getLang();
     const dict = {
       'zh-CN': {
-        to_docked: '切换为内嵌模式（固定占栏）',
-        to_float: '切换为悬浮模式（靠左滑出）',
+        float_short: '悬浮',
+        dock_short: '内嵌',
+        show: '展开左栏',
+        to_docked: '内嵌模式',
+        to_float: '悬浮模式',
         to_rail: '折叠为紧凑图标轨 (56px)',
         from_rail: '展开完整导航栏',
         hide: '隐藏左栏',
@@ -1335,8 +1347,11 @@
         drag_sort_tip: '拖动排序（支持 Alt+↑/↓）',
       },
       'en-US': {
-        to_docked: 'Switch to Docked Sidebar',
-        to_float: 'Switch to Floating Sidebar',
+        float_short: 'Float',
+        dock_short: 'Dock',
+        show: 'Show Sidebar',
+        to_docked: 'Docked Sidebar',
+        to_float: 'Floating Sidebar',
         to_rail: 'Collapse to Icon Rail (56px)',
         from_rail: 'Expand Sidebar',
         hide: 'Hide Sidebar',
@@ -1346,8 +1361,11 @@
         drag_sort_tip: 'Drag to reorder (Alt+↑/↓)',
       },
       'ru-RU': {
-        to_docked: 'Закрепить панель (встроенная)',
-        to_float: 'Плавающая панель (по наведению)',
+        float_short: 'Поверх',
+        dock_short: 'Встр.',
+        show: 'Показать панель',
+        to_docked: 'Встроенная панель',
+        to_float: 'Плавающая панель',
         to_rail: 'Свернуть в панель иконок (56px)',
         from_rail: 'Развернуть панель',
         hide: 'Скрыть панель',
@@ -1452,33 +1470,33 @@
       document.body.appendChild(hotzone);
     }
 
-    // 将原左栏品牌控件（[P] PAS 在线分析平台）固定迁移至顶栏最左侧；左栏顶部保留紧凑目录头与三控按钮（图标轨/悬浮内嵌/隐藏）
+    // 将原左栏品牌控件固定迁移至顶栏最左侧，并在品牌最左侧挂载标准顶栏显隐开关 [◧]；左栏顶部统一为 [悬浮|内嵌][<]
     const brand = sidebar.querySelector('.brand');
-    let btnRail = null;
-    let btnMode = null;
+    let btnFloat = null;
+    let btnDock = null;
     let btnHide = null;
-    let sbHeadTitle = null;
-    const toolsHtml = `
-      <div class="pas-sb-tools">
-        <button type="button" class="pas-sb-icon-btn" id="pas-sb-rail-btn" aria-label="Toggle Icon Rail"></button>
-        <button type="button" class="pas-sb-icon-btn" id="pas-sb-mode-btn" aria-label="Sidebar Mode"></button>
-        <button type="button" class="pas-sb-icon-btn" id="pas-sb-hide-btn" aria-label="Hide Sidebar">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/><path d="M19 4v16"/></svg>
+    let btnTopToggle = null;
+    const modeBarHtml = `
+      <div class="ui-sidebar-mode-seg" role="group" aria-label="Sidebar Mode">
+        <button type="button" class="ui-sidebar-mode-btn" id="pas-sb-float-btn" data-pas-sb-mode="float">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="10" height="16" rx="2"/><path d="M17 7h4M17 12h4M17 17h4"/></svg>
+          <span data-pas-sb-lbl="float">${sbText('float_short')}</span>
         </button>
-      </div>`;
+        <button type="button" class="ui-sidebar-mode-btn" id="pas-sb-dock-btn" data-pas-sb-mode="docked">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+          <span data-pas-sb-lbl="docked">${sbText('dock_short')}</span>
+        </button>
+      </div>
+      <button type="button" class="ui-sidebar-hide-btn" id="pas-sb-hide-btn" aria-label="${sbText('hide')}" title="${sbText('hide')}">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>`;
     if (brand && topbar && !topbar.querySelector('.pas-topbar-brand')) {
       const sbHead = document.createElement('div');
-      sbHead.className = 'pas-sb-head';
-      sbHead.innerHTML = `
-        <span class="pas-sb-head-lbl">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="16" y2="12"/><line x1="3" y1="18" x2="12" y2="18"/></svg>
-          <span class="pas-sb-head-txt">导航</span>
-        </span>
-        ${toolsHtml}`;
+      sbHead.className = 'pas-sb-head ui-sidebar-bar';
+      sbHead.innerHTML = modeBarHtml;
       brand.parentNode.insertBefore(sbHead, brand);
-      sbHeadTitle = sbHead.querySelector('.pas-sb-head-txt');
-      btnRail = sbHead.querySelector('#pas-sb-rail-btn');
-      btnMode = sbHead.querySelector('#pas-sb-mode-btn');
+      btnFloat = sbHead.querySelector('#pas-sb-float-btn');
+      btnDock = sbHead.querySelector('#pas-sb-dock-btn');
       btnHide = sbHead.querySelector('#pas-sb-hide-btn');
 
       brand.classList.add('pas-topbar-brand');
@@ -1496,11 +1514,24 @@
         }
       });
       topbar.insertBefore(brand, topbar.firstChild);
-    } else if (brand && !brand.querySelector('.pas-sb-tools')) {
-      brand.insertAdjacentHTML('beforeend', toolsHtml);
-      btnRail = brand.querySelector('#pas-sb-rail-btn');
-      btnMode = brand.querySelector('#pas-sb-mode-btn');
-      btnHide = brand.querySelector('#pas-sb-hide-btn');
+    } else if (!sidebar.querySelector('.pas-sb-head')) {
+      const sbHead = document.createElement('div');
+      sbHead.className = 'pas-sb-head ui-sidebar-bar';
+      sbHead.innerHTML = modeBarHtml;
+      sidebar.prepend(sbHead);
+      btnFloat = sbHead.querySelector('#pas-sb-float-btn');
+      btnDock = sbHead.querySelector('#pas-sb-dock-btn');
+      btnHide = sbHead.querySelector('#pas-sb-hide-btn');
+    }
+    if (topbar && !topbar.querySelector('#pas-topbar-sb-toggle')) {
+      btnTopToggle = document.createElement('button');
+      btnTopToggle.id = 'pas-topbar-sb-toggle';
+      btnTopToggle.type = 'button';
+      btnTopToggle.className = 'ui-sidebar-toggle pas-topbar-sb-toggle';
+      btnTopToggle.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>';
+      topbar.insertBefore(btnTopToggle, topbar.firstChild);
+    } else if (topbar) {
+      btnTopToggle = topbar.querySelector('#pas-topbar-sb-toggle');
     }
 
     // ⑤ 注入侧栏右边缘 6px 隐形拖拽调宽热区（支持 Pointer Events 跟手拖动 + 双击复位）
@@ -1601,29 +1632,34 @@
 
     const refreshButtons = () => {
       const mode = getSidebarMode();
-      const rail = getSidebarRail();
       const effFloat = isEffectiveFloat();
-      if (btnRail) {
-        const isRail = mode === 'docked' && rail && !document.body.classList.contains('pas-wall-mode');
-        btnRail.innerHTML = isRail ? SVG_RAIL_EXPAND : SVG_RAIL_COLLAPSE;
-        btnRail.classList.toggle('is-active', isRail);
-        btnRail.title = sbText(isRail ? 'from_rail' : 'to_rail');
+      const isDocked = mode === 'docked';
+      if (btnFloat) {
+        btnFloat.classList.toggle('is-active', !isDocked);
+        btnFloat.setAttribute('aria-pressed', String(!isDocked));
+        btnFloat.title = sbText('to_float');
+        const fl = btnFloat.querySelector('[data-pas-sb-lbl="float"]');
+        if (fl) fl.textContent = sbText('float_short');
       }
-      if (btnMode) {
-        const isDocked = mode === 'docked';
-        btnMode.innerHTML = isDocked ? SVG_FLOAT : SVG_PIN;
-        btnMode.classList.toggle('is-active', isDocked);
-        btnMode.title = sbText(isDocked ? 'to_float' : 'to_docked');
+      if (btnDock) {
+        btnDock.classList.toggle('is-active', isDocked);
+        btnDock.setAttribute('aria-pressed', String(isDocked));
+        btnDock.title = sbText('to_docked');
+        const dl = btnDock.querySelector('[data-pas-sb-lbl="docked"]');
+        if (dl) dl.textContent = sbText('dock_short');
       }
       if (btnHide) {
         btnHide.title = sbText('hide');
+        btnHide.setAttribute('aria-label', sbText('hide'));
+      }
+      if (btnTopToggle) {
+        const visible = effFloat ? isPeeking : !getSidebarHidden();
+        btnTopToggle.classList.toggle('is-active', visible);
+        btnTopToggle.title = sbText(visible ? 'hide' : 'show');
+        btnTopToggle.setAttribute('aria-expanded', String(visible));
       }
       if (resizer) {
         resizer.title = sbText('resize_tip');
-      }
-      if (sbHeadTitle) {
-        const l = getLang();
-        sbHeadTitle.textContent = l === 'en-US' ? 'Navigation' : (l === 'ru-RU' ? 'Навигация' : '导航');
       }
       hotzone.title = sbText(effFloat ? 'edge_float' : 'edge_docked');
     };
@@ -1660,18 +1696,31 @@
       refreshButtons,
     };
 
-    if (btnRail) {
-      btnRail.addEventListener('click', (e) => {
+    if (btnFloat) {
+      btnFloat.addEventListener('click', (e) => {
         e.stopPropagation();
-        const isRailNow = getSidebarMode() === 'docked' && getSidebarRail();
-        setSidebarRail(!isRailNow);
+        setSidebarMode('float');
+        showFloat();
+        refreshButtons();
       });
     }
-    if (btnMode) {
-      btnMode.addEventListener('click', (e) => {
+    if (btnDock) {
+      btnDock.addEventListener('click', (e) => {
         e.stopPropagation();
-        const next = getSidebarMode() === 'float' ? 'docked' : 'float';
-        setSidebarMode(next);
+        setSidebarMode('docked');
+        refreshButtons();
+      });
+    }
+    if (btnTopToggle) {
+      btnTopToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (isEffectiveFloat()) {
+          if (isPeeking) { suppressEdgeUntil = Date.now() + 450; hideFloatImmediate(); }
+          else showFloat();
+        } else {
+          setSidebarHidden(!getSidebarHidden());
+        }
+        refreshButtons();
       });
     }
     if (btnHide) {
@@ -1683,6 +1732,7 @@
         } else {
           setSidebarHidden(true);
         }
+        refreshButtons();
       });
     }
 
