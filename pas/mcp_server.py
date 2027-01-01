@@ -1,16 +1,18 @@
 """PAS 在线分析平台标准 MCP（Model Context Protocol）服务端。
 
+基于官方 `mcp.server.mcpserver.MCPServer`（mcp 2.4.1 / 2026-07-28 协议）构建，
 将南极秦岭站交直流微电网 PAS 全站核心能力封装为标准化 MCP Tools / Resources / Prompts，
 供各类 AI 智能体与统一 MCP 聚合网关直接调用。
 
 核心设计规范：
-1. **传输协议**：推荐统一使用 **Streamable HTTP**，已原生挂载在 PAS Web 同端口
+1. **传输协议**：推荐统一使用 **Streamable HTTP**（2026-07-28 无状态单次交换 + `server/discover`），
+   已通过官方 `StreamableHTTPSessionManager` 原生挂载在 PAS Web 同端口
    ``POST /mcp`` 与 ``POST /api/mcp``（免起第二进程、零写锁冲突），同时也支持独立启动
    ``python -m pas.mcp_server --transport streamable-http`` 及 ``stdio`` / ``sse``；
-2. **标准能力**：完整支持 ``initialize``、``notifications/initialized``、``ping``、
-   ``tools/list``、``tools/call``、``resources/list``、``resources/read``、``prompts/list``、``prompts/get``；
+2. **标准能力**：完整支持 ``server/discover``、``tools/list``、``tools/call``、
+   ``resources/list``、``resources/read``、``resources/templates/list``、``prompts/list``、``prompts/get``；
 3. **命名与安全标注**：所有工具名统一采用 ``pas_<module>_<action>`` 模块前缀，并附带官方 MCP
-   ``ToolAnnotations``（``readOnlyHint`` / ``destructiveHint`` / ``idempotentHint`` / ``openWorldHint``）
+   ``ToolAnnotations``（``read_only_hint`` / ``destructive_hint`` / ``idempotent_hint`` / ``open_world_hint``）
    与显性风险等级标识（``[只读]`` / ``[触发计算]`` / ``[高危·写配置]`` / ``[高危·控机]``）。
 """
 
@@ -31,8 +33,12 @@ import uuid
 from pathlib import Path
 from typing import Any, Literal
 
-from mcp.server.fastmcp import FastMCP
-from mcp.types import ToolAnnotations
+from mcp.server.mcpserver import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp_types import ToolAnnotations
+from mcp_types.version import LATEST_PROTOCOL_VERSION
+from starlette.applications import Starlette
+from starlette.routing import Route
 
 from .config import get_host, get_port
 from .runtime_log import (
@@ -118,7 +124,7 @@ def _local_ssl_context() -> ssl.SSLContext:
 
 
 DEFAULT_BASE_URL = _default_base_url()
-MCP_PROTOCOL_VERSION = "2025-03-26"
+MCP_PROTOCOL_VERSION = LATEST_PROTOCOL_VERSION
 MCP_SERVER_NAME = "pas-online-analysis"
 MCP_SERVER_VERSION = "2.1.0"
 
@@ -136,40 +142,40 @@ MCP_INSTRUCTIONS = (
 def _ann_readonly(title: str) -> ToolAnnotations:
     return ToolAnnotations(
         title=f"[只读] {title}",
-        readOnlyHint=True,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=False,
     )
 
 
 def _ann_compute(title: str) -> ToolAnnotations:
     return ToolAnnotations(
         title=f"[触发计算] {title}",
-        readOnlyHint=False,
-        destructiveHint=False,
-        idempotentHint=False,
-        openWorldHint=False,
+        read_only_hint=False,
+        destructive_hint=False,
+        idempotent_hint=False,
+        open_world_hint=False,
     )
 
 
 def _ann_write_config(title: str) -> ToolAnnotations:
     return ToolAnnotations(
         title=f"[高危·写配置] {title}",
-        readOnlyHint=False,
-        destructiveHint=True,
-        idempotentHint=False,
-        openWorldHint=False,
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=False,
     )
 
 
 def _ann_high_risk_control(title: str) -> ToolAnnotations:
     return ToolAnnotations(
         title=f"[高危·控机] {title}",
-        readOnlyHint=False,
-        destructiveHint=True,
-        idempotentHint=False,
-        openWorldHint=True,
+        read_only_hint=False,
+        destructive_hint=True,
+        idempotent_hint=False,
+        open_world_hint=True,
     )
 
 
@@ -269,9 +275,9 @@ def _classify_tool_risk(name: str, annotations: ToolAnnotations | None) -> dict[
     """根据工具名称与 ToolAnnotations 提取模块前缀和显性风险等级。"""
     parts = name.split("_")
     module = parts[1] if len(parts) >= 3 and parts[0] == "pas" else "core"
-    ro = bool(getattr(annotations, "readOnlyHint", False))
-    dest = bool(getattr(annotations, "destructiveHint", False))
-    ow = bool(getattr(annotations, "openWorldHint", False))
+    ro = bool(getattr(annotations, "read_only_hint", False))
+    dest = bool(getattr(annotations, "destructive_hint", False))
+    ow = bool(getattr(annotations, "open_world_hint", False))
     if ro:
         risk_level, risk_badge = "read_only", "只读"
     elif dest and ow:
@@ -285,7 +291,7 @@ def _classify_tool_risk(name: str, annotations: ToolAnnotations | None) -> dict[
         "risk_level": risk_level,
         "risk_badge": risk_badge,
         "is_high_risk": risk_level in ("high_risk_write", "high_risk_control"),
-        "annotations": annotations.model_dump(exclude_none=True) if annotations is not None else {},
+        "annotations": annotations.model_dump(by_alias=True, exclude_none=True) if annotations is not None else {},
     }
 
 
@@ -296,7 +302,7 @@ def create_pas_mcp_server(
     host: str | None = None,
     port: int | None = None,
     timeout: float = 30.0,
-) -> FastMCP:
+) -> MCPServer:
     """构建并注册全部 PAS MCP Tools / Resources / Prompts（全工具统一模块前缀 + 安全标注）。"""
     resolved_host = get_host(host)
     if port is None:
@@ -306,11 +312,21 @@ def create_pas_mcp_server(
     else:
         resolved_port = get_port("mcp", override=port)
     client = PasBackendClient(base_url=base_url, web_app=web_app, timeout=timeout)
-    mcp = FastMCP(
+    mcp = MCPServer(
         name=MCP_SERVER_NAME,
+        version=MCP_SERVER_VERSION,
         instructions=MCP_INSTRUCTIONS,
-        host=resolved_host,
-        port=resolved_port,
+    )
+    setattr(
+        mcp,
+        "_http_config",
+        {
+            "host": resolved_host,
+            "port": resolved_port,
+            "streamable_http_path": "/mcp",
+            "stateless_http": True,
+            "json_response": True,
+        },
     )
 
     # =========================================================================
@@ -1115,274 +1131,180 @@ def create_pas_mcp_server(
     return mcp
 
 
-class PasStreamableHttpHandler:
-    """符合 MCP 2025-03-26 Streamable HTTP 规范的同步 JSON-RPC 分发器。
+def build_streamable_http_app(
+    mcp: MCPServer,
+    *,
+    streamable_http_path: str = "/mcp",
+    stateless_http: bool = True,
+    json_response: bool = True,
+    host: str | None = None,
+    transport_security: TransportSecuritySettings | None = None,
+) -> Starlette:
+    """构建官方 MCP 2.4.1 Streamable HTTP ASGI 应用，同时挂载 `/mcp` 与 `/api/mcp` 双端点。"""
+    http_cfg: dict[str, Any] = getattr(mcp, "_http_config", {})
+    resolved_host = host or http_cfg.get("host") or get_host()
+    resolved_security = (
+        transport_security
+        if transport_security is not None
+        else TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    )
+    app = mcp.streamable_http_app(
+        streamable_http_path=streamable_http_path,
+        stateless_http=stateless_http,
+        json_response=json_response,
+        host=resolved_host,
+        transport_security=resolved_security,
+    )
+    primary_route = next((r for r in app.routes if isinstance(r, Route) and r.path == streamable_http_path), None)
+    if primary_route is not None:
+        existing_paths = {getattr(r, "path", None) for r in app.routes}
+        if "/api/mcp" not in existing_paths:
+            app.routes.append(Route("/api/mcp", endpoint=primary_route.endpoint))
+        if "/mcp" not in existing_paths:
+            app.routes.append(Route("/mcp", endpoint=primary_route.endpoint))
+    return app
 
-    直接挂载在 PAS Web 的 ``POST /mcp`` 与 ``POST /api/mcp``，复用进程内 ``PasWebApp``，
-    支持 ``initialize``、``notifications/initialized``、``ping``、``tools/list``、``tools/call``、
-    ``resources/list``、``resources/read``、``prompts/list``、``prompts/get`` 及批量请求。
+
+class PasStreamableHttpHandler:
+    """基于官方 MCPServer（mcp 2.4.1 / 2026-07-28）的 Streamable HTTP ASGI 桥接处理器。
+
+    通过独立后台 asyncio 事件循环运行官方 `StreamableHTTPSessionManager`，
+    直接挂载在 PAS Web 同端口的 `/mcp` 与 `/api/mcp`，完整支持 2026-07-28 无状态单次交换
+    （`server/discover`、`tools/list`、`tools/call`、`resources/list`、`resources/read`、`prompts/list`、`prompts/get`）。
     """
 
-    def __init__(self, web_app: Any) -> None:
+    def __init__(
+        self,
+        web_app: Any,
+        *,
+        stateless_http: bool = True,
+        json_response: bool = True,
+    ) -> None:
         self.mcp = create_pas_mcp_server(web_app=web_app)
+        self.app = build_streamable_http_app(
+            self.mcp,
+            stateless_http=stateless_http,
+            json_response=json_response,
+        )
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._thread: threading.Thread | None = None
+        self._ready = threading.Event()
+        self._stop_future: asyncio.Future[None] | None = None
+        self._startup_error: BaseException | None = None
         self._lock = threading.Lock()
-        self._sessions: dict[str, float] = {}
-        # 预构建只读工具表与 tools/list 缓存，避免每次调用反复反射 Pydantic Schema
-        self._tools_by_name: dict[str, Any] = {}
-        self._cached_tools_list: list[dict[str, Any]] = []
-        for t in self.mcp._tool_manager.list_tools():
-            self._tools_by_name[t.name] = t
-            meta = _classify_tool_risk(t.name, t.annotations)
-            self._cached_tools_list.append(
-                {
-                    "name": t.name,
-                    "description": t.description or "",
-                    "inputSchema": t.parameters or {"type": "object", "properties": {}},
-                    "annotations": meta["annotations"],
-                }
+
+    def start(self) -> None:
+        """启动后台 asyncio 事件循环并运行官方 StreamableHTTPSessionManager。"""
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._ready.clear()
+            self._startup_error = None
+            self._thread = threading.Thread(
+                target=self._run_loop,
+                name="pas-mcp-asgi",
+                daemon=True,
             )
+            self._thread.start()
+        self._ready.wait(timeout=15.0)
+        if self._startup_error is not None:
+            raise RuntimeError(f"PAS MCP Streamable HTTP 桥接启动失败: {self._startup_error}") from self._startup_error
 
-    def _prune_sessions(self) -> None:
-        now = time.monotonic()
-        expired = [sid for sid, ts in self._sessions.items() if now - ts > 3600.0]
-        for sid in expired:
-            self._sessions.pop(sid, None)
-
-    def _new_session(self) -> str:
-        sid = uuid.uuid4().hex
-        with self._lock:
-            self._prune_sessions()
-            self._sessions[sid] = time.monotonic()
-        return sid
-
-    def close_session(self, session_id: str | None) -> bool:
-        if not session_id:
-            return False
-        with self._lock:
-            return self._sessions.pop(session_id.strip(), None) is not None
-
-    @staticmethod
-    def _jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None) -> dict[str, Any]:
-        err: dict[str, Any] = {"code": code, "message": message}
-        if data is not None:
-            err["data"] = data
-        return {"jsonrpc": "2.0", "id": req_id, "error": err}
-
-    def _run_coro(self, coro: Any) -> Any:
+    def _run_loop(self) -> None:
         loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        self._loop = loop
+
+        async def _lifecycle() -> None:
+            self._stop_future = loop.create_future()
+            try:
+                async with self.mcp.session_manager.run():
+                    self._ready.set()
+                    await self._stop_future
+            except BaseException as exc:  # pragma: no cover - 启动兜底
+                self._startup_error = exc
+                self._ready.set()
+
         try:
-            return loop.run_until_complete(coro)
+            loop.run_until_complete(_lifecycle())
         finally:
             loop.close()
 
-    def _handle_single(self, msg: Any, session_id: str | None) -> tuple[dict[str, Any] | None, str | None]:
-        if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or "method" not in msg:
-            return self._jsonrpc_error(None, -32600, "Invalid JSON-RPC 2.0 request"), session_id
-        req_id = msg.get("id")
-        method = str(msg.get("method") or "")
-        params = msg.get("params") or {}
-        if not isinstance(params, dict):
-            return self._jsonrpc_error(req_id, -32602, "params must be an object"), session_id
+    def handle_request(
+        self,
+        *,
+        method: str,
+        path: str,
+        query_string: str = "",
+        headers: list[tuple[str, str]] | None = None,
+        body: bytes = b"",
+        client: tuple[str, int] = ("127.0.0.1", 0),
+        server: tuple[str, int] | None = None,
+        timeout: float = 120.0,
+    ) -> tuple[int, list[tuple[str, str]], bytes]:
+        """在后台事件循环中按完整 ASGI 规范执行一次 Streamable HTTP 请求。"""
+        self.start()
+        assert self._loop is not None
+        effective_server = server if server is not None else (get_host(), get_port("web"))
+        req_headers = headers or []
 
-        # 通知类消息（无 id）按规范不返回 JSON-RPC body
-        if method == "notifications/initialized" or (method.startswith("notifications/") and req_id is None):
-            return None, session_id
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.3"},
+            "http_version": "1.1",
+            "method": method.upper(),
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode("utf-8"),
+            "query_string": query_string.encode("utf-8"),
+            "headers": [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in req_headers],
+            "client": client,
+            "server": effective_server,
+        }
 
-        try:
-            if method == "initialize":
-                new_sid = session_id or self._new_session()
-                client_ver = str(params.get("protocolVersion") or MCP_PROTOCOL_VERSION)
-                return (
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "result": {
-                            "protocolVersion": MCP_PROTOCOL_VERSION if client_ver >= "2025-03-26" else client_ver,
-                            "capabilities": {
-                                "tools": {"listChanged": False},
-                                "resources": {"subscribe": False, "listChanged": False},
-                                "prompts": {"listChanged": False},
-                            },
-                            "serverInfo": {
-                                "name": MCP_SERVER_NAME,
-                                "version": MCP_SERVER_VERSION,
-                            },
-                            "instructions": MCP_INSTRUCTIONS,
-                        },
-                    },
-                    new_sid,
-                )
+        async def _invoke() -> tuple[int, list[tuple[str, str]], bytes]:
+            sent_body = False
+            status_code = 500
+            resp_headers: list[tuple[str, str]] = []
+            chunks: list[bytes] = []
 
-            if method == "ping":
-                return {"jsonrpc": "2.0", "id": req_id, "result": {}}, session_id
+            async def receive() -> dict[str, Any]:
+                nonlocal sent_body
+                if not sent_body:
+                    sent_body = True
+                    return {"type": "http.request", "body": body, "more_body": False}
+                return {"type": "http.disconnect"}
 
-            if method == "tools/list":
-                return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": self._cached_tools_list}}, session_id
+            async def send(message: dict[str, Any]) -> None:
+                nonlocal status_code, resp_headers
+                msg_type = message.get("type")
+                if msg_type == "http.response.start":
+                    status_code = int(message.get("status", 200))
+                    resp_headers = [
+                        (k.decode("latin-1"), v.decode("latin-1"))
+                        for k, v in message.get("headers", [])
+                    ]
+                elif msg_type == "http.response.body":
+                    chunk = message.get("body", b"")
+                    if chunk:
+                        chunks.append(bytes(chunk))
 
-            if method == "tools/call":
-                tool_name = str(params.get("name") or "").strip()
-                arguments = params.get("arguments") or {}
-                if not tool_name:
-                    return self._jsonrpc_error(req_id, -32602, "Missing required parameter: name"), session_id
-                if not isinstance(arguments, dict):
-                    return self._jsonrpc_error(req_id, -32602, "arguments must be an object"), session_id
-                tool_obj = self._tools_by_name.get(tool_name)
-                if tool_obj is None:
-                    return self._jsonrpc_error(req_id, -32602, f"Unknown tool: {tool_name}"), session_id
+            await self.app(scope, receive, send)
+            return status_code, resp_headers, b"".join(chunks)
 
-                # 快路径：同步 MCP 工具直接做参数校验并同步执行，避免每次在 Windows 上建/拆 ProactorEventLoop
-                if not getattr(tool_obj, "is_async", True) and callable(getattr(tool_obj, "fn", None)):
-                    fn_meta = getattr(tool_obj, "fn_metadata", None)
-                    arg_model = getattr(fn_meta, "arg_model", None) if fn_meta is not None else None
-                    if arg_model is not None:
-                        validated = arg_model.model_validate(arguments)
-                        call_kwargs = {
-                            k: getattr(validated, k)
-                            for k in getattr(arg_model, "model_fields", {}).keys()
-                        }
-                        out = tool_obj.fn(**call_kwargs)
-                    else:
-                        out = tool_obj.fn(**arguments)
-                    structured = out if isinstance(out, dict) else {"result": out}
-                    content_list = [{"type": "text", "text": _dump_json(structured)}]
-                    is_err = bool(isinstance(structured, dict) and structured.get("ok") is False)
-                    result_body: dict[str, Any] = {
-                        "content": content_list,
-                        "isError": is_err,
-                        "structuredContent": structured,
-                    }
-                    return {"jsonrpc": "2.0", "id": req_id, "result": result_body}, session_id
+        fut = asyncio.run_coroutine_threadsafe(_invoke(), self._loop)
+        return fut.result(timeout=timeout)
 
-                raw = self._run_coro(self.mcp.call_tool(tool_name, arguments))
-                structured: Any = None
-                if isinstance(raw, tuple) and len(raw) == 2:
-                    blocks, structured = raw
-                else:
-                    blocks = raw
-                content_list = []
-                for b in blocks or []:
-                    b_type = getattr(b, "type", "text")
-                    if b_type == "text":
-                        content_list.append({"type": "text", "text": str(getattr(b, "text", ""))})
-                    else:
-                        content_list.append(b.model_dump() if hasattr(b, "model_dump") else {"type": "text", "text": str(b)})
-                if not content_list and structured is not None:
-                    content_list.append({"type": "text", "text": _dump_json(structured)})
-                is_err = bool(isinstance(structured, dict) and structured.get("ok") is False)
-                result_body = {"content": content_list, "isError": is_err}
-                if isinstance(structured, dict):
-                    result_body["structuredContent"] = structured
-                return {"jsonrpc": "2.0", "id": req_id, "result": result_body}, session_id
-
-            if method == "resources/list":
-                res_out = [
-                    {
-                        "uri": str(r.uri),
-                        "name": r.name,
-                        "description": (r.description or "").strip(),
-                        "mimeType": r.mime_type or "application/json",
-                    }
-                    for r in self.mcp._resource_manager.list_resources()
-                ]
-                return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": res_out}}, session_id
-
-            if method == "resources/read":
-                uri = str(params.get("uri") or "").strip()
-                if not uri:
-                    return self._jsonrpc_error(req_id, -32602, "Missing required parameter: uri"), session_id
-                blocks = self._run_coro(self.mcp.read_resource(uri))
-                contents = [
-                    {
-                        "uri": uri,
-                        "mimeType": getattr(b, "mime_type", None) or "application/json",
-                        "text": str(getattr(b, "content", getattr(b, "text", ""))),
-                    }
-                    for b in (blocks or [])
-                ]
-                return {"jsonrpc": "2.0", "id": req_id, "result": {"contents": contents}}, session_id
-
-            if method == "prompts/list":
-                prompts_out = [
-                    {
-                        "name": p.name,
-                        "description": (p.description or "").strip(),
-                        "arguments": [
-                            {
-                                "name": a.name,
-                                "description": a.description or "",
-                                "required": bool(a.required),
-                            }
-                            for a in (p.arguments or [])
-                        ],
-                    }
-                    for p in self.mcp._prompt_manager.list_prompts()
-                ]
-                return {"jsonrpc": "2.0", "id": req_id, "result": {"prompts": prompts_out}}, session_id
-
-            if method == "prompts/get":
-                pname = str(params.get("name") or "").strip()
-                pargs = params.get("arguments") or {}
-                if not pname:
-                    return self._jsonrpc_error(req_id, -32602, "Missing required parameter: name"), session_id
-                pres = self._run_coro(self.mcp.get_prompt(pname, pargs))
-                msgs = [
-                    {
-                        "role": str(m.role),
-                        "content": {
-                            "type": getattr(m.content, "type", "text"),
-                            "text": str(getattr(m.content, "text", "")),
-                        },
-                    }
-                    for m in (pres.messages or [])
-                ]
-                return (
-                    {
-                        "jsonrpc": "2.0",
-                        "id": req_id,
-                        "result": {"description": pres.description or "", "messages": msgs},
-                    },
-                    session_id,
-                )
-
-            return self._jsonrpc_error(req_id, -32601, f"Method not found: {method}"), session_id
-        except Exception as exc:
-            return self._jsonrpc_error(req_id, -32603, f"Internal MCP error: {exc}"), session_id
-
-    def handle_post(self, raw_body: bytes, session_id: str | None = None) -> tuple[int, dict[str, str], bytes]:
-        """处理 Streamable HTTP POST JSON-RPC 请求（单条或批处理），返回 (status, headers, body_bytes)。"""
-        try:
-            payload = json.loads(raw_body.decode("utf-8")) if raw_body else None
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            err = self._jsonrpc_error(None, -32700, f"Parse error: {exc}")
-            return 400, {"MCP-Protocol-Version": MCP_PROTOCOL_VERSION}, json.dumps(err, ensure_ascii=False).encode("utf-8")
-
-        cur_sid = (session_id or "").strip() or None
-        if cur_sid:
-            with self._lock:
-                self._sessions[cur_sid] = time.monotonic()
-
-        headers = {"MCP-Protocol-Version": MCP_PROTOCOL_VERSION}
-        if isinstance(payload, list):
-            if not payload:
-                err = self._jsonrpc_error(None, -32600, "Empty batch request")
-                return 400, headers, json.dumps(err, ensure_ascii=False).encode("utf-8")
-            responses = []
-            for item in payload:
-                resp, cur_sid = self._handle_single(item, cur_sid)
-                if resp is not None:
-                    responses.append(resp)
-            if cur_sid:
-                headers["Mcp-Session-Id"] = cur_sid
-            if not responses:
-                return 202, headers, b""
-            return 200, headers, json.dumps(responses, ensure_ascii=False, default=str).encode("utf-8")
-
-        resp, cur_sid = self._handle_single(payload, cur_sid)
-        if cur_sid:
-            headers["Mcp-Session-Id"] = cur_sid
-        if resp is None:
-            return 202, headers, b""
-        return 200, headers, json.dumps(resp, ensure_ascii=False, default=str).encode("utf-8")
+    def close(self) -> None:
+        """优雅关闭后台 asyncio 事件循环与官方 StreamableHTTPSessionManager。"""
+        with self._lock:
+            loop = self._loop
+            stop_future = self._stop_future
+            thread = self._thread
+        if loop is not None and stop_future is not None and not stop_future.done():
+            loop.call_soon_threadsafe(stop_future.set_result, None)
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=5.0)
 
 
 def _build_in_process_app(
@@ -1583,12 +1505,33 @@ def main(argv: list[str] | None = None) -> int:
         port=resolved_port,
         timeout=args.timeout,
     )
-    if args.transport != "stdio":
+    if args.transport == "streamable-http":
         print(
             f"[PAS MCP] listening transport={args.transport} http://{resolved_host}:{resolved_port}/mcp backend={args.config or resolved_base_url}",
             file=sys.stderr,
         )
-    mcp.run(transport=args.transport)
+        mcp.run(
+            transport="streamable-http",
+            host=resolved_host,
+            port=resolved_port,
+            streamable_http_path="/mcp",
+            stateless_http=True,
+            json_response=True,
+            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        )
+    elif args.transport == "sse":
+        print(
+            f"[PAS MCP] listening transport={args.transport} http://{resolved_host}:{resolved_port}/sse backend={args.config or resolved_base_url}",
+            file=sys.stderr,
+        )
+        mcp.run(
+            transport="sse",
+            host=resolved_host,
+            port=resolved_port,
+            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        )
+    else:
+        mcp.run(transport="stdio")
     return 0
 
 

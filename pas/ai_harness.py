@@ -1148,10 +1148,11 @@ class PasAiHarness:
         finally:
             loop.close()
         elapsed_ms = round((time.monotonic() - t0) * 1000, 1)
-        if isinstance(raw, tuple) and len(raw) == 2 and isinstance(raw[1], dict):
-            return raw[1], elapsed_ms
-        blocks = raw[0] if isinstance(raw, tuple) else raw
-        text = "".join(getattr(b, "text", "") for b in (blocks or []))
+        structured = getattr(raw, "structured_content", None)
+        if isinstance(structured, dict):
+            return structured, elapsed_ms
+        blocks = getattr(raw, "content", None) or []
+        text = "".join(getattr(b, "text", "") for b in blocks)
         try:
             parsed = json.loads(text)
             if isinstance(parsed, dict):

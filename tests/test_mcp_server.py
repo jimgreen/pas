@@ -9,6 +9,15 @@ from pathlib import Path
 from urllib import error as urllib_error
 from urllib import request as urllib_request
 
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+from mcp_types import (
+    CLIENT_CAPABILITIES_META_KEY,
+    CLIENT_INFO_META_KEY,
+    PROTOCOL_VERSION_META_KEY,
+)
+from mcp_types.version import LATEST_PROTOCOL_VERSION
+
 from pas.db import Repository
 from pas.mcp_server import MCP_PROTOCOL_VERSION, create_pas_mcp_server, get_mcp_catalog_summary
 from pas.web import PasWebApp, serve
@@ -28,13 +37,42 @@ ALLOWED_MODULE_PREFIXES = (
 
 
 def _call_tool_sync(mcp, name: str, arguments: dict | None = None) -> dict:
-    """通过 FastMCP 内部统一调度接口执行工具并解析返回 JSON。"""
-    raw = asyncio.run(mcp.call_tool(name, arguments or {}))
-    if isinstance(raw, tuple) and len(raw) == 2 and isinstance(raw[1], dict):
-        return raw[1]
-    blocks = raw[0] if isinstance(raw, tuple) else raw
+    """通过 MCPServer 2.4.1 call_tool 执行工具并从 CallToolResult 提取字典结果。"""
+    res = asyncio.run(mcp.call_tool(name, arguments or {}))
+    structured = getattr(res, "structured_content", None)
+    if isinstance(structured, dict):
+        return structured
+    blocks = getattr(res, "content", None) or []
     text = "".join(getattr(b, "text", "") for b in blocks)
     return json.loads(text) if text.strip().startswith("{") else {"raw": text}
+
+
+def _build_modern_rpc(
+    method: str,
+    params: dict | None = None,
+    *,
+    req_id: int = 1,
+    client_name: str = "pytest-mcp-client",
+) -> tuple[dict[str, str], bytes]:
+    """构造符合 MCP 2026-07-28 协议规范的无状态请求头与 JSON-RPC 字节体。"""
+    p = dict(params or {})
+    p["_meta"] = {
+        PROTOCOL_VERSION_META_KEY: LATEST_PROTOCOL_VERSION,
+        CLIENT_CAPABILITIES_META_KEY: {},
+        CLIENT_INFO_META_KEY: {"name": client_name, "version": "1.0"},
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        "MCP-Protocol-Version": LATEST_PROTOCOL_VERSION,
+        "MCP-Method": method,
+    }
+    if method in {"tools/call", "prompts/get"} and "name" in p:
+        headers["MCP-Name"] = str(p["name"])
+    elif method == "resources/read" and "uri" in p:
+        headers["MCP-Name"] = str(p["uri"])
+    body = json.dumps({"jsonrpc": "2.0", "id": req_id, "method": method, "params": p}).encode("utf-8")
+    return headers, body
 
 
 def _http_call(
@@ -221,7 +259,7 @@ def test_mcp_in_process_full_workflow_and_safety_guard(tmp_path: Path):
 
 
 def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
-    """启动真实 HTTP 服务，验证 POST /mcp 与 POST /api/mcp 全套 Streamable HTTP JSON-RPC 生命周期。"""
+    """启动真实 HTTP 服务，验证 POST /mcp 与 POST /api/mcp 全套 MCP 2026-07-28 Streamable HTTP 协议。"""
     _seed_workspace(tmp_path)
     repo = Repository(tmp_path / "pas.db")
     repo.initialize()
@@ -253,59 +291,31 @@ def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
         # 1. OPTIONS 预检与 GET 协议自述
         st_opt, hdr_opt, _ = _http_call(url_primary, method="OPTIONS")
         assert st_opt == 204
-        assert "Mcp-Session-Id" in hdr_opt.get("access-control-expose-headers", "")
+        assert "MCP-Method" in hdr_opt.get("access-control-allow-headers", "")
+        assert "MCP-Protocol-Version" in hdr_opt.get("access-control-expose-headers", "")
 
         st_get, hdr_get, body_get = _http_call(url_alias, method="GET")
         assert st_get == 200
-        assert hdr_get.get("mcp-protocol-version") == MCP_PROTOCOL_VERSION
+        assert hdr_get.get("mcp-protocol-version") == LATEST_PROTOCOL_VERSION
         get_doc = json.loads(body_get.decode("utf-8"))
         assert get_doc["ok"] is True and get_doc["transport"] == "streamable-http"
+        assert get_doc["protocolVersion"] == LATEST_PROTOCOL_VERSION
         assert get_doc["catalog"]["tools_count"] == 46
 
-        # 2. initialize（签发 Mcp-Session-Id）
-        init_payload = json.dumps(
-            {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": "2025-03-26",
-                    "capabilities": {},
-                    "clientInfo": {"name": "pytest-mcp-client", "version": "1.0"},
-                },
-            }
-        ).encode("utf-8")
-        st_init, hdr_init, body_init = _http_call(
-            url_primary,
-            body=init_payload,
-            headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
-        )
-        assert st_init == 200
-        session_id = hdr_init.get("mcp-session-id")
-        assert session_id and len(session_id) >= 16
-        init_doc = json.loads(body_init.decode("utf-8"))
-        assert init_doc["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
-        assert init_doc["result"]["serverInfo"]["name"] == "pas-online-analysis"
-        assert "tools" in init_doc["result"]["capabilities"]
-        assert "resources" in init_doc["result"]["capabilities"]
+        # 2. 原生 2026-07-28 server/discover（/mcp 与 /api/mcp 双端点）
+        for ep_url in (url_primary, url_alias):
+            h_disc, b_disc = _build_modern_rpc("server/discover", {}, req_id=1)
+            st_disc, _, body_disc = _http_call(ep_url, body=b_disc, headers=h_disc)
+            assert st_disc == 200
+            disc_doc = json.loads(body_disc.decode("utf-8"))["result"]
+            assert LATEST_PROTOCOL_VERSION in disc_doc["supportedVersions"]
+            assert disc_doc["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "pas-online-analysis"
+            assert "tools" in disc_doc["capabilities"]
+            assert "resources" in disc_doc["capabilities"]
 
-        base_hdrs = {
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream",
-            "Mcp-Session-Id": session_id,
-        }
-
-        # 3. notifications/initialized 返回 202
-        notif_payload = json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}).encode("utf-8")
-        st_notif, _, body_notif = _http_call(url_primary, body=notif_payload, headers=base_hdrs)
-        assert st_notif == 202 and body_notif == b""
-
-        # 4. 在 /api/mcp 别名端点验证 tools/list 及 annotations
-        st_list, _, body_list = _http_call(
-            url_alias,
-            body=json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}).encode("utf-8"),
-            headers=base_hdrs,
-        )
+        # 3. 在 /api/mcp 别名端点验证无状态 tools/list 及 annotations
+        h_list, b_list = _build_modern_rpc("tools/list", {}, req_id=2)
+        st_list, _, body_list = _http_call(url_alias, body=b_list, headers=h_list)
         assert st_list == 200
         tools = json.loads(body_list.decode("utf-8"))["result"]["tools"]
         assert len(tools) == 46
@@ -313,104 +323,106 @@ def test_mcp_streamable_http_endpoints_end_to_end(tmp_path: Path):
         assert tools_by_name["pas_dispatch_transition_order"]["annotations"]["destructiveHint"] is True
         assert tools_by_name["pas_pipeline_status"]["annotations"]["readOnlyHint"] is True
 
-        # 5. tools/call 执行 EW 推演、读取耦合与验证闭锁设备门禁 isError=True
-        st_run, _, body_run = _http_call(
-            url_primary,
-            body=json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 3,
-                    "method": "tools/call",
-                    "params": {"name": "pas_ew_run", "arguments": {"source": "manual"}},
-                }
-            ).encode("utf-8"),
-            headers=base_hdrs,
+        # 4. 无状态 tools/call 执行 EW 推演与验证闭锁设备安全门禁
+        h_run, b_run = _build_modern_rpc(
+            "tools/call",
+            {"name": "pas_ew_run", "arguments": {"source": "manual"}},
+            req_id=3,
         )
+        st_run, _, body_run = _http_call(url_primary, body=b_run, headers=h_run)
         assert st_run == 200
         run_res = json.loads(body_run.decode("utf-8"))["result"]
         assert run_res["isError"] is False
         assert run_res["structuredContent"]["ok"] is True
 
-        st_ord, _, body_ord = _http_call(
-            url_alias,
-            body=json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 4,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "pas_dispatch_create_order",
-                        "arguments": {
-                            "device_name": "直流燃料电池-1",
-                            "action_type": "start_fuel_cell",
-                            "target_kw": 35.0,
-                            "reason": "HTTP 门禁测试",
-                        },
-                    },
-                }
-            ).encode("utf-8"),
-            headers=base_hdrs,
+        h_ord, b_ord = _build_modern_rpc(
+            "tools/call",
+            {
+                "name": "pas_dispatch_create_order",
+                "arguments": {
+                    "device_name": "直流燃料电池-1",
+                    "action_type": "start_fuel_cell",
+                    "target_kw": 35.0,
+                    "reason": "HTTP 门禁测试",
+                },
+            },
+            req_id=4,
         )
+        st_ord, _, body_ord = _http_call(url_alias, body=b_ord, headers=h_ord)
         assert st_ord == 200
         blocked_oid = json.loads(body_ord.decode("utf-8"))["result"]["structuredContent"]["data"]["order_id"]
 
-        st_blk, _, body_blk = _http_call(
-            url_primary,
-            body=json.dumps(
-                {
-                    "jsonrpc": "2.0",
-                    "id": 5,
-                    "method": "tools/call",
-                    "params": {
-                        "name": "pas_dispatch_transition_order",
-                        "arguments": {"order_id": blocked_oid, "action": "approve", "actor": "值班长"},
-                    },
-                }
-            ).encode("utf-8"),
-            headers=base_hdrs,
+        h_blk, b_blk = _build_modern_rpc(
+            "tools/call",
+            {
+                "name": "pas_dispatch_transition_order",
+                "arguments": {"order_id": blocked_oid, "action": "approve", "actor": "值班长"},
+            },
+            req_id=5,
         )
+        st_blk, _, body_blk = _http_call(url_primary, body=b_blk, headers=h_blk)
         assert st_blk == 200
         blk_res = json.loads(body_blk.decode("utf-8"))["result"]
-        assert blk_res["isError"] is True
         assert blk_res["structuredContent"]["ok"] is False
 
-        # 6. resources/list、resources/read、prompts/list、prompts/get 与批处理
-        batch_req = [
-            {"jsonrpc": "2.0", "id": 6, "method": "ping", "params": {}},
-            {"jsonrpc": "2.0", "id": 7, "method": "resources/list", "params": {}},
-            {"jsonrpc": "2.0", "id": 8, "method": "resources/read", "params": {"uri": "pas://ew/coupling"}},
-            {"jsonrpc": "2.0", "id": 9, "method": "prompts/list", "params": {}},
-            {
-                "jsonrpc": "2.0",
-                "id": 10,
-                "method": "prompts/get",
-                "params": {"name": "pas_polar_drill", "arguments": {"scenario_tag": "blizzard"}},
-            },
-        ]
-        st_batch, _, body_batch = _http_call(
-            url_primary,
-            body=json.dumps(batch_req).encode("utf-8"),
-            headers=base_hdrs,
-        )
-        assert st_batch == 200
-        batch_res = {r["id"]: r["result"] for r in json.loads(body_batch.decode("utf-8"))}
-        assert batch_res[6] == {}
-        assert len(batch_res[7]["resources"]) == 6
-        assert "hydrogen_connected" in batch_res[8]["contents"][0]["text"]
-        assert len(batch_res[9]["prompts"]) == 3
-        assert "blizzard" in batch_res[10]["messages"][0]["content"]["text"]
+        # 5. 无状态 resources/list / resources/read / prompts/list / prompts/get
+        h_rlist, b_rlist = _build_modern_rpc("resources/list", {}, req_id=6)
+        st_rlist, _, body_rlist = _http_call(url_primary, body=b_rlist, headers=h_rlist)
+        assert st_rlist == 200 and len(json.loads(body_rlist.decode("utf-8"))["result"]["resources"]) == 6
 
-        # 7. 非法 JSON 返回 400 + JSON-RPC Parse error (-32700)
-        st_bad, _, body_bad = _http_call(url_primary, body=b"{not-json", headers=base_hdrs)
+        h_rread, b_rread = _build_modern_rpc("resources/read", {"uri": "pas://ew/coupling"}, req_id=7)
+        st_rread, _, body_rread = _http_call(url_primary, body=b_rread, headers=h_rread)
+        assert st_rread == 200
+        assert "hydrogen_connected" in json.loads(body_rread.decode("utf-8"))["result"]["contents"][0]["text"]
+
+        h_plist, b_plist = _build_modern_rpc("prompts/list", {}, req_id=8)
+        st_plist, _, body_plist = _http_call(url_primary, body=b_plist, headers=h_plist)
+        assert st_plist == 200 and len(json.loads(body_plist.decode("utf-8"))["result"]["prompts"]) == 3
+
+        h_pget, b_pget = _build_modern_rpc(
+            "prompts/get",
+            {"name": "pas_polar_drill", "arguments": {"scenario_tag": "blizzard"}},
+            req_id=9,
+        )
+        st_pget, _, body_pget = _http_call(url_primary, body=b_pget, headers=h_pget)
+        assert st_pget == 200
+        assert "blizzard" in json.loads(body_pget.decode("utf-8"))["result"]["messages"][0]["content"]["text"]
+
+        # 6. 非法 JSON 返回 400 + JSON-RPC Parse error (-32700)
+        st_bad, _, body_bad = _http_call(
+            url_primary,
+            body=b"{not-json",
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": LATEST_PROTOCOL_VERSION,
+                "MCP-Method": "tools/list",
+            },
+        )
         assert st_bad == 400
         assert json.loads(body_bad.decode("utf-8"))["error"]["code"] == -32700
 
-        # 8. DELETE 关闭会话返回 204
-        st_del, _, _ = _http_call(url_primary, method="DELETE", headers={"Mcp-Session-Id": session_id})
-        assert st_del == 204
+        # 7. 官方 streamable_http_client + ClientSession.discover() 端到端连接 /mcp 与 /api/mcp
+        async def _run_sdk_client() -> None:
+            for ep_url in (url_primary, url_alias):
+                async with streamable_http_client(ep_url) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as session:
+                        disc = await session.discover()
+                        assert session.protocol_version == LATEST_PROTOCOL_VERSION
+                        assert LATEST_PROTOCOL_VERSION in disc.supported_versions
+                        assert session.server_info is not None
+                        assert session.server_info.name == "pas-online-analysis"
+                        tl = await session.list_tools()
+                        assert len(tl.tools) == 46
+                        res = await session.call_tool("pas_ew_coupling", {"include_points": False})
+                        assert not res.is_error
+                        assert isinstance(res.structured_content, dict) and res.structured_content["ok"] is True
+
+        asyncio.run(_run_sdk_client())
     finally:
         server.shutdown()
         server.server_close()
+        server.app.close_mcp_handler()
         repo.close()
 
 

@@ -176,8 +176,18 @@ class PasWebApp:
                 if self._mcp_handler is None:
                     from .mcp_server import PasStreamableHttpHandler
 
-                    self._mcp_handler = PasStreamableHttpHandler(self)
+                    handler = PasStreamableHttpHandler(self)
+                    handler.start()
+                    self._mcp_handler = handler
         return self._mcp_handler
+
+    def close_mcp_handler(self) -> None:
+        """优雅释放后台 MCP Streamable HTTP ASGI 桥接资源。"""
+        with self._mcp_lock:
+            handler = self._mcp_handler
+            self._mcp_handler = None
+        if handler is not None and hasattr(handler, "close"):
+            handler.close()
 
     def ai_harness(self) -> Any:
         """懒加载进程内 DeepSeek + Agent Harness AI 助手引擎。"""
@@ -3131,9 +3141,93 @@ class PasWebApp:
                 return {
                     "Access-Control-Allow-Origin": "*",
                     "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-                    "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version, Authorization",
+                    "Access-Control-Allow-Headers": (
+                        "Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version, "
+                        "MCP-Method, MCP-Name, Last-Event-ID, Authorization"
+                    ),
                     "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
                 }
+
+            def _read_mcp_body(self) -> bytes:
+                if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+                    chunks: list[bytes] = []
+                    while True:
+                        line = self.rfile.readline().strip()
+                        if not line:
+                            break
+                        size = int(line.split(b";", 1)[0], 16)
+                        if size == 0:
+                            while True:
+                                trailer = self.rfile.readline()
+                                if trailer in (b"\r\n", b"\n", b""):
+                                    break
+                            break
+                        chunks.append(self.rfile.read(size))
+                        self.rfile.read(2)
+                    return b"".join(chunks)
+                try:
+                    size = min(int(self.headers.get("Content-Length", "0")), 4_000_000)
+                except ValueError:
+                    size = 0
+                return self.rfile.read(size) if size > 0 else b""
+
+            def _handle_mcp_asgi(self, method: str) -> None:
+                parsed = urlparse(self.path)
+                raw_body = self._read_mcp_body() if method in {"POST", "PUT", "PATCH"} else b""
+                req_headers = [(k, v) for k, v in self.headers.items()]
+                client_addr = (
+                    (str(self.client_address[0]), int(self.client_address[1]))
+                    if self.client_address
+                    else ("127.0.0.1", 0)
+                )
+                server_addr = (
+                    (str(self.server.server_address[0]), int(self.server.server_address[1]))
+                    if self.server
+                    else ("127.0.0.1", 0)
+                )
+                try:
+                    status, resp_headers, resp_body = app.mcp_handler().handle_request(
+                        method=method,
+                        path=parsed.path,
+                        query_string=parsed.query,
+                        headers=req_headers,
+                        body=raw_body,
+                        client=client_addr,
+                        server=server_addr,
+                    )
+                except Exception as exc:
+                    self._send_json(
+                        {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": str(exc)}},
+                        500,
+                        extra_headers=self._mcp_cors_headers(),
+                    )
+                    return
+                content_type = "application/json; charset=utf-8"
+                merged_headers = dict(self._mcp_cors_headers())
+                for hk, hv in resp_headers:
+                    hkl = hk.lower()
+                    if hkl in {"content-length", "transfer-encoding", "connection"}:
+                        continue
+                    if hkl == "content-type":
+                        content_type = hv
+                        continue
+                    merged_headers[hk] = hv
+                if status == 204 or (status == 202 and not resp_body):
+                    self.close_connection = True
+                    self.send_response(status)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    for hk, hv in merged_headers.items():
+                        self.send_header(hk, hv)
+                    self.end_headers()
+                    return
+                self._send_bytes(
+                    resp_body,
+                    content_type,
+                    status=status,
+                    cache_control="no-store",
+                    extra_headers=merged_headers,
+                )
 
             def _send_no_content(self, extra_headers: dict[str, str] | None = None):
                 self.close_connection = True
@@ -3244,6 +3338,9 @@ class PasWebApp:
                     self._send_json(app.runtime_log.get_config(), 200)
                     return
                 if parsed_get.path in {"/mcp", "/api/mcp"}:
+                    if "text/event-stream" in (self.headers.get("Accept") or "").lower():
+                        self._handle_mcp_asgi("GET")
+                        return
                     from .mcp_server import MCP_PROTOCOL_VERSION, get_mcp_catalog_summary
 
                     cors = self._mcp_cors_headers()
@@ -3253,7 +3350,7 @@ class PasWebApp:
                             "ok": True,
                             "transport": "streamable-http",
                             "protocolVersion": MCP_PROTOCOL_VERSION,
-                            "message": "PAS MCP Streamable HTTP 端点已就绪，请通过 POST /mcp 或 POST /api/mcp 发送 JSON-RPC 2.0 请求（initialize / tools/list / tools/call / resources/list / resources/read）。",
+                            "message": "PAS MCP Streamable HTTP 端点已就绪，请通过 POST /mcp 或 POST /api/mcp 发送 JSON-RPC 2.0 请求（server/discover / tools/list / tools/call / resources/list / resources/read）。",
                             "catalog": get_mcp_catalog_summary(),
                         },
                         200,
@@ -3589,21 +3686,7 @@ class PasWebApp:
                         self._serve_ai_sse(events)
                         return
                 if parsed_post.path in {"/mcp", "/api/mcp"}:
-                    try:
-                        size = min(int(self.headers.get("Content-Length", "0")), 2_000_000)
-                    except ValueError:
-                        size = 0
-                    raw_body = self.rfile.read(size) if size > 0 else b""
-                    session_id = self.headers.get("Mcp-Session-Id")
-                    status, extra_headers, body = app.mcp_handler().handle_post(raw_body, session_id=session_id)
-                    merged_headers = {**self._mcp_cors_headers(), **extra_headers}
-                    self._send_bytes(
-                        body,
-                        "application/json; charset=utf-8",
-                        status=status,
-                        cache_control="no-store",
-                        extra_headers=merged_headers,
-                    )
+                    self._handle_mcp_asgi("POST")
                     return
                 if parsed_post.path in {"/api/export/mkdir", "/api/export/save"}:
                     ws_root = (
@@ -3676,8 +3759,7 @@ class PasWebApp:
 
             def do_DELETE(self):  # noqa: N802
                 if urlparse(self.path).path in {"/mcp", "/api/mcp"}:
-                    app.mcp_handler().close_session(self.headers.get("Mcp-Session-Id"))
-                    self._send_no_content(self._mcp_cors_headers())
+                    self._handle_mcp_asgi("DELETE")
                     return
                 if not self.path.startswith("/api/"):
                     self.send_error(HTTPStatus.NOT_FOUND)
