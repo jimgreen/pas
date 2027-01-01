@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import heapq
@@ -145,7 +146,8 @@ class Repository:
             self._conn.execute("PRAGMA journal_mode = WAL")
             self._conn.execute("PRAGMA synchronous = NORMAL")
             self._conn.execute("PRAGMA busy_timeout = 30000")
-            self._conn.execute("PRAGMA mmap_size = 268435456")
+            # Windows 下禁用 256MB mmap 避免文件映射句柄阻塞外部维护与 WAL 截断
+            self._conn.execute("PRAGMA mmap_size = 0" if os.name == "nt" else "PRAGMA mmap_size = 268435456")
         return self._conn
 
     def _cached(self, key, compute):

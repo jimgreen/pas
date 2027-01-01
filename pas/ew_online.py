@@ -593,9 +593,11 @@ def collect_storage_inventory(
     scada_soc: dict[tuple[str, int], dict[str, Any]] = {}
     scada_soc_by_name: dict[str, dict[str, Any]] = {}
     if scada_db_path and Path(scada_db_path).is_file():
+        con = None
         try:
-            con = sqlite3.connect(f"file:{Path(scada_db_path).resolve()}?mode=ro", uri=True)
+            con = sqlite3.connect(f"{Path(scada_db_path).resolve().as_uri()}?mode=ro", uri=True, timeout=10.0)
             con.row_factory = sqlite3.Row
+            con.execute("PRAGMA busy_timeout = 10000")
             for tbl in ("ACStorageGen", "DCStorageGen", "HydroStorage"):
                 try:
                     cols = {r[1] for r in con.execute(f'PRAGMA table_info("{tbl}")').fetchall()}
@@ -616,9 +618,14 @@ def collect_storage_inventory(
                                 scada_soc_by_name[rec["name"]] = rec
                 except sqlite3.Error:
                     continue
-            con.close()
         except sqlite3.Error:
             pass
+        finally:
+            if con is not None:
+                try:
+                    con.close()
+                except Exception:
+                    pass
 
     # 2. 严格按真实列名从模型库（devices.db）读取 ACStorageGen / DCStorageGen / HydroStorage
     gen_name_map: dict[tuple[str, int], str] = {}
@@ -788,102 +795,104 @@ def _read_forecast_series_from_db(
     time_candidates = ("target_time_utc", "target_time", "forecast_time", "timestamp_utc", "timestamp", "time", "datetime", "slot_idx")
 
     try:
-        con = sqlite3.connect(f"file:{db_path.resolve()}?mode=ro", uri=True)
-        con.row_factory = sqlite3.Row
-        all_tables = [
-            r[0]
-            for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-            if not str(r[0]).startswith(("sqlite_", "rtdb_schema_", "schema_meta"))
-        ]
-        # 按优先级寻找包含目标字段的数据表
-        chosen_table = ""
-        chosen_cols: list[str] = []
-        ordered_candidates = [t for t in preferred_tables if t in all_tables] + [
-            t for t in all_tables if t not in preferred_tables and not t.endswith(("_runs", "_points", "_objects", "_sources", "_logs"))
-        ]
+        con = sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True, timeout=10.0)
+        try:
+            con.row_factory = sqlite3.Row
+            con.execute("PRAGMA busy_timeout = 10000")
+            all_tables = [
+                r[0]
+                for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+                if not str(r[0]).startswith(("sqlite_", "rtdb_schema_", "schema_meta"))
+            ]
+            # 按优先级寻找包含目标字段的数据表
+            chosen_table = ""
+            chosen_cols: list[str] = []
+            ordered_candidates = [t for t in preferred_tables if t in all_tables] + [
+                t for t in all_tables if t not in preferred_tables and not t.endswith(("_runs", "_points", "_objects", "_sources", "_logs"))
+            ]
 
-        def _has_value_col(cols_l: set[str]) -> bool:
-            if kind == "renewgen":
-                return bool(cols_l & {"pv_power_kw", "wind_power_kw", "pv_available_power_kw", "wind_available_power_kw", "pv_kw", "wind_kw", "renewable_kw", "power_kw", "p_kw"})
-            if kind == "load":
-                return bool(cols_l & {"load_kw", "demand_kw", "load_power_kw", "p_load_kw", "total_load_kw", "load", "value"})
-            return bool(cols_l & {"wind_speed_mps", "wind_speed_ms", "wind_speed", "solar_radiation_wm2", "irradiance_wm2", "ghi", "temperature_c", "ambient_temp_c", "temp_c"})
+            def _has_value_col(cols_l: set[str]) -> bool:
+                if kind == "renewgen":
+                    return bool(cols_l & {"pv_power_kw", "wind_power_kw", "pv_available_power_kw", "wind_available_power_kw", "pv_kw", "wind_kw", "renewable_kw", "power_kw", "p_kw"})
+                if kind == "load":
+                    return bool(cols_l & {"load_kw", "demand_kw", "load_power_kw", "p_load_kw", "total_load_kw", "load", "value"})
+                return bool(cols_l & {"wind_speed_mps", "wind_speed_ms", "wind_speed", "solar_radiation_wm2", "irradiance_wm2", "ghi", "temperature_c", "ambient_temp_c", "temp_c"})
 
-        for tbl in ordered_candidates:
-            cols = [r[1] for r in con.execute(f'PRAGMA table_info("{tbl}")').fetchall()]
-            if _has_value_col({c.lower() for c in cols}):
-                cnt = con.execute(f'SELECT COUNT(*) FROM "{tbl}"').fetchone()[0]
-                if cnt > 0:
-                    chosen_table = tbl
-                    chosen_cols = cols
-                    break
+            for tbl in ordered_candidates:
+                cols = [r[1] for r in con.execute(f'PRAGMA table_info("{tbl}")').fetchall()]
+                if _has_value_col({c.lower() for c in cols}):
+                    cnt = con.execute(f'SELECT COUNT(*) FROM "{tbl}"').fetchone()[0]
+                    if cnt > 0:
+                        chosen_table = tbl
+                        chosen_cols = cols
+                        break
 
-        if not chosen_table:
-            con.close()
-            info["status"] = "empty"
-            return [], info
+            if not chosen_table:
+                info["status"] = "empty"
+                return [], info
 
-        cols_lower = {c.lower(): c for c in chosen_cols}
-        tcol = next((cols_lower[c] for c in time_candidates if c in cols_lower), None)
+            cols_lower = {c.lower(): c for c in chosen_cols}
+            tcol = next((cols_lower[c] for c in time_candidates if c in cols_lower), None)
 
-        # 优先锁定全网汇总点（P001 / scope_level='grid'），并取最新 day_ahead run
-        where_parts: list[str] = []
-        params: list[Any] = []
-        chosen_point_id = ""
-        if "point_id" in cols_lower:
-            pc = cols_lower["point_id"]
-            # 查询 forecast_points 确定全网综合点
-            preferred_pids = ["P001"] if kind != "weather" else ["P001", "P008"]
-            if "forecast_points" in all_tables:
-                try:
-                    grid_rows = con.execute(
-                        "SELECT point_id FROM forecast_points WHERE scope_level = 'grid' ORDER BY point_id"
-                    ).fetchall()
-                    for gr in grid_rows:
-                        if gr[0] and str(gr[0]) not in preferred_pids:
-                            preferred_pids.append(str(gr[0]))
-                except sqlite3.Error:
-                    pass
-            avail_pids = {str(r[0]) for r in con.execute(f'SELECT DISTINCT "{pc}" FROM "{chosen_table}"').fetchall() if r[0]}
-            chosen_point_id = next((pid for pid in preferred_pids if pid in avail_pids), "")
-            if chosen_point_id:
-                where_parts.append(f'"{pc}" = ?')
-                params.append(chosen_point_id)
+            # 优先锁定全网汇总点（P001 / scope_level='grid'），并取最新 day_ahead run
+            where_parts: list[str] = []
+            params: list[Any] = []
+            chosen_point_id = ""
+            if "point_id" in cols_lower:
+                pc = cols_lower["point_id"]
+                # 查询 forecast_points 确定全网综合点
+                preferred_pids = ["P001"] if kind != "weather" else ["P001", "P008"]
+                if "forecast_points" in all_tables:
+                    try:
+                        grid_rows = con.execute(
+                            "SELECT point_id FROM forecast_points WHERE scope_level = 'grid' ORDER BY point_id"
+                        ).fetchall()
+                        for gr in grid_rows:
+                            if gr[0] and str(gr[0]) not in preferred_pids:
+                                preferred_pids.append(str(gr[0]))
+                    except sqlite3.Error:
+                        pass
+                avail_pids = {str(r[0]) for r in con.execute(f'SELECT DISTINCT "{pc}" FROM "{chosen_table}"').fetchall() if r[0]}
+                chosen_point_id = next((pid for pid in preferred_pids if pid in avail_pids), "")
+                if chosen_point_id:
+                    where_parts.append(f'"{pc}" = ?')
+                    params.append(chosen_point_id)
 
-        if "run_id" in cols_lower:
-            rc = cols_lower["run_id"]
-            order_col = cols_lower.get("issued_at_utc") or tcol or "rowid"
-            base_where = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
-            row_run = None
-            if "horizon" in cols_lower:
-                hc = cols_lower["horizon"]
-                h_where = f"{base_where} AND \"{hc}\" = ?" if base_where else f'WHERE "{hc}" = ?'
-                row_run = con.execute(
-                    f'SELECT "{rc}" FROM "{chosen_table}" {h_where} ORDER BY "{order_col}" DESC LIMIT 1',
-                    (*params, "day_ahead"),
-                ).fetchone()
+            if "run_id" in cols_lower:
+                rc = cols_lower["run_id"]
+                order_col = cols_lower.get("issued_at_utc") or tcol or "rowid"
+                base_where = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
+                row_run = None
+                if "horizon" in cols_lower:
+                    hc = cols_lower["horizon"]
+                    h_where = f"{base_where} AND \"{hc}\" = ?" if base_where else f'WHERE "{hc}" = ?'
+                    row_run = con.execute(
+                        f'SELECT "{rc}" FROM "{chosen_table}" {h_where} ORDER BY "{order_col}" DESC LIMIT 1',
+                        (*params, "day_ahead"),
+                    ).fetchone()
+                    if row_run is not None and row_run[0] is not None:
+                        where_parts.append(f'"{hc}" = ?')
+                        params.append("day_ahead")
+                if row_run is None:
+                    row_run = con.execute(
+                        f'SELECT "{rc}" FROM "{chosen_table}" {base_where} ORDER BY "{order_col}" DESC LIMIT 1',
+                        tuple(params),
+                    ).fetchone()
                 if row_run is not None and row_run[0] is not None:
-                    where_parts.append(f'"{hc}" = ?')
-                    params.append("day_ahead")
-            if row_run is None:
-                row_run = con.execute(
-                    f'SELECT "{rc}" FROM "{chosen_table}" {base_where} ORDER BY "{order_col}" DESC LIMIT 1',
-                    tuple(params),
-                ).fetchone()
-            if row_run is not None and row_run[0] is not None:
-                where_parts.append(f'"{rc}" = ?')
-                params.append(row_run[0])
-                info["run_id"] = str(row_run[0])
-        if chosen_point_id:
-            info["point_id"] = chosen_point_id
+                    where_parts.append(f'"{rc}" = ?')
+                    params.append(row_run[0])
+                    info["run_id"] = str(row_run[0])
+            if chosen_point_id:
+                info["point_id"] = chosen_point_id
 
-        where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
-        order_sql = f'ORDER BY "{tcol}" ASC' if tcol else "ORDER BY rowid ASC"
-        raw_rows = con.execute(
-            f'SELECT * FROM "{chosen_table}" {where_sql} {order_sql} LIMIT ?',
-            (*params, max(horizon_points * 4, 384)),
-        ).fetchall()
-        con.close()
+            where_sql = f"WHERE {' AND '.join(where_parts)}" if where_parts else ""
+            order_sql = f'ORDER BY "{tcol}" ASC' if tcol else "ORDER BY rowid ASC"
+            raw_rows = con.execute(
+                f'SELECT * FROM "{chosen_table}" {where_sql} {order_sql} LIMIT ?',
+                (*params, max(horizon_points * 4, 384)),
+            ).fetchall()
+        finally:
+            con.close()
 
         # 若记录数大于 horizon_points，从当前时间附近起截取未来 horizon_points 点（若全为历史则取最后 horizon_points 点）
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")

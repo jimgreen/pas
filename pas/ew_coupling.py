@@ -32,8 +32,9 @@ def _connect_ro(path: Path) -> sqlite3.Connection | None:
     if not path or not path.is_file():
         return None
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=3.0)
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=10.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 10000")
         return conn
     except sqlite3.Error as exc:
         from .runtime_log import get_runtime_logger
