@@ -12,7 +12,7 @@ pip install -r requirements.txt
 pip install -e ".[dev]"
 ```
 
-核心依赖包含 `numpy`、`scipy`（参考内核所需）与 `mcp`（标准 MCP Streamable HTTP 服务所需）。当前迁移后的参考内核目录为
+核心依赖包含 `numpy`、`scipy`（参考内核所需）与 `mcp>=2.4.1,<3`（标准 MCP Streamable HTTP 服务所需）。当前迁移后的参考内核目录为
 `D:/codex/hybrid_power_kernel_acceptance_d1603be`，服务会从它的 `src` 目录加载内核模块。
 
 配置中的 `kernel_root` 可以继续保留迁移前的路径：服务会在常见候选目录中发现包含 `secore`、`lfcore`、`cacore` 的新内核，并将旧根目录下的 `data/...` 输入路径自动重定位到新根目录。也可以通过环境变量 `PAS_KERNEL_ROOT` 显式指定内核目录。服务不会自动恢复或修改内核工作区。
@@ -25,6 +25,10 @@ pip install -e ".[dev]"
 python -m pas.cli init-db --config config.example.json
 python -m pas.cli run-once --config config.example.json
 python -m pas.cli daemon --config config.example.json
+
+# Web 服务一键启动（默认后台脱离运行，端口 8091；-Foreground 前台调试；支持 -Http 回退明文）
+.\start.ps1
+.\start.ps1 -Foreground
 ```
 
 `run-once` 按 SE、LF、CA 顺序人工触发所有已配置执行器；即使某任务的周期调度关闭，也可以执行该任务。单个任务失败会保存失败运行记录并继续后续任务。`daemon` 按各任务周期持续运行，按 Ctrl+C 停止。
@@ -43,7 +47,7 @@ SQLite schema 在服务启动时幂等创建。常用查询示例：
 
 `database` 是 PAS 控制数据库，保存 `pas_config` 参数表和 `pas_log` 日志表；`databases.se`、`databases.lf`、`databases.ca` 分别是 SE、LF、CA 的结果数据库。未显式配置 `databases` 时，服务会从 `database` 自动派生三个带任务后缀的路径。Web 的“系统设置”页面会展示四个数据库路径、调度参数和 PAS 日志；运行总览与运行历史会跨三个结果库聚合。
 
-当前示例配置使用场景工作目录。配置字段 `workspace_root`、`runtime`、`scenario` 分别为 `D:/codex/workspace`、`realtime`、`qinling`，推导出 `D:/codex/workspace/qinling/realtime`。场景名按实际目录拼写为 `qinling`。
+当前示例配置使用统一工作区层级 `<workspace>/<scene>/<runtime>`（通过根目录 `config.py` 优先继承上级 `D:\codex\config.py`，默认 Web 端口 `8091`、独立 MCP 端口 `8092`）。配置字段 `workspace_root`、`scenario`、`runtime` 分别为 `D:/codex/workspace`、`qinling`、`realtime`，推导出 `D:/codex/workspace/qinling/realtime`（配套图形与 E 模型文件统一规范为 `devices.svg` / `devices.e`）。场景名按实际目录拼写为 `qinling`。
 
 | 用途 | 相对工作目录的路径 |
 | --- | --- |
@@ -151,3 +155,22 @@ CA 在同一读取快照中加载启用边界，直接传给参考内核检查�
 - `POST /api/inputs/mapping/{id}`：携带关联的 `version` 修改 `rtu_id/pnt_no/enabled/scale/offset`。
 - `GET /api/inputs/limit-options`：获取当前模型可配置的设备与指标。
 - `POST /api/inputs/limits`：新增，或携带 `limit_id/version` 修改限值；上下限字段为 `lower_value/upper_value`，JSON null 表示不设该侧边界。
+
+## MCP 服务
+
+PAS 基于官方 `mcp>=2.4.1,<3` 的 `mcp.server.mcpserver.MCPServer` 与原生 `StreamableHTTPSessionManager` 提供标准 **Model Context Protocol (MCP)** 服务，支持 **`2026-07-28` 无状态 Streamable HTTP 协议**（完整支持 `server/discover`、`tools/*`、`resources/*`、`prompts/*`），同时兼容 `stdio` 与 `sse`。
+
+- **同端口原生挂载（推荐）**：随 `pas.webapp`（默认端口 `8091`）自动挂载 `POST /mcp` 与 `POST /api/mcp`，免起第二进程、零 SQLite 写锁冲突。
+- **独立 MCP 网关**：默认监听端口 **`8092`**，同样开放 `/mcp` 与 `/api/mcp`，支持通过 `--base-url` 代理已运行的 PAS Web 服务（自动识别本地 TLS 证书与共享 `rootCA.crt`）：
+
+```powershell
+# 推荐：后台脱离启动独立 MCP 服务（默认端口 8092；-Foreground 前台调试）
+.\start_mcp.ps1
+# 或直接调用模块入口（支持 streamable-http / sse / stdio）
+python -m pas.mcp_server --transport streamable-http --host 127.0.0.1 --port 8092 --base-url http://127.0.0.1:8091
+# stdio 本地进程回退（保持前台直连）
+.\start_mcp.ps1 -Transport stdio
+```
+
+- **工具与安全分级（共 46 个 `pas_*` 工具）**：覆盖 SE 状态估计、LF 潮流分析、CA 静态安全、EW 24h 态势预警与电-氢-热 CHP 耦合、AGC 安全审批调度、历史典型日演练及按天运行日志查询/保留期管理；每个工具均携带标准 `ToolAnnotations` 与显性风险标签（`[只读]` / `[触发计算]` / `[高危·写配置]` / `[高危·控机]`），控机类操作受后端 Safety Guard 物理边界与 AGC fail-closed 闭锁保护。
+- 完整客户端接入示例（同端口 `8091`、独立网关 `8092` 与 `stdio` 模式）见 [mcp_config.example.json](mcp_config.example.json)。
