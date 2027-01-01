@@ -15,7 +15,7 @@
       "url": "http://127.0.0.1:8091/api/mcp"
     },
     "standalone_streamable_http": {
-      "description": "独立启动 FastMCP Streamable HTTP 网关进程（端口 8092，后端代理到 8091）",
+      "description": "独立启动 MCPServer (mcp 2.4.1 / 2026-07-28) Streamable HTTP 网关进程（端口 8092，后端代理到 8091）",
       "start_command": "python -m pas.mcp_server --transport streamable-http --host 127.0.0.1 --port 8092 --base-url http://127.0.0.1:8091",
       "type": "streamable-http",
       "url": "http://127.0.0.1:8092/mcp"
