@@ -56,9 +56,17 @@
     return ['zh-CN', 'en-US', 'ru-RU'].includes(l) ? l : 'zh-CN';
   }
 
+  const LEGACY_ALIASES = {
+    'ethereal-aurora': 'sci-fi-cyan',
+    'ethereal-scifi': 'sci-fi-cyan',
+    'celestial-aurora': 'sci-fi-cyan',
+    'celestial-mist': 'arctic-frost',
+  };
+
   function resolveTheme(candidate) {
-    const raw = candidate || localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY) || 'ethereal-aurora';
-    return VALID_IDS.includes(raw) ? raw : 'ethereal-aurora';
+    const raw = candidate || localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY) || 'sci-fi-cyan';
+    const mapped = LEGACY_ALIASES[raw] || raw;
+    return VALID_IDS.includes(mapped) ? mapped : 'sci-fi-cyan';
   }
 
   function populateSelect(sel, lang) {
